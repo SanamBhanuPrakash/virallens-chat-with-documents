@@ -25,13 +25,17 @@ docker compose up -d                 # Postgres 17 + pgvector, S3-compatible sto
 pnpm install && pnpm setup           # migrations + bucket/CORS
 pnpm dev                             # API + worker + web → http://localhost:3000
 ```
+Encryption at rest and 2FA need a master key: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` into `APP_MASTER_KEY` (see `.env.example`). Without it files are stored unencrypted and 2FA is off; the UI says so.
+
+Design explorations: `open-design-lab.bat` serves ten complete alternative art directions of the workspace at http://localhost:5177 (or open `design-lab/index.html` directly).
+
 For an instant local account with the sample documents already loaded: `pnpm seed:demo` (login `demo@example.com` / `Demo-Local-2026!`, a throwaway local-only credential).
 
 Without keys the app runs a clearly labelled development mode (an extractive test model and keyword-hash embeddings; the UI says so). In the app, **“Load sample documents”** gives you a contract, a report and a policy to try immediately, plus a revised contract (same name → the version prompt) and a hidden-text test document from the command palette (`Ctrl/⌘ K`).
 
 Providers (`.env`): `LLM_PROVIDER=groq|gemini|anthropic|openai`, `LLM_FALLBACK` (answers if the primary fails before producing text), `EMBEDDING_PROVIDER=gemini|openai`, `OCR_PROVIDER=gemini|anthropic|openai`. Model ids were checked against each provider's live `/models` endpoint; `gemini-3.8-flash` exists but measured 74 s to first token, so the defaults are Groq `openai/gpt-oss-120b` (0.8 s) and Gemini `gemini-3.5-flash-lite` (1.2 s). Changing the embedding model never mixes vector spaces: retrieval only compares vectors from the current model, and `pnpm reindex` migrates the rest.
 
-Tests: `pnpm test` (82: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, stream cancellation, scrypt + semaphore, provider fallback and quota, R2 origin, extraction fixtures, chunking, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
+Tests: `pnpm test` (106: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, stream cancellation, scrypt + semaphore, provider fallback and quota, R2 origin, extraction fixtures, chunking, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
 
 ## How it works
 
@@ -57,7 +61,7 @@ Design rationale and the motion system: [docs/DESIGN.md](docs/DESIGN.md).
 - **Fallback over failure.** If Groq fails before producing text, Gemini answers.
 
 ## Not built, and why
-DOCX/CSV/XLSX (no reliable page provenance in the time), sharing and SSO, **deterministic table arithmetic** (the model is told not to calculate; a decimal-safe calculator with a cell-level trace is the next item), reranking, email verification and password reset (needs an email provider), version diff, account export, malware scanning (not claimed).
+Sharing and SSO, **deterministic table arithmetic** (the model is told not to calculate; a decimal-safe calculator with a cell-level trace is the next item), reranking, email verification and password reset (needs an email provider), version diff, malware scanning (not claimed), key rotation re-wrap job (rotation works for reads; old files keep the old wrapped key until re-uploaded), observability dashboards and backups/DR runbook.
 
 ## Biggest risks
 1. **Semantic support is unproven**: a subtly wrong paraphrase with a correct citation can pass.
