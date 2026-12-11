@@ -1,0 +1,32 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env: { POSTGRES_USER: virallens, POSTGRES_PASSWORD: ci_owner, POSTGRES_DB: virallens }
+        ports: ["5432:5432"]
+        options: --health-cmd "pg_isready -U virallens" --health-interval 3s --health-retries 20
+    env:
+      NODE_ENV: test
+      DATABASE_OWNER_URL: postgres://virallens:ci_owner@localhost:5432/virallens
+      DATABASE_APP_URL: postgres://vl_app:ci_app@localhost:5432/virallens
+      APP_DB_PASSWORD: ci_app
+      S3_INTERNAL_ENDPOINT: http://localhost:9000
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
+      S3_BUCKET: ci
+      S3_ACCESS_KEY_ID: ci
+      S3_SECRET_ACCESS_KEY: ci-secret
+      PROXY_SECRET: ci-proxy-secret-at-least-24-chars
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @virallens/core migrate:prod      # migrations from an empty database
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm --filter @virallens/web build

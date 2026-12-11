@@ -1,7 +1,7 @@
 export type Outcome = "supported" | "partial" | "conflicting" | "insufficient";
 export type EvidenceText = { eid: string; content: string };
 export type Analysis =
-  | { ok: true; outcome: Outcome; text: string; usedEids: string[]; dropped: { text: string; reason: string }[] }
+  | { ok: true; outcome: Outcome; text: string; usedEids: string[]; dropped: { text: string; reason: string }[]; claims: { eid: string; sentence: string }[] }
   | { ok: false; reason: "fabricated_evidence" | "no_supported_claims"; detail?: string };
 
 const TAG_RE = /\[\s*(E\d+(?:\s*[,;]\s*E\d+)*)\s*\]/g;
@@ -26,9 +26,9 @@ export function analyzeAnswer(raw: string, evidence: EvidenceText[]): Analysis {
   const fabricated = new Set<string>();
   for (const m of body.matchAll(TAG_RE)) for (const id of m[1]!.split(/[,;]/).map((x) => x.trim())) if (!byId.has(id)) fabricated.add(id);
   if (/\[\s*E\d+/.test(body) && fabricated.size) return { ok: false, reason: "fabricated_evidence", detail: [...fabricated].join(",") };
-  if (outcome === "insufficient") return { ok: true, outcome, text: body.replace(TAG_RE, "").trim(), usedEids: [], dropped: [] };
+  if (outcome === "insufficient") return { ok: true, outcome, text: body.replace(TAG_RE, "").trim(), usedEids: [], dropped: [], claims: [] };
 
-  const kept: string[] = []; const used = new Set<string>(); const dropped: { text: string; reason: string }[] = [];
+  const kept: string[] = []; const used = new Set<string>(); const claims: { eid: string; sentence: string }[] = []; const dropped: { text: string; reason: string }[] = [];
   for (const s of splitSentences(body)) {
     const eids = [...new Set([...s.matchAll(TAG_RE)].flatMap((m) => m[1]!.split(/[,;]/).map((x) => x.trim())))];
     const clean = s.replace(TAG_RE, "").replace(/\s+/g, " ").trim();
@@ -44,10 +44,25 @@ export function analyzeAnswer(raw: string, evidence: EvidenceText[]): Analysis {
       const hit = content.filter((w) => cited.includes(w.slice(0, Math.max(5, w.length - 2)))).length / content.length;
       if (hit < 0.4) { dropped.push({ text: clean, reason: "weak_lexical_support" }); continue; }
     }
-    eids.forEach((e) => used.add(e));
+    eids.forEach((e) => { used.add(e); claims.push({ eid: e, sentence: clean }); });
     kept.push(`${clean} ${eids.map((e) => `[${e}]`).join("")}`);
   }
   if (!used.size) return { ok: false, reason: "no_supported_claims" };
   if (dropped.length && outcome === "supported") outcome = "partial";
-  return { ok: true, outcome, text: kept.join("\n"), usedEids: [...used], dropped };
+  return { ok: true, outcome, text: kept.join("\n"), usedEids: [...used], dropped, claims };
+}
+
+const toks = (s: string) => [...new Set((norm(s).match(/[\p{L}\p{N}][\p{L}\p{N}.,%]*/gu) ?? []).map((t) => t.replace(/[.,]+$/, "")).filter((t) => t.length >= 3))];
+const same = (a: string, b: string) => a === b || (a.length >= 6 && b.length >= 6 && a.slice(0, 5) === b.slice(0, 5));
+/** Which lines of the cited chunk carry the claim. Heuristic token coverage; the rest of the chunk is shown as context only. */
+export function pickLines(content: string, sentences: string[]): number[] {
+  const lines = content.split("\n"); const st = sentences.flatMap(toks); const hit = new Set<number>(); let best = -1, bestScore = 0;
+  lines.forEach((l, i) => {
+    const lt = toks(l); if (!lt.length) return;
+    const score = lt.filter((t) => st.some((s) => same(s, t))).length / lt.length;
+    if (score > bestScore) { bestScore = score; best = i; }
+    if (score >= 0.6 && lt.length >= 2) hit.add(i);
+  });
+  if (!hit.size && best >= 0 && bestScore >= 0.34) hit.add(best);
+  return [...hit].sort((a, b) => a - b);
 }

@@ -9,3 +9,4 @@ coverage
 .turbo
 .DS_Store
 tmp/
+apps/web/public/pdfjs

@@ -77,7 +77,7 @@ const idParam = (v: unknown) => uuid.parse(v);
 
 app.post("/v1/auth/signup", wrap(async (req, res) => {
   const body = SignupBody.parse(req.body);
-  if ((await core.rateHit(`auth:ip:${getIp(req)}`, 900)) > 30 || (await core.rateHit(`signup:ip:${getIp(req)}`, 3600)) > 8) throw new AppError(429, "rate_limited", "Too many attempts. Try again later.");
+  if ((await core.rateHit(`auth:ip:${getIp(req)}`, 900)) > 30 || (await core.rateHit(`signup:ip:${getIp(req)}`, 3600)) > c.SIGNUP_PER_HOUR_PER_IP) throw new AppError(429, "rate_limited", "Too many attempts. Try again later.");
   const r = await core.signup(body.email, body.password);
   if (r === "exists") throw new AppError(409, "email_in_use", "An account with this email already exists.");
   res.setHeader("Set-Cookie", COOKIE(r.token, 14 * 86400));
@@ -131,7 +131,7 @@ app.get("/v1/conversations/:id", auth, wrap(async (req, res) => {
     if (!conv) throw new AppError(404, "not_found", "Conversation not found.");
     const messages = (await tx.query("SELECT id,role,content,outcome,created_at, redacted_at IS NOT NULL AS redacted FROM messages WHERE conversation_id=$1 ORDER BY created_at, role DESC", [id])).rows;
     const cites = (await tx.query(
-      `SELECT mc.message_id, mc.eid, mc.document_id, mc.version_id, mc.doc_name, mc.version_no, mc.page_start, mc.page_end, mc.excerpt, mc.bbox,
+      `SELECT mc.message_id, mc.eid, mc.document_id, mc.version_id, mc.doc_name, mc.version_no, mc.page_start, mc.page_end, mc.excerpt, mc.bbox, mc.highlight,
               (d.current_version_id = mc.version_id) AS is_current
          FROM message_citations mc JOIN documents d ON d.id=mc.document_id WHERE mc.message_id = ANY($1::uuid[])`, [messages.map((m) => m.id)])).rows;
     return { conversation: conv, messages: messages.map((m) => ({ ...m, citations: cites.filter((x) => x.message_id === m.id) })) };

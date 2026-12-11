@@ -1,0 +1,45 @@
+# Render Blueprint: Express API + independent TypeScript worker + Postgres (pgvector).
+# Frontend is deployed separately on Vercel (apps/web). Verify plan/pricing on your account before applying.
+databases:
+  - name: virallens-db
+    plan: basic-256mb          # verify current plan names/prices; pgvector is available via CREATE EXTENSION
+    databaseName: virallens
+services:
+  - type: web
+    name: virallens-api
+    runtime: node
+    plan: starter              # a plan that does not sleep; free web services spin down and break SSE/worker timing
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    preDeployCommand: pnpm --filter @virallens/core migrate:prod   # exactly one migrator per release (advisory-locked)
+    startCommand: pnpm --filter @virallens/api start
+    healthCheckPath: /healthz
+    envVars: &shared
+      - { key: NODE_VERSION, value: "22" }
+      - { key: NODE_ENV, value: production }
+      - { key: COOKIE_SECURE, value: "true" }
+      - { key: DATABASE_OWNER_URL, fromDatabase: { name: virallens-db, property: connectionString } }
+      - { key: DATABASE_APP_URL, sync: false }     # postgres://vl_app:<APP_DB_PASSWORD>@<internal-host>/virallens
+      - { key: APP_DB_PASSWORD, sync: false }
+      - { key: S3_INTERNAL_ENDPOINT, sync: false }
+      - { key: S3_PUBLIC_ENDPOINT, sync: false }
+      - { key: S3_REGION, value: auto }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: S3_FORCE_PATH_STYLE, value: "false" }
+      - { key: WEB_ORIGIN, sync: false }           # exact Vercel origin, e.g. https://virallens.vercel.app
+      - { key: PROXY_SECRET, sync: false }         # same value as on Vercel
+      - { key: LLM_PROVIDER, sync: false }
+      - { key: LLM_MODEL, sync: false }
+      - { key: EMBEDDING_PROVIDER, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+      - { key: OPENAI_API_KEY, sync: false }
+      - { key: GEMINI_API_KEY, sync: false }
+      - { key: ENABLE_EMBEDDED_WORKER, value: "false" }
+  - type: worker
+    name: virallens-worker
+    runtime: node
+    plan: starter
+    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    startCommand: pnpm --filter @virallens/worker start
+    envVars: *shared

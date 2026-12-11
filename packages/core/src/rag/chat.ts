@@ -4,7 +4,7 @@ import { withTenantTx } from "../db/index.js";
 import { rateHit, type Principal } from "../auth.js";
 import { embed, completeText, streamText, llmModel, LlmError } from "../llm/index.js";
 import { retrieve, type Scope, type Snapshot } from "./retrieve.js";
-import { analyzeAnswer } from "./verify.js";
+import { analyzeAnswer, pickLines } from "./verify.js";
 import { AppError } from "../documents.js";
 
 export type Emit = (event: string, data: unknown) => void;
@@ -45,7 +45,7 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   const question = input.question.trim();
   if (!question || question.length > 2000) throw new AppError(400, "bad_question", "Questions must be 1–2000 characters.");
   if ((await rateHit(`chat:${p.userId}`, 86400)) > c.DAILY_CHAT_LIMIT) throw new AppError(429, "daily_chat_limit", "Daily question limit reached.");
-  if ((await rateHit(`chatmin:${p.userId}`, 60)) > 12) throw new AppError(429, "rate_limited", "Too many questions per minute. Slow down.");
+  if ((await rateHit(`chatmin:${p.userId}`, 60)) > c.CHAT_PER_MINUTE) throw new AppError(429, "rate_limited", "Too many questions per minute. Slow down.");
   if (c.AI_KILL_SWITCH) throw new AppError(503, "ai_disabled", "AI answering is temporarily disabled.");
 
   // persist the user message first; load history + scope
@@ -114,7 +114,12 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     return emit("done", {});
   }
   // Final transaction: lock cited documents in a consistent order, re-check live eligibility, persist answer + citations atomically.
-  const cited = snap.evidence.filter((e) => verdict.usedEids.includes(e.eid));
+  const cited = snap.evidence.filter((e) => verdict.usedEids.includes(e.eid)).map((e) => {
+    const lines = e.content.split("\n"); const idx = pickLines(e.content, verdict.claims.filter((k) => k.eid === e.eid).map((k) => k.sentence));
+    const rects = Array.isArray(e.bbox) ? (e.bbox as unknown[]) : [];
+    const bbox = e.kind === "text" && rects.length === lines.length && idx.length ? idx.map((i) => rects[i]) : e.bbox;
+    return { ...e, bbox, highlight: idx.map((i) => lines[i]!) };
+  });
   const result = await withTenantTx(p.workspaceId, async (tx) => {
     const docIds = [...new Set(cited.map((e) => e.documentId))].sort();
     const live = (await tx.query(
@@ -128,8 +133,8 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     const m = await tx.query("INSERT INTO messages(workspace_id,conversation_id,role,content,outcome,snapshot) VALUES ($1,$2,'assistant',$3,$4,$5) RETURNING id",
       [p.workspaceId, input.conversationId, text, verdict.outcome, JSON.stringify(snap.evidence.map((e) => ({ eid: e.eid, chunk_id: e.chunkId, version_id: e.versionId })))]);
     for (const e of cited) await tx.query(
-      `INSERT INTO message_citations(workspace_id,message_id,eid,document_id,version_id,chunk_id,page_start,page_end,doc_name,version_no,excerpt,bbox) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-      [p.workspaceId, m.rows[0].id, e.eid, e.documentId, e.versionId, e.chunkId, e.pageStart, e.pageEnd, e.docName, e.versionNo, e.content.slice(0, 1500), e.bbox ? JSON.stringify(e.bbox) : null]);
+      `INSERT INTO message_citations(workspace_id,message_id,eid,document_id,version_id,chunk_id,page_start,page_end,doc_name,version_no,excerpt,bbox,highlight) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+      [p.workspaceId, m.rows[0].id, e.eid, e.documentId, e.versionId, e.chunkId, e.pageStart, e.pageEnd, e.docName, e.versionNo, e.content.slice(0, 1500), e.bbox ? JSON.stringify(e.bbox) : null, e.highlight]);
     await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'chat',1,$2)", [p.workspaceId, JSON.stringify({ model: llmModel(), evidence: snap.evidence.length })]);
     return { id: m.rows[0].id as string, text };
   });
@@ -140,7 +145,7 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   }
   emit("citations_verified", {
     messageId: result.id, outcome: verdict.outcome, text: result.text, droppedCount: verdict.dropped.length,
-    citations: cited.map((e) => ({ eid: e.eid, documentId: e.documentId, versionId: e.versionId, docName: e.docName, versionNo: e.versionNo, pageStart: e.pageStart, pageEnd: e.pageEnd, section: e.section, kind: e.kind, excerpt: e.content.slice(0, 1500), bbox: e.bbox })),
+    citations: cited.map((e) => ({ eid: e.eid, documentId: e.documentId, versionId: e.versionId, docName: e.docName, versionNo: e.versionNo, pageStart: e.pageStart, pageEnd: e.pageEnd, section: e.section, kind: e.kind, excerpt: e.content.slice(0, 1500), bbox: e.bbox, highlight: e.highlight })),
   });
   emit("done", {});
 }
