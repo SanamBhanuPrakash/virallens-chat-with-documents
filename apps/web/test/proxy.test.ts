@@ -14,6 +14,9 @@ describe("route allowlist", () => {
   it("allows only known path+method pairs", () => {
     expect(matchRoute("documents/upload-intent", "POST")).toBe(true); expect(matchRoute("documents/upload-intent", "GET")).toBe(false);
     expect(matchRoute(`documents/${U}`, "DELETE")).toBe(true); expect(matchRoute("chat/stream", "POST")).toBe(false);   // SSE is never proxied
+    expect(matchRoute("search", "GET")).toBe(true); expect(matchRoute("search", "POST")).toBe(false); expect(matchRoute("documents/bulk-delete", "POST")).toBe(true); expect(matchRoute("documents/bulk-delete", "GET")).toBe(false);
+    expect(matchRoute("account/security", "GET")).toBe(true); expect(matchRoute("account/2fa/confirm", "POST")).toBe(true); expect(matchRoute("account/2fa/confirm", "GET")).toBe(false); expect(matchRoute("account/delete", "POST")).toBe(true);
+    expect(matchRoute("files/abc", "GET")).toBe(false);   // file downloads go browser → API directly, never through the proxy
     expect(matchRoute("documents/abc", "GET")).toBe(false); expect(matchRoute("../admin", "GET")).toBe(false); expect(matchRoute("healthz", "GET")).toBe(false);
   });
 });

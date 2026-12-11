@@ -110,3 +110,15 @@ describe("citation tag formats from real models", () => {
     const stream = ["The fee is 4,500 【", "E1", "】."]; expect(stream.map(normalizeBrackets).join("")).toBe("The fee is 4,500 [E1].");
   });
 });
+
+describe("name-aware retrieval helpers", () => {
+  it("a question can name a document loosely, with stemming and one typo", async () => {
+    const { namedIn, nameTokens, OVERVIEW_RE } = await import("../src/rag/retrieve.js");
+    expect(nameTokens("PROJECT_PLAN.md")).toEqual(["project", "plan"]); expect(nameTokens("AnnualReport2024.pdf")).toEqual(["annual", "report", "2024"]);
+    expect(namedIn("explain me about the project", "PROJECT_PLAN.md")).toBe(true);
+    expect(namedIn("explain me about the projct", "PROJECT_PLAN.md")).toBe(true);          // one typo
+    expect(namedIn("what does the annual report say", "Annual Report 2024.pdf")).toBe(true);
+    expect(namedIn("what is the notice period", "PROJECT_PLAN.md")).toBe(false);
+    expect(OVERVIEW_RE.test("explain me about the project")).toBe(true); expect(OVERVIEW_RE.test("what is the monthly fee")).toBe(false);
+  });
+});

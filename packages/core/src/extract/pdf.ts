@@ -37,7 +37,7 @@ export async function openPdf(bytes: Buffer, maxPages: number) {
 function inspectOps(ops: { fnArray: number[]; argsArray: any[] }, W: number, H: number) {
   let ctm = [1, 0, 0, 1, 0, 0]; const stack: { ctm: number[]; mode: number; white: boolean }[] = [];
   let mode = 0, white = false;
-  let invisible = 0, visible = 0, whiteText = 0, imageCoverage = 0, images = 0;
+  let invisible = 0, visible = 0, whiteText = 0, imageCoverage = 0, imageArea = 0, images = 0, pathOps = 0;
   const invisibleTexts: string[] = [], visibleTexts: string[] = [];
   const opText = (a: any) => (Array.isArray(a?.[0]) ? a[0] : []).map((g: any) => (g && typeof g === 'object' ? g.unicode ?? '' : '')).join('');
   const mul = (m: number[], n: number[]) => [m[0]! * n[0]! + m[2]! * n[1]!, m[1]! * n[0]! + m[3]! * n[1]!, m[0]! * n[2]! + m[2]! * n[3]!, m[1]! * n[2]! + m[3]! * n[3]!, m[0]! * n[4]! + m[2]! * n[5]! + m[4]!, m[1]! * n[4]! + m[3]! * n[5]! + m[5]!];
@@ -47,6 +47,7 @@ function inspectOps(ops: { fnArray: number[]; argsArray: any[] }, W: number, H: 
     if (f === OPS.save) stack.push({ ctm: [...ctm], mode, white });
     else if (f === OPS.restore) { const s = stack.pop(); if (s) { ctm = s.ctm; mode = s.mode; white = s.white; } }
     else if (f === OPS.transform && Array.isArray(a)) ctm = mul(ctm, a as number[]);
+    else if (f === OPS.constructPath || f === OPS.fill || f === OPS.stroke || f === OPS.eoFill || f === OPS.fillStroke) pathOps++;
     else if (f === OPS.setTextRenderingMode) mode = a?.[0] ?? 0;
     else if (f === OPS.setFillGray) white = isWhite(a[0] / (a[0] > 1 ? 255 : 1), a[0] / (a[0] > 1 ? 255 : 1), a[0] / (a[0] > 1 ? 255 : 1));
     else if (f === OPS.setFillRGBColor) {
@@ -57,10 +58,10 @@ function inspectOps(ops: { fnArray: number[]; argsArray: any[] }, W: number, H: 
       const t = opText(a).replace(/\s+/g, ' ').trim();
       if (mode === 3) { invisible++; if (t) invisibleTexts.push(t); } else { visible++; if (white) whiteText++; if (t) visibleTexts.push(t); }
     } else if (f === OPS.paintImageXObject || f === OPS.paintInlineImageXObject) {
-      images++; const w = Math.abs(ctm[0]! * ctm[3]! - ctm[1]! * ctm[2]!); imageCoverage = Math.max(imageCoverage, w / (W * H));
+      images++; const w = Math.abs(ctm[0]! * ctm[3]! - ctm[1]! * ctm[2]!); imageCoverage = Math.max(imageCoverage, w / (W * H)); imageArea += w / (W * H);
     }
   }
-  return { invisible, visible, whiteText, images, imageCoverage, invisibleTexts, visibleTexts };
+  return { invisible, visible, whiteText, images, imageCoverage, imageArea, pathOps, invisibleTexts, visibleTexts };
 }
 
 export async function extractPage(doc: pdfjs.PDFDocumentProxy, pageNo: number): Promise<PageResult> {
@@ -101,7 +102,11 @@ export async function extractPage(doc: pdfjs.PDFDocumentProxy, pageNo: number): 
     if (columns > 1) flags.columns = columns;
     const { tables, prose } = detectTables(ordered);
     const textChars = prose.map((l) => l.t).join("").length + tables.reduce((n, t) => n + t.rows.flat().join("").length, 0);
-    const scanCandidate = textChars < 30 && oi.imageCoverage >= 0.4;
+    // A page with almost no text layer is an OCR candidate when something is actually DRAWN on it: one page-sized image, several image tiles that
+    // together cover much of the page, or a lot of vector artwork (text converted to outlines by a slide/print/design tool). Blank pages are skipped.
+    const drawn = oi.imageCoverage >= 0.4 || oi.imageArea >= 0.3 || oi.images >= 3 || oi.pathOps >= 40;
+    if (textChars < 30 && drawn && oi.imageCoverage < 0.4) flags.ocr_reason = oi.imageArea >= 0.3 || oi.images >= 3 ? "image_tiles" : "vector_outlines";
+    const scanCandidate = textChars < 30 && drawn;
     return {
       pageNo, width: W, height: H, mode: scanCandidate ? "unreadable" : "digital",
       text: prose.map((l) => l.t).join("\n"),

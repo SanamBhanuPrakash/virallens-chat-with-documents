@@ -1,27 +1,27 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
+import { encryptionEnabled, newDek, wrapDek, unwrapDek, sealObject, openObject, readMaybeSealed } from "./crypto.js";
 import { config } from "./config.js";
 import { getPool, withTenantTx } from "./db/index.js";
 import { rateHit, type Principal } from "./auth.js";
 import * as store from "./storage.js";
 import { sha256hex, sniffKind } from "./ingest.js";
+import { ALLOWED_EXT, LEGACY_HINT, extOf, kindFromExt, mimeForKind } from "./extract/office.js";
 
 export class AppError extends Error { constructor(public status: number, public code: string, msg: string, public extra?: unknown) { super(msg); } }
 
-const ALLOWED_EXT = ["pdf", "txt", "md", "markdown"];
 export function sanitizeFilename(raw: string): string {
   const base = raw.normalize("NFC").split(/[\\/]/).pop() ?? "";
   return base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
 }
 export const nameKey = (display: string) => display.normalize("NFC").toLowerCase();
-const MIME: Record<string, string> = { pdf: "application/pdf", txt: "text/plain", md: "text/markdown", markdown: "text/markdown" };
 
 export type IntentInput = { filename: string; size: number; sha256: string; mode: "auto" | "new" | "replace"; targetDocumentId?: string; expectedGeneration?: number };
 
 export async function createUploadIntent(p: Principal, input: IntentInput) {
   const c = config();
   const filename = sanitizeFilename(input.filename);
-  const ext = filename.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
-  if (!filename || !ALLOWED_EXT.includes(ext)) throw new AppError(415, "unsupported_type", "Only PDF, TXT and Markdown files are supported.");
+  const ext = extOf(filename);
+  if (!filename || !ALLOWED_EXT.has(ext)) throw new AppError(415, "unsupported_type", LEGACY_HINT[ext] ? `.${ext} files are not supported. Save it as ${LEGACY_HINT[ext]} and upload that.` : "This file type is not supported. Supported: PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX), CSV, images (PNG, JPG, WebP, GIF, BMP), text, Markdown, HTML and source-code files.");
   if (!(input.size > 0) || input.size > c.MAX_UPLOAD_BYTES) throw new AppError(413, "too_large", `Files must be between 1 byte and ${Math.floor(c.MAX_UPLOAD_BYTES / 1048576)} MB.`);
   if (!/^[0-9a-f]{64}$/.test(input.sha256)) throw new AppError(400, "bad_checksum", "sha256 must be 64 hex characters.");
   if ((await rateHit(`upload:${p.userId}`, 86400)) > c.DAILY_UPLOAD_LIMIT) throw new AppError(429, "daily_upload_limit", "Daily upload limit reached.");
@@ -57,8 +57,8 @@ export async function createUploadIntent(p: Principal, input: IntentInput) {
     await tx.query(
       `INSERT INTO document_versions(id,workspace_id,document_id,version_no,staging_key,original_filename,mime,expected_size,expected_sha256,intent_expires_at,allow_duplicate)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now() + ($10 || ' seconds')::interval, $11)`,
-      [versionId, p.workspaceId, docId, versionNo, staging, filename, MIME[ext], input.size, input.sha256, String(ttl), input.mode !== "auto"]);
-    return { docId, versionId, versionNo, staging, ttl, mime: MIME[ext]! };
+      [versionId, p.workspaceId, docId, versionNo, staging, filename, mimeForKind(kindFromExt(ext), ext), input.size, input.sha256, String(ttl), input.mode !== "auto"]);
+    return { docId, versionId, versionNo, staging, ttl, mime: mimeForKind(kindFromExt(ext), ext) };
   });
   if ("conflict" in res) return { conflict: res.conflict, name: filename };
   const signed = await store.presignPut(res.staging, input.size, res.mime, input.sha256, res.ttl);
@@ -82,7 +82,11 @@ export async function finalizeVersion(p: Principal, documentId: string, versionI
   if (!sniffKind(bytes, v.original_filename)) { await rejectVersion(p, v, "bad_magic", "Content does not match file type."); throw new AppError(415, "content_mismatch", "The file content does not match its type (or is not valid text)."); }
 
   const final = store.objectKey(p.workspaceId, documentId, versionId);
-  await store.putBytes(final, bytes, v.mime);               // frozen copy: later reuse of the presigned URL cannot alter it
+  // Frozen copy: later reuse of the presigned URL cannot alter it. With APP_MASTER_KEY set it is sealed (AES-256-GCM, per-version data key,
+  // object key bound as AAD); only the wrapped key is stored in the DB, so destroying it crypto-shreds every copy of the bytes.
+  let wrapped: { wrapped: Buffer; keyVersion: string } | null = null;
+  if (encryptionEnabled()) { const dek = newDek(); wrapped = wrapDek(dek); await store.putBytes(final, sealObject(dek, final, bytes), "application/octet-stream"); }
+  else await store.putBytes(final, bytes, v.mime);
   const out = await withTenantTx(p.workspaceId, async (tx) => {
     const d = (await tx.query("SELECT id, generation, current_version_id, deleted_at FROM documents WHERE id=$1 FOR UPDATE", [documentId])).rows[0];
     const cur = (await tx.query("SELECT status FROM document_versions WHERE id=$1 FOR UPDATE", [versionId])).rows[0];
@@ -95,7 +99,7 @@ export async function finalizeVersion(p: Principal, documentId: string, versionI
     }
     const gen = d.generation + 1;
     if (d.current_version_id) await tx.query("UPDATE document_versions SET status='superseded' WHERE id=$1 AND status NOT IN ('rejected')", [d.current_version_id]);
-    await tx.query("UPDATE document_versions SET status='stored', object_key=$2, size_bytes=$3, sha256=$4, generation=$5, finalized_at=now() WHERE id=$1", [versionId, final, h.size, v.expected_sha256, gen]);
+    await tx.query("UPDATE document_versions SET status='stored', object_key=$2, size_bytes=$3, sha256=$4, generation=$5, finalized_at=now(), wrapped_key=$6, key_version=$7 WHERE id=$1", [versionId, final, h.size, v.expected_sha256, gen, wrapped?.wrapped ?? null, wrapped?.keyVersion ?? null]);
     await tx.query("UPDATE documents SET current_version_id=$2, generation=$3, status='processing', display_name=$4 WHERE id=$1", [documentId, versionId, gen, v.original_filename]);
     await tx.query("SELECT queue_enqueue('ingest',$1,$2,$3,$4)", [p.workspaceId, documentId, versionId, gen]);
     await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'upload',1,$2)", [p.workspaceId, JSON.stringify({ bytes: h.size })]);
@@ -115,14 +119,20 @@ async function rejectVersion(p: Principal, v: any, code: string, msg: string) {
 
 export async function listDocuments(p: Principal) {
   const rows = await withTenantTx(p.workspaceId, async (tx) => (await tx.query(
-    `SELECT d.id, d.display_name, d.status, d.generation, d.collection_id, d.created_at, d.purge_state, d.current_version_id,
+    `SELECT d.id, d.display_name, d.status, d.generation, d.collection_id, d.created_at, d.purge_state, d.current_version_id, v.wrapped_key,
             v.version_no, v.page_count, v.size_bytes, v.error_code, v.error_message, v.diagnostics,
             (SELECT count(*) FROM document_versions x WHERE x.document_id=d.id AND x.status <> 'rejected') AS version_count
        FROM documents d LEFT JOIN document_versions v ON v.id = d.current_version_id
       WHERE d.deleted_at IS NULL AND (d.current_version_id IS NOT NULL) ORDER BY d.created_at DESC`)).rows);
   return Promise.all(rows.map(async (r) => {
-    const key = r.diagnostics?.thumb ? await store.presignGet(`${store.objectKey(p.workspaceId, r.id, r.current_version_id)}.thumb.png`, 300) : null;
-    return { ...r, thumb_url: key };
+    const { wrapped_key, ...row } = r;
+    const tkey = `${store.objectKey(p.workspaceId, r.id, r.current_version_id)}.thumb.png`;
+    let thumb: string | null = null;
+    if (r.diagnostics?.thumb) {
+      // Sealed thumbnails are opened server-side and returned as a small data URL, so the storage bucket never exposes readable page images.
+      try { thumb = wrapped_key ? `data:image/png;base64,${openObject(unwrapDek(wrapped_key), tkey, await store.getBytes(tkey)).toString("base64")}` : await store.presignGet(tkey, 300); } catch { thumb = null; }
+    }
+    return { ...row, thumb_url: thumb };
   }));
 }
 export async function getDocument(p: Principal, id: string) {
@@ -137,10 +147,30 @@ export async function getDocument(p: Principal, id: string) {
 }
 export async function sourceUrl(p: Principal, documentId: string, versionId?: string) {
   const r = await withTenantTx(p.workspaceId, async (tx) => (await tx.query(
-    `SELECT v.object_key, v.mime, v.status, v.original_filename FROM documents d JOIN document_versions v ON v.document_id=d.id
+    `SELECT v.id AS version_id, v.wrapped_key, v.object_key, v.mime, v.status, v.original_filename FROM documents d JOIN document_versions v ON v.document_id=d.id
       WHERE d.id=$1 AND d.deleted_at IS NULL AND v.id = coalesce($2::uuid, d.current_version_id)`, [documentId, versionId ?? null])).rows[0]);
   if (!r?.object_key) throw new AppError(404, "not_found", "Source not available.");
+  if (r.wrapped_key) {   // sealed object: hand out a one-time, session-bound download ticket served (and decrypted) by the API, never a storage URL
+    const token = randomBytes(32).toString("base64url");
+    await getPool().query("INSERT INTO file_tickets(token_hash,user_id,session_id,workspace_id,document_id,version_id,origin,expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7, now() + interval '60 seconds')",
+      [createHash("sha256").update(token).digest(), p.userId, p.sessionId, p.workspaceId, documentId, r.version_id, config().WEB_ORIGIN]);
+    return { url: `${config().API_PUBLIC_ORIGIN ?? `http://localhost:${config().PORT}`}/v1/files/${token}`, mime: r.mime, name: r.original_filename, expiresInSeconds: 60 };
+  }
   return { url: await store.presignGet(r.object_key, 60), mime: r.mime, name: r.original_filename, expiresInSeconds: 60 };
+}
+/** Single-use redemption of a download ticket. Re-checks that the session is live and the document is still current/undeleted, then decrypts in memory. */
+export async function redeemFileTicket(token: string, origin: string) {
+  const t = (await getPool().query(
+    `UPDATE file_tickets f SET consumed_at=now() FROM sessions s
+      WHERE f.token_hash=$1 AND f.consumed_at IS NULL AND f.expires_at>now() AND f.origin=$2 AND s.id=f.session_id AND s.revoked_at IS NULL AND s.expires_at>now()
+      RETURNING f.workspace_id, f.document_id, f.version_id`, [createHash("sha256").update(token).digest(), origin])).rows[0];
+  if (!t) return null;
+  const r = await withTenantTx(t.workspace_id, async (tx) => (await tx.query(
+    `SELECT v.object_key, v.wrapped_key, v.mime, v.original_filename FROM document_versions v JOIN documents d ON d.id=v.document_id
+      WHERE v.id=$1 AND d.id=$2 AND d.deleted_at IS NULL`, [t.version_id, t.document_id])).rows[0]);
+  if (!r?.object_key) return null;
+  const bytes = readMaybeSealed(r, r.object_key, await store.getBytes(r.object_key));
+  return { bytes, mime: r.mime as string, name: r.original_filename as string };
 }
 export async function getPageText(p: Principal, documentId: string, versionId: string, pageNo: number) {
   return withTenantTx(p.workspaceId, async (tx) => (await tx.query(

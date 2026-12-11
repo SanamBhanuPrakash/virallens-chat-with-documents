@@ -1,4 +1,5 @@
 "use client";
+import { SecurityPanel } from "./Security";
 import { useEffect, useRef, useState } from "react";
 import { api, fmtBytes, timeAgo } from "@/lib/api";
 import { ERR_TEXT, type Doc } from "@/lib/types";
@@ -71,13 +72,14 @@ export function SettingsDialog({ open, onClose, email, onSignOut }: { open: bool
     <div className="space-y-5 text-sm">
       <p>Signed in as <strong>{email}</strong>.</p>
       {usage && <section><h3 className="font-semibold text-base">Usage</h3>
-        <dl className="mt-2 space-y-2">{[["Documents", usage.docs, usage.limits.docs, String(usage.docs)], ["Storage", usage.bytes, usage.limits.bytes, fmtBytes(usage.bytes)], ["Questions in the last 24 h", usage.chats24h, usage.limits.chatsPerDay, String(usage.chats24h)]].map(([l, a, b, t]: any) => <div key={l}><div className="flex justify-between"><dt>{l}</dt><dd className="text-ink-2">{t} of {l === "Storage" ? fmtBytes(b) : b}</dd></div><div className="h-1.5 bg-sunk rounded mt-1"><div className="h-1.5 rounded bg-verdigris" style={{ width: `${pct(a, b)}%` }} /></div></div>)}</dl></section>}
+        <ul className="mt-2 space-y-2">{[["Documents", usage.docs, usage.limits.docs, String(usage.docs)], ["Storage", usage.bytes, usage.limits.bytes, fmtBytes(usage.bytes)], ["Questions in the last 24 h", usage.chats24h, usage.limits.chatsPerDay, String(usage.chats24h)]].map(([l, a, b, t]: any) => <li key={l}><div className="flex justify-between"><span>{l}</span><span className="text-ink-2">{t} of {l === "Storage" ? fmtBytes(b) : b}</span></div><div className="h-1.5 bg-sunk rounded mt-1"><div className="h-1.5 rounded bg-verdigris" style={{ width: `${pct(a, b)}%` }} /></div></li>)}</ul></section>}
       <section><h3 className="font-semibold text-base">Where your data goes</h3>
         <ul className="mt-1 list-disc pl-5 text-ink-2 space-y-1"><li>Files are stored privately and are only reachable through short-lived links created for you.</li>
           <li>To answer a question, the passages found are sent to the AI provider{usage ? ` (${usage.ai.llm === "mock" ? "none: this server is running a built-in test model" : usage.ai.llm})` : ""}. Embeddings for search are made by {usage ? (usage.ai.embeddings === "local" ? "a local test method" : usage.ai.embeddings) : "the configured provider"}.</li>
-          <li>Pages that are scans are sent as images to the AI provider for text recognition, up to {usage?.limits.ocrPagesPerDocument ?? 15} pages per document.</li>
+          <li>Scans, photos and images are sent to the AI provider for text recognition, up to {usage?.limits.ocrPagesPerDocument ?? 15} pages per document.</li>
           <li>Deleting a document revokes access at once, then removes its file, text, search index and quoted answers. A request already sent to the AI provider can't be recalled, and backups expire on the host's schedule.</li></ul></section>
-      {usage?.ai.devMode && <p className="rounded-md border border-rule bg-paper p-3">This server is in development mode: it uses a built-in test model and keyword-style search instead of a real AI provider. Answers are extracts, not reasoning.</p>}
+      {usage?.ai.llmMock && <p className="rounded-md border border-rule bg-paper p-3">This server is in development mode: it uses a built-in test model and keyword-style search instead of a real AI provider. Answers are extracts, not reasoning.</p>}
+      <SecurityPanel onSignedOut={onSignOut} />
       {sess && <section><h3 className="font-semibold text-base">Signed-in devices</h3>
         <ul className="mt-1 divide-y divide-rule border-y border-rule">{sess.sessions.map((s: any) => <li key={s.id} className="py-2 flex items-center gap-2"><span className="flex-1 min-w-0 truncate">{(s.user_agent ?? "Unknown device").slice(0, 60)}<span className="text-ink-3"> · {timeAgo(s.last_seen_at)}{s.id === sess.current ? " · this device" : ""}</span></span>
           {s.id !== sess.current && <button className="btn btn-sm" onClick={async () => { await api("DELETE", `auth/sessions/${s.id}`); load(); }}>Sign out</button>}</li>)}</ul></section>}

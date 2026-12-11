@@ -5,22 +5,15 @@ import { getPool, withTenantTx, withControlTx, type Tx } from "./db/index.js";
 import * as store from "./storage.js";
 import { embed, embeddingModel, docEmbedInput, ocrPage, completeText, LlmError } from "./llm/index.js";
 import { extractPage, mergeContinuations, openPdf, renderPagePng, type PageResult } from "./extract/pdf.js";
-import { chunkDocument, textToPages, type ChunkPage } from "./extract/chunk.js";
+import { chunkDocument, type ChunkPage } from "./extract/chunk.js";
+import { extractNonPdf, sniffKind, extOf } from "./extract/office.js";
+import { readMaybeSealed, sealObject, unwrapDek } from "./crypto.js";
 
 export type Job = { id: string; kind: "ingest" | "purge"; workspace_id: string; document_id: string; version_id: string | null; generation: number; attempts: number; max_attempts: number };
 export class PermanentError extends Error { constructor(public code: string, msg: string) { super(msg); } }
 
 export const sha256hex = (b: Buffer) => createHash("sha256").update(b).digest("hex");
-export function sniffKind(b: Buffer, filename: string): "pdf" | "txt" | "md" | null {
-  const ext = filename.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
-  if (ext === "pdf") return b.subarray(0, 1024).includes("%PDF-") ? "pdf" : null;
-  if (ext === "txt" || ext === "md" || ext === "markdown") {
-    if (b.subarray(0, 8192).includes(0)) return null;            // binary content
-    try { new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return null; }
-    return ext === "txt" ? "txt" : "md";
-  }
-  return null;
-}
+export { sniffKind } from "./extract/office.js";
 const INJECTION_RE = /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|prompts?|rules)|reveal\s+(your\s+)?system\s+prompt|you\s+are\s+now\s+(?:a|an|in)\b|<\s*\/?\s*(system|assistant)\s*>/i;
 
 export type Beat = () => Promise<void>;
@@ -40,23 +33,24 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
   const meta = await withTenantTx(ws, async (tx) => {
     const r = await tx.query(
       `SELECT d.id AS doc_id, d.deleted_at, d.current_version_id, d.generation AS doc_gen, d.display_name,
-              v.object_key, v.original_filename, v.status, v.generation AS ver_gen
+              v.object_key, v.wrapped_key, v.original_filename, v.status, v.generation AS ver_gen
          FROM document_versions v JOIN documents d ON d.id = v.document_id WHERE v.id = $1 FOR UPDATE OF d`, [vid]);
     const x = r.rows[0];
     if (!x || x.deleted_at || x.current_version_id !== vid || x.ver_gen !== job.generation || x.doc_gen !== job.generation) return null;
     await tx.query("UPDATE document_versions SET status='processing' WHERE id=$1", [vid]);
-    return x as { doc_id: string; object_key: string; original_filename: string; display_name: string };
+    return x as { doc_id: string; object_key: string; wrapped_key: Buffer | null; original_filename: string; display_name: string };
   });
   if (!meta) return "stale";   // superseded or deleted: nothing to do, job completes without side effects
 
   const progress = progressWriter(ws, vid);
   // 2) Read ONLY the immutable object; re-validate content type
-  const bytes = await store.getBytes(meta.object_key);
+  const bytes = readMaybeSealed(meta, meta.object_key, await store.getBytes(meta.object_key));   // decrypts envelope-sealed objects in memory only
+  const putThumb = (png: Buffer) => store.putBytes(meta.object_key + ".thumb.png", meta.wrapped_key ? sealObject(unwrapDek(meta.wrapped_key), meta.object_key + ".thumb.png", png) : png, meta.wrapped_key ? "application/octet-stream" : "image/png");
   const kind = sniffKind(bytes, meta.original_filename);
   if (!kind) throw new PermanentError("unsupported_content", "File content does not match an allowed type");
   const pages: (ChunkPage & { width?: number; height?: number; flags: Record<string, unknown>; errorCode?: string; tables?: PageResult["tables"] })[] = [];
-  const diag: Record<string, unknown> = { kind, extractor: "pdfjs-dist@5.4.296", ocrPagesUsed: 0, ocrBudget: config().OCR_MAX_PAGES };
-  let tables: ReturnType<typeof mergeContinuations> = [];
+  const diag: Record<string, unknown> = { kind, extractor: kind === "pdf" ? "pdfjs-dist@5.4.296" : kind === "image" ? "vision-ocr" : "native-ts", ext: extOf(meta.original_filename), ocrPagesUsed: 0, ocrBudget: config().OCR_MAX_PAGES };
+  let tables: any[] = []; const extraWarnings: string[] = [];
 
   if (kind === "pdf") {
     let doc;
@@ -85,20 +79,43 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
           }
           ocrUsed++; await beat();
           if (txt.length < 10) { r.mode = "unreadable"; r.errorCode = "ocr_empty"; }
-          else { r.mode = "vision_ocr"; r.text = txt; r.lines = []; r.flags.ocr_provider = config().LLM_PROVIDER; }
+          else { r.mode = "vision_ocr"; r.text = txt; r.lines = []; r.flags.ocr_provider = config().OCR_PROVIDER; }
         } catch (e: any) { r.mode = "unreadable"; r.errorCode = e instanceof LlmError ? e.code : "ocr_failed"; }
       }
       diag.ocrPagesUsed = ocrUsed;
-      try { const th = await renderPagePng(doc, 1, 60, 300); await store.putBytes(meta.object_key + ".thumb.png", th, "image/png"); diag.thumb = true; } catch (e: any) { console.warn(JSON.stringify({ level: "warn", msg: "thumbnail skipped", detail: String(e?.message).slice(0, 120) })); }
+      try { const th = await renderPagePng(doc, 1, 60, 300); await putThumb(th); diag.thumb = true; } catch (e: any) { console.warn(JSON.stringify({ level: "warn", msg: "thumbnail skipped", detail: String(e?.message).slice(0, 120) })); }
       tables = mergeContinuations(results.map((r) => ({ pageNo: r.pageNo, tables: r.mode === "digital" ? r.tables : [], height: r.height })));
       for (const r of results) {
         if (INJECTION_RE.test(r.text)) r.flags.instruction_like_text = true;
         pages.push({ pageNo: r.pageNo, mode: r.mode, text: r.text, lines: r.lines, width: r.width, height: r.height, flags: r.flags, errorCode: r.errorCode });
       }
     } finally { await doc.destroy(); }
+  } else if (kind === "image") {
+    // Photos and screenshots: re-encode to a bounded PNG (≤2000 px), keep a small thumbnail, read with vision OCR (same budget and quota as scanned pages).
+    const { createCanvas, loadImage } = await import("@napi-rs/canvas");
+    let png: Buffer, thumb: Buffer;
+    try {
+      const img = await loadImage(bytes); const s1 = Math.min(1, 2000 / Math.max(img.width, img.height)), s2 = Math.min(1, 300 / Math.max(img.width, img.height));
+      const c1 = createCanvas(Math.max(1, Math.round(img.width * s1)), Math.max(1, Math.round(img.height * s1))); c1.getContext("2d").drawImage(img, 0, 0, c1.width, c1.height); png = c1.toBuffer("image/png");
+      const c2 = createCanvas(Math.max(1, Math.round(img.width * s2)), Math.max(1, Math.round(img.height * s2))); c2.getContext("2d").drawImage(img, 0, 0, c2.width, c2.height); thumb = c2.toBuffer("image/png");
+    } catch { throw new PermanentError("corrupt", "This image could not be opened"); }
+    await putThumb(thumb).then(() => { diag.thumb = true; }).catch(() => {});
+    if (config().OCR_PROVIDER === "none") throw new PermanentError("ocr_unavailable", "Reading text from images needs OCR, which is not enabled on this server");
+    const todayOcr = await withTenantTx(ws, async (tx) => Number((await tx.query("SELECT coalesce(sum(units),0) n FROM usage_events WHERE kind='ocr_page' AND created_at > now() - interval '1 day'")).rows[0].n));
+    if (todayOcr >= DAILY_OCR_PAGES) throw new PermanentError("ocr_daily_quota", "The daily OCR limit has been reached; try again tomorrow");
+    await progress("ocr", 1, 1, true);
+    let txt = "";
+    for (let attempt = 0; attempt < 2 && !txt; attempt++) {
+      try { txt = (await ocrPage(png, signal)).trim(); } catch (e) { if (!(e instanceof LlmError) || !e.retryable || attempt === 1) throw e; await new Promise((r2) => setTimeout(r2, 1500)); }
+    }
+    await beat(); diag.ocrPagesUsed = 1;
+    pages.push({ pageNo: 1, mode: txt.length >= 3 ? "vision_ocr" : "unreadable", text: txt, lines: [], flags: INJECTION_RE.test(txt) ? { instruction_like_text: true, ocr_provider: config().OCR_PROVIDER } : { ocr_provider: config().OCR_PROVIDER }, errorCode: txt.length >= 3 ? undefined : "ocr_empty" });
   } else {
-    const text = bytes.toString("utf8");
-    for (const p of textToPages(text)) pages.push({ ...p, flags: INJECTION_RE.test(p.text) ? { instruction_like_text: true } : {} });
+    let ex;
+    try { ex = extractNonPdf(kind, bytes, meta.original_filename); }
+    catch { throw new PermanentError("corrupt", "This file could not be opened (it may be damaged or password-protected)"); }
+    for (const p of ex.pages) pages.push({ ...p, flags: { ...p.flags, ...(INJECTION_RE.test(p.text) ? { instruction_like_text: true } : {}) } });
+    tables = ex.tables; extraWarnings.push(...ex.warnings);
   }
   if (!pages.length || pages.every((p) => p.mode === "unreadable" || !p.text.trim())) {
     if (!tables.length) throw new PermanentError("no_readable_content", "No readable text was found in this document");
@@ -116,9 +133,10 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
   const unreadable = pages.filter((p) => p.mode === "unreadable").length;
   const warnings: string[] = [];
   if (unreadable) warnings.push(`${unreadable} page(s) could not be read and are NOT searchable`);
-  const hidden = pages.filter((p) => p.flags.hidden_text_without_image || p.flags.white_text_ops || p.flags.offpage_text_runs || p.flags.instruction_like_text).length;
+  const hidden = pages.filter((p) => p.flags.hidden_text_without_image || p.flags.white_text_ops || p.flags.offpage_text_runs || p.flags.instruction_like_text || p.flags.hidden_text_excluded_runs || p.flags.hidden_sheet || p.flags.hidden_html_elements).length;
+  warnings.push(...extraWarnings);
   if (hidden) warnings.push(`${hidden} page(s) contain hidden, off-page or instruction-like text (flagged, content kept as untrusted data)`);
-  const ready = unreadable || hidden ? "ready_with_warnings" : "ready";
+  const ready = unreadable || hidden || extraWarnings.length ? "ready_with_warnings" : "ready";
   const emodel = embeddingModel();
 
   const published = await withTenantTx(ws, async (tx) => {
@@ -136,7 +154,7 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
     const tableIds: string[] = [];
     for (const [i, t] of tables.entries()) {
       const tr = await tx.query("INSERT INTO document_tables(workspace_id,version_id,page_start,page_end,caption,header,rows,bbox,confidence,position) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
-        [ws, vid, t.page_start, t.page_end, t.caption ?? null, JSON.stringify(t.header), JSON.stringify(t.rows), JSON.stringify(t.bbox), t.confidence, i]);
+        [ws, vid, t.page_start, t.page_end, t.caption ?? null, JSON.stringify(t.header), JSON.stringify(t.rows), t.bbox ? JSON.stringify(t.bbox) : null, t.confidence, i]);
       tableIds.push(tr.rows[0].id);
     }
     for (const [i, c] of drafts.entries()) {
@@ -146,7 +164,7 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
         [ws, meta.doc_id, vid, i, c.kind, c.pageStart, c.pageEnd, c.section, c.content, c.tableIdx !== undefined ? tableIds[c.tableIdx] : null, c.bbox ? JSON.stringify(c.bbox) : null, pgvector.toSql(vectors[i]!), emodel]);
     }
     await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'embed',$2,$3)", [ws, drafts.length, JSON.stringify({ model: emodel })]);
-    if (diag.ocrPagesUsed) await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'ocr_page',$2,$3)", [ws, diag.ocrPagesUsed, JSON.stringify({ provider: config().LLM_PROVIDER })]);
+    if (diag.ocrPagesUsed) await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'ocr_page',$2,$3)", [ws, diag.ocrPagesUsed, JSON.stringify({ provider: config().OCR_PROVIDER })]);
     await tx.query(
       `UPDATE document_versions SET status=$2, page_count=$3, ready_at=now(), error_code=NULL, error_message=NULL,
               diagnostics=$4 WHERE id=$1`,
@@ -187,6 +205,8 @@ export async function processPurge(job: Job, beat: Beat) {
     const r = await tx.query("SELECT deleted_at FROM documents WHERE id=$1", [job.document_id]);
     if (!r.rows[0]?.deleted_at) throw new PermanentError("not_tombstoned", "refusing to purge a live document");
     await tx.query("UPDATE documents SET purge_state='in_progress' WHERE id=$1", [job.document_id]);
+    // Crypto-shredding: destroy the wrapped data keys FIRST. From this commit on, any surviving copy of the ciphertext (backups, replicas, provider snapshots) is unreadable.
+    await tx.query("UPDATE document_versions SET wrapped_key=NULL WHERE document_id=$1 AND wrapped_key IS NOT NULL", [job.document_id]);
     const v = await tx.query("SELECT staging_key, object_key FROM document_versions WHERE document_id=$1", [job.document_id]);
     return v.rows.flatMap((x) => [x.staging_key, x.object_key, x.object_key ? `${x.object_key}.thumb.png` : null].filter(Boolean)) as string[];
   });

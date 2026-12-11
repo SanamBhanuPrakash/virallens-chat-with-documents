@@ -7,13 +7,14 @@ import { streamChat } from "@/lib/sse";
 import { useUploads } from "@/lib/useUploads";
 import { useTheme } from "@/lib/theme";
 import { ToastProvider, useToast } from "@/lib/toast";
-import type { Cite, Conv, Doc, Focus, Msg } from "@/lib/types";
+import type { Cite, Conv, Doc, Focus, Msg, SearchHit } from "@/lib/types";
 import { Library } from "@/components/Library";
 import { Chat } from "@/components/Chat";
 import { Evidence } from "@/components/Evidence";
 import { Palette, type Cmd } from "@/components/Palette";
 import { Wordmark } from "@/components/art";
 import { CollisionDialog, DocDialog, SettingsDialog } from "@/components/Dialogs";
+import { ManageDialog } from "@/components/Manage";
 
 type Pane = "library" | "chat" | "evidence";
 type Coll = { id: string; name: string; documents: number };
@@ -30,14 +31,14 @@ function Workspace() {
   const [conv, setConv] = useState<string | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false); const [selected, setSelected] = useState<Set<string>>(new Set());
   const [focus, setFocus] = useState<Focus | null>(null); const [pane, setPane] = useState<Pane>("chat");
-  const [openDoc, setOpenDoc] = useState<Doc | null>(null); const [settings, setSettings] = useState(false); const [dev, setDev] = useState(false); const [palette, setPalette] = useState(false); const [waking, setWaking] = useState(false);
+  const [openDoc, setOpenDoc] = useState<Doc | null>(null); const [settings, setSettings] = useState(false); const [dev, setDev] = useState<string | null>(null); const [palette, setPalette] = useState(false); const [manage, setManage] = useState(false); const [waking, setWaking] = useState(false);
   const abort = useRef<AbortController | null>(null); const lastQ = useRef(""); const composer = useRef<HTMLTextAreaElement>(null);
 
   const loadDocs = useCallback(async () => { try { const r = await api<{ documents: Doc[] }>("GET", "documents"); setDocs(r.documents); } catch (e) { if (e instanceof ApiError && e.status === 401) router.replace("/"); } finally { setLoading(false); } }, [router]);
   const loadConvs = useCallback(() => api<{ conversations: Conv[] }>("GET", "conversations").then((r) => setConvs(r.conversations)).catch(() => {}), []);
   const loadColls = useCallback(() => api<{ collections: Coll[] }>("GET", "collections").then((r) => setCollections(r.collections)).catch(() => {}), []);
   const uploads = useUploads(() => { loadDocs(); loadColls(); toast("Uploaded. Reading it now.", { tone: "ok" }); });
-  useEffect(() => { api<{ user: { email: string } }>("GET", "auth/me").then((r) => setEmail(r.user.email)).catch(() => router.replace("/")); loadDocs(); loadConvs(); loadColls(); api<any>("GET", "usage").then((u) => setDev(!!u.ai?.devMode)).catch(() => {}); }, [loadDocs, loadConvs, loadColls, router]);
+  useEffect(() => { api<{ user: { email: string } }>("GET", "auth/me").then((r) => setEmail(r.user.email)).catch(() => router.replace("/")); loadDocs(); loadConvs(); loadColls(); api<any>("GET", "usage").then((u) => setDev(u.ai?.llmMock ? "Development mode: built-in test model, no real AI provider" : u.ai?.embeddingsLocal ? "Keyword search only: semantic embeddings are off on this server (answers still use the real model)" : null)).catch(() => {}); }, [loadDocs, loadConvs, loadColls, router]);
   useEffect(() => { const h = (e: Event) => setWaking(!!(e as CustomEvent).detail); window.addEventListener("vl-waking", h); return () => window.removeEventListener("vl-waking", h); }, []);
   useEffect(() => { if (!docs.some((d) => d.status === "processing" || d.status === "uploading")) return; const t = setInterval(loadDocs, 1500); return () => clearInterval(t); }, [docs, loadDocs]);
 
@@ -63,6 +64,11 @@ function Workspace() {
   const openCite = (c: Cite, siblings: Cite[] = []) => { setFocus({ documentId: c.documentId, versionId: c.versionId, docName: c.docName, versionNo: c.versionNo, page: c.pageStart, pageEnd: c.pageEnd, excerpt: c.excerpt, bbox: c.bbox, highlight: c.highlight, isCurrent: c.isCurrent, eid: c.eid, siblings }); setPane("evidence"); };
   const openDocPage = (d: any, page: number) => { setFocus({ documentId: d.id, versionId: d.current_version_id, docName: d.display_name, versionNo: d.versions?.[0]?.version_no ?? d.version_no ?? 1, page, isCurrent: true }); setPane("evidence"); };
 
+  const openSearchHit = (h: SearchHit, query: string) => {
+    const terms = query.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((x) => x.length >= 3);
+    setFocus({ documentId: h.documentId, versionId: h.versionId, docName: h.name, versionNo: h.versionNo, page: h.page, pageEnd: h.pageEnd, isCurrent: true, terms, tab: "text" }); setPane("evidence");
+  };
+  const openByName = (id: string) => { const d = docs.find((x) => x.id === id); if (d) setOpenDoc(d); };
   const ask = useCallback(async (question: string) => {
     lastQ.current = question; setBusy(true);
     const uid = crypto.randomUUID(), aid = crypto.randomUUID();
@@ -107,6 +113,7 @@ function Workspace() {
   const cmds: Cmd[] = useMemo(() => [
     { id: "new", label: "New conversation", hint: "/", group: "Actions", run: newChat },
     { id: "up", label: "Upload documents", group: "Actions", run: () => document.getElementById("lib-upload")?.click() },
+    { id: "manage", label: "Manage documents: search, select, delete", hint: "bulk", group: "Actions", run: () => setManage(true) },
     { id: "samples", label: "Load sample documents", hint: "3 synthetic files", group: "Actions", run: loadSamples },
     ...(docs.some((d) => d.display_name === "Master Services Agreement.pdf") ? [{ id: "rev", label: "Upload the revised sample contract (same name → v2)", group: "Actions" as const, run: async () => uploads.start([await sampleFile("Master Services Agreement (revised).pdf", "Master Services Agreement.pdf")]) }] : []),
     { id: "hostile", label: "Try the hidden-text test document", hint: "see how it's flagged", group: "Actions", run: async () => uploads.start([await sampleFile("Vendor Checklist (hidden text test).pdf")]) },
@@ -124,10 +131,11 @@ function Workspace() {
       <AnimatePresence>{waking && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden bg-mark text-[#14201a] text-sm text-center"><div className="py-1.5 px-3">Waking the server up (free hosting sleeps when idle). This takes a few seconds…</div></motion.div>}</AnimatePresence>
       <header className="flex items-center gap-2 px-4 h-14 rule-b pane">
         <Wordmark />
-        {dev && <span className="text-xs text-warn items-center gap-1.5 hidden md:flex ml-2"><span className="dot dot-warn" />Development mode: test model, no real AI provider</span>}
+        {dev && <span className="text-xs text-warn items-center gap-1.5 hidden md:flex ml-2"><span className="dot dot-warn" />{dev}</span>}
         <div className="ml-auto flex items-center gap-1.5">
           <button className="btn btn-sm max-sm:btn-icon" onClick={() => setPalette(true)} aria-label="Open command palette"><span className="max-sm:hidden text-ink-2">Search or run…</span><kbd className="font-sans text-xs text-ink-3 max-sm:hidden">Ctrl K</kbd><span className="sm:hidden" aria-hidden>⌘</span></button>
           <button className="btn btn-ghost btn-sm" onClick={cycle} aria-label={`Theme: ${theme}. Switch theme`}>{theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto"}</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setManage(true)}>Documents</button>
           <button className="btn btn-ghost btn-sm" onClick={newChat}>New</button>
           <button className="btn btn-sm" onClick={() => setSettings(true)}>Account</button>
         </div>
@@ -135,7 +143,7 @@ function Workspace() {
       <main id="main" className="flex-1 min-h-0 grid max-md:grid-cols-[minmax(0,1fr)] md:max-lg:grid-cols-[minmax(0,1fr)_minmax(340px,44%)] lg:grid-cols-[320px_minmax(0,1fr)_minmax(380px,460px)]">
         <section aria-label="Library" className={`pane rule-r min-h-0 ${show("library")}`}>
           <Library docs={docs} convs={convs} activeConv={conv} uploads={uploads.items} selected={selected} loading={loading} collections={collections} collection={collection} onCollection={setCollection} onCreateCollection={createCollection}
-            onSelect={toggle} onOpenDoc={setOpenDoc} onFiles={(f) => uploads.start(f)} onCancelUpload={uploads.cancel} onDismissUpload={uploads.dismiss} onNewChat={newChat} onOpenConv={openConv} onDeleteConv={delConv} onSamples={loadSamples} /></section>
+            onSelect={toggle} onOpenDoc={setOpenDoc} onFiles={(f) => uploads.start(f)} onCancelUpload={uploads.cancel} onDismissUpload={uploads.dismiss} onNewChat={newChat} onOpenConv={openConv} onDeleteConv={delConv} onSamples={loadSamples} onSearchHit={openSearchHit} onOpenName={openByName} /></section>
         <section aria-label="Conversation" className={`min-h-0 ${show("chat")}`}>
           <Chat msgs={msgs} busy={busy} scopeLabel={scopeLabel} readyCount={ready.length} focus={focus} suggestions={suggestions} composerRef={composer} onAsk={ask} onStop={() => abort.current?.abort()} onOpenCite={openCite} onFeedback={feedback} onRetry={() => ask(lastQ.current)} onSamples={loadSamples} /></section>
         <section aria-label="Evidence" className={`min-h-0 ${show("evidence")}`}>
@@ -146,6 +154,7 @@ function Workspace() {
       <DocDialog doc={openDoc} collections={collections} onClose={() => setOpenDoc(null)} onChanged={() => { loadDocs(); loadColls(); }} onDeleted={deleteDoc} onNewVersion={(d, f) => uploads.start([f], { documentId: d.id, generation: d.generation })} onViewPage={openDocPage} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} email={email} onSignOut={signOut} />
       {uploads.pending && <CollisionDialog name={uploads.pending.file.name} conflicts={uploads.pending.conflicts} onChoose={uploads.resolve} />}
+      <ManageDialog open={manage} docs={docs} collections={collections} onClose={() => setManage(false)} onChanged={() => { loadDocs(); loadColls(); }} onAskOnly={(ids) => { setSelected(new Set(ids)); setPane("chat"); toast(`Questions will use only the ${ids.length} selected document${ids.length > 1 ? "s" : ""}`); }} onOpenDoc={(d) => { setManage(false); setOpenDoc(d); }} toast={toast} />
       <Palette open={palette} onClose={() => setPalette(false)} cmds={cmds} />
     </div>
   );

@@ -4,7 +4,7 @@ import { dbCaps, type Tx } from "../db/index.js";
 
 export type Scope = { type: "all" } | { type: "collection"; id: string } | { type: "documents"; ids: string[] };
 export type Evidence = { eid: string; chunkId: string; documentId: string; versionId: string; docName: string; versionNo: number; pageStart: number; pageEnd: number; section: string | null; kind: string; content: string; bbox: unknown; partialCoverage: boolean };
-export type Snapshot = { pending: string[]; versions: { documentId: string; versionId: string; docName: string; versionNo: number; unreadablePages: number }[]; evidence: Evidence[]; mode: "exact" | "hnsw"; eligibleChunks: number; lexicalHits: number; identHits: number; bestSim: number };
+export type Snapshot = { overview?: boolean; nameMatched?: string[]; fuzzy?: boolean; pending: string[]; versions: { documentId: string; versionId: string; docName: string; versionNo: number; unreadablePages: number }[]; evidence: Evidence[]; mode: "exact" | "hnsw"; eligibleChunks: number; lexicalHits: number; identHits: number; bestSim: number };
 
 const STOP = new Set("the a an and or of to in on for with is are was were be been what which who whom whose when where why how does do did can could should would about this that these those from by at as it its into than then there their they them has have had not no any all each per".split(" "));
 export const terms = (q: string) => [...new Set((q.toLowerCase().normalize("NFKC").match(/[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? []).filter((t) => t.length >= 2 && !STOP.has(t)))].slice(0, 24);
@@ -18,6 +18,16 @@ export function identifiers(q: string): string[] {
   for (const m of q.matchAll(/[\p{L}\p{N}§#][\p{L}\p{N}§#]*(?:[-./_][\p{L}\p{N}]+)+|\b[A-Za-z]*\d[\p{L}\p{N}]*\b/gu)) if (isIdentifierLike(m[0])) ids.add(m[0]);
   return [...ids].slice(0, 6);
 }
+const NAME_STOP = new Set("pdf docx pptx xlsx txt md csv html file document doc final copy new version draft the and for".split(" "));
+/** Tokens of a file name: "PROJECT_PLAN.md" / "AnnualReport2024.pdf" → project, plan / annual, report, 2024. */
+export const nameTokens = (name: string) => name.replace(/\.[a-z0-9]{1,5}$/i, "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/([A-Za-z])(\d)/g, "$1 $2").replace(/(\d)([A-Za-z])/g, "$1 $2").toLowerCase().split(/[^a-z0-9]+/).filter((t) => t.length >= 3 && !NAME_STOP.has(t));
+const lev1 = (a: string, b: string) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; };
+/** Does the question refer to this document by (part of) its name? Prefix/stem and one-typo tolerant: "project" and "projct" both match PROJECT_PLAN.md. */
+export function namedIn(question: string, docName: string): boolean {
+  const qs = terms(question).filter((t) => !NAME_STOP.has(t)); const ns = nameTokens(docName);
+  return qs.some((q) => ns.some((n) => (q.length >= 4 && n.length >= 4 && (n.startsWith(q.slice(0, Math.max(4, q.length - 2))) || q.startsWith(n.slice(0, Math.max(4, n.length - 2))))) || (q.length >= 5 && n.length >= 5 && lev1(q, n))));
+}
+export const OVERVIEW_RE = /\b(summari[sz]e|summary|overview|explain|describe|tell me about|talk me through|key points|main points|outline|gist|walk me through|what(?:'s| is) (?:this|that|it)\b|what does (?:this|it) (?:say|cover|contain))/i;
 export function rrf(lists: { id: string; w?: number }[][], k = 60): Map<string, number> {
   const s = new Map<string, number>();
   for (const l of lists) l.forEach((x, i) => s.set(x.id, (s.get(x.id) ?? 0) + (x.w ?? 1) / (k + i + 1)));
@@ -76,7 +86,25 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
       : await tx.query("SELECT id FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND content ~* ('(^|[^[:alnum:]])' || $2 || '([^[:alnum:]]|$)') LIMIT 15", [vids, id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")]);
     identRows.push(...r.rows);
   }
-  const fused = rrf([dense.rows.map((r) => ({ id: r.id })), lex.rows.map((r) => ({ id: r.id })), identRows.map((r) => ({ id: r.id, w: 1.5 }))]);
+  // stemmed full-text: "terminate" ⇄ "termination"
+  const words = [...new Set(question.toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((t) => t.length >= 3 && !STOP.has(t)))].slice(0, 16);
+  let lexEn: { rows: { id: string }[] } = { rows: [] };
+  if (words.length) lexEn = await tx.query("SELECT id FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND content_tsv_en @@ to_tsquery('english', $2) ORDER BY ts_rank_cd(content_tsv_en, to_tsquery('english', $2)) DESC LIMIT 40", [vids, words.join(" | ")]).catch(() => ({ rows: [] }));
+  // typo tolerance: when exact/stemmed matching finds little, use trigram word similarity ("projct" → "project")
+  const fuzzyRows: { id: string }[] = []; let fuzzy = false;
+  if (lex.rows.length + lexEn.rows.length < 6) {
+    for (const w of words.filter((t) => t.length >= 5).slice(0, 4)) {
+      const fr = await tx.query("SELECT id FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND $2 <% content ORDER BY word_similarity($2, content) DESC LIMIT 10", [vids, w]).catch(() => ({ rows: [] }));
+      if (fr.rows.length) { fuzzy = true; fuzzyRows.push(...fr.rows); }
+    }
+  }
+  // the question names a document ("the project plan file") or asks for an overview ("explain the project"): bring that document's opening chunks
+  const nameMatched = versions.filter((v) => namedIn(question, v.docName));
+  const overview = OVERVIEW_RE.test(question) || words.length === 0;
+  const opening: { id: string; w: number }[] = [];
+  const openFor = overview && !nameMatched.length ? versions.slice(0, 4) : nameMatched.slice(0, 3);
+  for (const v of openFor) for (const [k, row] of (await tx.query("SELECT id FROM document_chunks WHERE version_id=$1 ORDER BY ord LIMIT 6", [v.versionId])).rows.entries()) opening.push({ id: row.id, w: k < 3 ? 1.3 : 1 });
+  const fused = rrf([dense.rows.map((r) => ({ id: r.id })), lex.rows.map((r) => ({ id: r.id })), lexEn.rows.map((r) => ({ id: r.id })), fuzzyRows.map((r) => ({ id: r.id })), identRows.map((r) => ({ id: r.id, w: 1.5 })), opening]);
   const ordered = [...fused.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit * 3).map(([id]) => id);
   if (!ordered.length) return { ...empty, mode: exact ? "exact" : "hnsw", eligibleChunks: total };
   const rows = (await tx.query(
@@ -84,7 +112,7 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
        FROM document_chunks c JOIN documents d ON d.id=c.document_id JOIN document_versions v ON v.id=c.version_id WHERE c.id = ANY($1::uuid[])`, [ordered])).rows;
   const byId = new Map(rows.map((r) => [r.id as string, r]));
   const ranked = ordered.map((id) => byId.get(id)).filter(Boolean).map((r) => ({ ...r, documentId: r.document_id as string }));
-  const picked = diversify(ranked, limit, versions.length);
+  const picked = diversify(ranked, overview || nameMatched.length ? Math.max(limit, 12) : limit, versions.length);
   let budget = 12000;
   const evidence: Evidence[] = [];
   for (const r of picked) {
@@ -93,5 +121,5 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
     const v = versions.find((x) => x.versionId === r.version_id)!;
     evidence.push({ eid: `E${evidence.length + 1}`, chunkId: r.id, documentId: r.document_id, versionId: r.version_id, docName: r.display_name, versionNo: r.version_no, pageStart: r.page_start, pageEnd: r.page_end, section: r.section, kind: r.kind, content: r.content, bbox: r.bbox, partialCoverage: v.unreadablePages > 0 });
   }
-  return { pending, versions, evidence, mode: exact ? "exact" : "hnsw", eligibleChunks: total, lexicalHits: lex.rows.length, identHits: identRows.length, bestSim: Number(dense.rows[0]?.sim ?? 0) };
+  return { pending, versions, evidence, mode: exact ? "exact" : "hnsw", eligibleChunks: total, overview, nameMatched: nameMatched.map((v) => v.docName), fuzzy, lexicalHits: lex.rows.length + lexEn.rows.length, identHits: identRows.length, bestSim: Number(dense.rows[0]?.sim ?? 0) };
 }

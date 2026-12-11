@@ -15,6 +15,7 @@ const schema = z.object({
   S3_FORCE_PATH_STYLE: bool,
   PORT: z.coerce.number().default(4000),
   WEB_ORIGIN: z.string().default("http://localhost:3000"),
+  API_PUBLIC_ORIGIN: z.string().optional(),   // origin the BROWSER uses for authorised file downloads (defaults to http://localhost:PORT)
   PROXY_SECRET: z.string().min(24),
   COOKIE_SECURE: bool,
   ENABLE_EMBEDDED_WORKER: bool,

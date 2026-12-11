@@ -1,7 +1,7 @@
 export type Rect = { page: number; x: number; y: number; w: number; h: number };
 export type ChunkDraft = { kind: "text" | "table"; pageStart: number; pageEnd: number; section: string | null; content: string; bbox: Rect[] | null; tableIdx?: number };
 export type ChunkPage = { pageNo: number; mode: string; lines: { t: string; x: number; y: number; w: number; h: number }[]; text: string };
-export type ChunkTable = { page_start: number; page_end: number; caption?: string; header: string[]; rows: string[][]; bbox: { x: number; y: number; w: number; h: number } };
+export type ChunkTable = { page_start: number; page_end: number; caption?: string; header: string[]; rows: string[][]; bbox: { x: number; y: number; w: number; h: number } | null };
 
 export const CHUNK_TARGET = 1000, CHUNK_MAX = 1500, OVERLAP = 160, ROWS_PER_TABLE_CHUNK = 12;
 const HEADING_RE = /^(\d+(\.\d+)*\.?|[A-Z]\.|article\s+\w+|section\s+\w+|clause\s+\w+|schedule\s+\w+|annex\s+\w+)\s+\S/i;
@@ -50,7 +50,7 @@ export function chunkDocument(pages: ChunkPage[], tables: ChunkTable[]): ChunkDr
       const slice = t.rows.slice(r, r + ROWS_PER_TABLE_CHUNK);
       const head = `Table${t.caption ? `: ${t.caption}` : ""} (pages ${t.page_start}${t.page_end > t.page_start ? `–${t.page_end}` : ""})\nColumns: ${cols.join(" | ")}`;
       const body = slice.map((row, k) => `Row ${r + k + 1}: ` + cols.map((c, i) => `${c}=${(row[i] ?? "").trim()}`).join("; ")).join("\n");
-      out.push({ kind: "table", pageStart: t.page_start, pageEnd: t.page_end, section: t.caption ?? null, content: `${head}\n${body}`, bbox: [{ page: t.page_start, ...t.bbox }], tableIdx: idx });
+      out.push({ kind: "table", pageStart: t.page_start, pageEnd: t.page_end, section: t.caption ?? null, content: `${head}\n${body}`, bbox: t.bbox ? [{ page: t.page_start, ...t.bbox }] : null, tableIdx: idx });
     }
   });
   return out;

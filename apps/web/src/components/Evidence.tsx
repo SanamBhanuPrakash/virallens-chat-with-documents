@@ -10,7 +10,7 @@ type Rect = { x: number; y: number; w: number; h: number };
 const unionOf = (r: Rect[]): Rect | null => { if (!r.length) return null; const x = Math.min(...r.map((a) => a.x)), y = Math.min(...r.map((a) => a.y)), x1 = Math.max(...r.map((a) => a.x + a.w)), y1 = Math.max(...r.map((a) => a.y + a.h)); return { x, y, w: x1 - x, h: y1 - y }; };
 
 /** Original page with the marker drawn on it, plus a magnified "Lens" crop of exactly the cited region. */
-function PageView({ f, page, onReady }: { f: Focus; page: number; onReady: (el: HTMLElement | null) => void }) {
+function PageView({ f, page, onReady, onFallback }: { f: Focus; page: number; onReady: (el: HTMLElement | null) => void; onFallback: () => void }) {
   const wrap = useRef<HTMLDivElement>(null); const canvas = useRef<HTMLCanvasElement>(null); const lens = useRef<HTMLCanvasElement>(null); const sheet = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => setWidth(Math.round(el.clientWidth / 24) * 24)); ro.observe(el); return () => ro.disconnect(); }, []);
@@ -45,7 +45,7 @@ function PageView({ f, page, onReady }: { f: Focus; page: number; onReady: (el: 
   return (
     <div ref={wrap} className="w-full">
       {state === "loading" && <div className="py-24 text-center text-sm text-paper/80"><div className="mx-auto w-10 h-14 rounded-[3px] relative overflow-hidden bg-[var(--page-white)] mb-3"><div className="scan-line" /></div>Opening page {page}…</div>}
-      {state === "unavailable" && <div className="py-12 text-center text-sm text-paper/85">The page image isn't available for this file. Use the Text view.</div>}
+      {state === "unavailable" && <div className="py-12 text-center text-sm text-paper/85">This file type has no page image, so the extracted text is shown instead.<br /><button className="underline mt-2" onClick={() => onFallback()}>Show the text</button></div>}
       <div className={state === "ok" ? "" : "hidden"}>
         <motion.div ref={sheet} initial={{ opacity: 0, y: 18, rotate: -0.8 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }} className="relative inline-block paper-shadow rounded-[2px]" style={{ lineHeight: 0 }}>
           <canvas ref={canvas} className="bg-white block" aria-label={`Page ${page} of ${f.docName}`} role="img" />
@@ -67,13 +67,14 @@ function TextView({ f, page }: { f: Focus; page: number }) {
   const [t, setT] = useState<string | null>(null); const [err, setErr] = useState(false);
   useEffect(() => { setT(null); setErr(false); api<{ text: string }>("GET", `documents/${f.documentId}/versions/${f.versionId}/pages/${page}`).then((r) => setT(r.text)).catch(() => setErr(true)); }, [f.documentId, f.versionId, page]);
   if (err) return <p className="text-sm text-paper/85">This page's text isn't available.</p>; if (t === null) return <p className="text-sm text-paper/60">Loading…</p>;
-  const hl = new Set((f.highlight?.length ? f.highlight : (f.excerpt ?? "").split("\n")).map((s) => s.trim()).filter((s) => s.length > 3));
+  const hl = new Set((f.highlight?.length ? f.highlight : f.terms?.length ? [] : (f.excerpt ?? "").split("\n")).map((s) => s.trim()).filter((s) => s.length > 3));
+  const hasTerm = (ln: string) => !!f.terms?.length && f.terms.some((x) => ln.toLowerCase().includes(x));
   return <div className="rounded-md p-4 text-[14px] leading-relaxed whitespace-pre-wrap break-words" style={{ background: "var(--page-white)", color: "#1b2620" }}>{t.split("\n").map((ln, i) => <div key={i}>{hl.has(ln.trim()) ? <span className="hl-draw">{ln}</span> : ln || " "}</div>)}</div>;
 }
 
 export function Evidence({ f, onClose, onOpenDoc, onPick }: { f: Focus | null; onClose: () => void; onOpenDoc: () => void; onPick: (c: Cite) => void }) {
   const [page, setPage] = useState(1); const [tab, setTab] = useState<"page" | "text">("page"); const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (f) { setPage(f.page); setTab("page"); } }, [f?.documentId, f?.versionId, f?.page, f?.eid]);
+  useEffect(() => { if (f) { setPage(f.page); setTab(f.tab ?? "page"); } }, [f?.documentId, f?.versionId, f?.page, f?.eid, f?.tab]);
   useEffect(() => {
     const h = (e: KeyboardEvent) => { if (!f || (e.target as HTMLElement)?.closest("input,textarea,select,dialog")) return; if (e.key === "ArrowRight" || e.key === "]") setPage((p) => p + 1); if (e.key === "ArrowLeft" || e.key === "[") setPage((p) => Math.max(1, p - 1)); };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
@@ -98,7 +99,7 @@ export function Evidence({ f, onClose, onOpenDoc, onPick }: { f: Focus | null; o
       </div>
       <div ref={scroller} tabIndex={0} role="region" aria-label="Evidence page" className="flex-1 min-h-0 scroll-y p-4 space-y-4" style={{ scrollbarColor: "#34453b transparent" }}>
         {(page < f.page || page > last) && <p className="text-xs opacity-80">This page is outside the cited passage (pages {f.page}{last > f.page ? `–${last}` : ""}).</p>}
-        {tab === "page" ? <PageView f={f} page={page} onReady={reveal} /> : <TextView f={f} page={page} />}
+        {tab === "page" ? <PageView f={f} page={page} onReady={reveal} onFallback={() => setTab("text")} /> : <TextView f={f} page={page} />}
         {f.excerpt && <figure className="rounded-xl p-3.5" style={{ background: "var(--page-white)", color: "#1b2620" }}><figcaption className="text-[11.5px] opacity-80 mb-1.5">The passage this answer used, as extracted. Yellow lines carry the claim.</figcaption>
           <blockquote className="text-[13.5px] leading-relaxed break-words">{f.excerpt.split("\n").map((ln, i) => <div key={i}>{!f.highlight?.length || f.highlight.includes(ln) ? <span className="hl">{ln}</span> : ln}</div>)}</blockquote></figure>}
       </div>

@@ -1,9 +1,9 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import type { Doc, Conv } from "@/lib/types";
+import type { Doc, Conv, SearchHit, SearchResult } from "@/lib/types";
 import { ERR_TEXT } from "@/lib/types";
-import { fmtBytes, timeAgo } from "@/lib/api";
+import { api, fmtBytes, timeAgo } from "@/lib/api";
 import type { UpItem } from "@/lib/useUploads";
 import { PageThumb } from "./PageThumb";
 import { EmptyLibraryArt } from "./art";
@@ -27,7 +27,7 @@ type Props = {
   docs: Doc[]; convs: Conv[]; activeConv: string | null; uploads: UpItem[]; selected: Set<string>; loading: boolean;
   collections: { id: string; name: string; documents: number }[]; collection: string | null; onCollection: (id: string | null) => void; onCreateCollection: (name: string) => void;
   onSelect: (id: string) => void; onOpenDoc: (d: Doc) => void; onFiles: (f: File[]) => void; onCancelUpload: (id: string) => void; onDismissUpload: (id: string) => void;
-  onNewChat: () => void; onOpenConv: (id: string) => void; onDeleteConv: (id: string) => void; onSamples: () => void;
+  onNewChat: () => void; onOpenConv: (id: string) => void; onDeleteConv: (id: string) => void; onSamples: () => void; onSearchHit: (h: SearchHit, query: string) => void; onOpenName: (documentId: string) => void;
 };
 export function Library(p: Props) {
   const [tab, setTab] = useState<"docs" | "chats">("docs"); const [drag, setDrag] = useState(false); const [q, setQ] = useState(""); const [adding, setAdding] = useState(false); const [cname, setCname] = useState("");
@@ -49,8 +49,8 @@ export function Library(p: Props) {
         <div className="flex-1 min-h-0 flex flex-col">
           <div className="p-3 space-y-2.5">
             <button className="btn btn-primary w-full !min-h-10 group !justify-between !pr-1.5" onClick={() => input.current?.click()}><span className="pl-2">Upload documents</span><span className="grid place-items-center w-7 h-7 rounded-full bg-black/15 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-0.5" aria-hidden>↑</span></button>
-            <input id="lib-upload" ref={input} type="file" multiple accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain,text/markdown" className="sr-only" aria-label="Choose files to upload" onChange={(e) => { p.onFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
-            {(p.docs.length > 4 || q) && <input className="field !min-h-9 !rounded-full" placeholder="Filter documents" aria-label="Filter documents" value={q} onChange={(e) => setQ(e.target.value)} />}
+            <input id="lib-upload" ref={input} type="file" multiple accept=".pdf,.docx,.pptx,.xlsx,.csv,.tsv,.txt,.md,.markdown,.html,.htm,.png,.jpg,.jpeg,.webp,.gif,.bmp,.json,.xml,.yaml,.yml,.py,.js,.ts,.tsx,.jsx,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sql,.sh,.css,.log" className="sr-only" aria-label="Choose files to upload" onChange={(e) => { p.onFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
+            {(p.docs.length > 0 || q) && <input type="search" className="field !min-h-9 !rounded-full" placeholder="Search names and contents" aria-label="Search documents by name or by what is inside them" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setQ("")} />}
             {(p.collections.length > 0 || adding) && (
               <div className="flex flex-wrap gap-1.5" role="group" aria-label="Collections">
                 <button className={`btn btn-sm ${!p.collection ? "!bg-ink !text-paper !border-ink" : ""}`} aria-pressed={!p.collection} onClick={() => p.onCollection(null)}>All</button>
@@ -74,13 +74,14 @@ export function Library(p: Props) {
           </div>
 
           <ul className="flex-1 min-h-0 scroll-y px-2 py-2">
+            {q.trim().length >= 2 && <SearchResults q={q.trim()} onHit={p.onSearchHit} onOpenName={p.onOpenName} />}
             {p.loading && [0, 1, 2].map((i) => <li key={i} className="flex gap-3 px-2 py-3 animate-pulse"><div className="w-[42px] h-[56px] rounded bg-sunk" /><div className="flex-1 space-y-2 pt-1"><div className="h-3 rounded bg-sunk w-3/4" /><div className="h-2.5 rounded bg-sunk w-1/2" /></div></li>)}
             {!p.loading && !p.docs.length && !p.uploads.length && (
               <li className="px-4 pt-6 pb-4 text-center">
                 <EmptyLibraryArt className="w-44 mx-auto" />
                 <p className="font-display text-xl font-bold mt-2">Your library is empty</p>
                 <p className="hand text-2xl text-ink-2 -rotate-2 mt-1">drop a contract here</p>
-                <p className="mt-2 text-sm text-ink-2">PDF, TXT or Markdown. Or try it with sample documents first:</p>
+                <p className="mt-2 text-sm text-ink-2">PDFs, Office files, spreadsheets, images, text and code. Or try it with sample documents first:</p>
                 <button className="btn mt-3" onClick={p.onSamples}>Load sample documents</button>
               </li>)}
             <AnimatePresence initial={false}>{docs.map((d) => { const s = docStatus(d); const ready = d.status === "ready" || d.status === "ready_with_warnings"; return (
@@ -117,5 +118,34 @@ export function Library(p: Props) {
           <div><EmptyLibraryArt className="w-40 mx-auto" /><p className="font-display text-xl font-bold">Release to upload</p><p className="text-sm text-ink-2">Files go straight to private storage.</p></div>
         </motion.div>)}</AnimatePresence>
     </div>
+  );
+}
+
+function Snippet({ text }: { text: string }) {
+  const parts = text.split(/(⟦[^⟧]*⟧)/g);
+  return <>{parts.map((s, i) => (s.startsWith("⟦") ? <mark key={i} className="hl">{s.slice(1, -1)}</mark> : <span key={i}>{s}</span>))}</>;
+}
+/** "Found inside documents": debounced lexical search (stemmed, typo-tolerant). Snippets are plain text with match markers; never HTML. */
+function SearchResults({ q, onHit, onOpenName }: { q: string; onHit: (h: SearchHit, q: string) => void; onOpenName: (id: string) => void }) {
+  const [res, setRes] = useState<SearchResult | null>(null); const [busy, setBusy] = useState(false); const [err, setErr] = useState(false);
+  useEffect(() => {
+    let live = true; setBusy(true); setErr(false);
+    const t = setTimeout(() => { api<SearchResult>("GET", `search?q=${encodeURIComponent(q)}`).then((r) => { if (live) { setRes(r); setBusy(false); } }).catch(() => { if (live) { setErr(true); setBusy(false); } }); }, 250);
+    return () => { live = false; clearTimeout(t); };
+  }, [q]);
+  return (
+    <li className="px-2 pb-3" aria-live="polite">
+      <p className="text-xs font-semibold text-ink-3 px-1 py-1">{busy && !res ? "Searching inside your documents…" : err ? "Search failed. Try again." : res && res.documents.length ? `Found in ${res.documents.length} document${res.documents.length > 1 ? "s" : ""}` : "Nothing found inside your documents"}</p>
+      <ul className="space-y-2">
+        {res?.documents.map((d) => (
+          <li key={d.documentId} className="rounded-xl border border-rule bg-paper/60 p-2.5">
+            <button className="text-left font-semibold text-sm hover:underline" onClick={() => (d.hits[0] ? onHit(d.hits[0], q) : onOpenName(d.documentId))}>{d.name}{d.nameMatch && <span className="ml-1.5 text-xs font-normal text-ink-3">name matches</span>}</button>
+            {d.hits.map((h) => (
+              <button key={h.chunkId} className="mt-1.5 block w-full text-left text-[13px] leading-snug text-ink-2 hover:text-ink" onClick={() => onHit(h, q)}>
+                <span className="text-xs text-ink-3">{h.kind === "table" ? "table, " : ""}p.{h.page}{h.pageEnd > h.page ? `–${h.pageEnd}` : ""}  </span><Snippet text={h.snippet} />
+              </button>))}
+          </li>))}
+      </ul>
+    </li>
   );
 }

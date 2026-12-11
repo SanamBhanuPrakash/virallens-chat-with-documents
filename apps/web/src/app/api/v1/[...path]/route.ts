@@ -30,7 +30,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   const ip = (req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown").trim();
   h.set("x-proxy-client-ip", ip.slice(0, 64));
   const vq = req.nextUrl.searchParams.get("versionId");
-  const qs = vq && new RegExp(`^${U}$`).test(vq) ? `?versionId=${vq}` : "";
+  const sq = req.nextUrl.searchParams.get("q");
+  const qs = vq && new RegExp(`^${U}$`).test(vq) ? `?versionId=${vq}` : path === "search" && sq !== null ? `?q=${encodeURIComponent(sq.slice(0, 120))}` : "";
   let up: Response;
   try { up = await fetch(new URL(`/v1/${path}${qs}`, UPSTREAM()), { method: req.method, headers: h, body, redirect: "manual", signal: AbortSignal.timeout(25_000) }); }
   catch { return err(502, "upstream_unreachable"); }

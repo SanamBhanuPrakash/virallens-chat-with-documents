@@ -3,6 +3,7 @@ const config: NextConfig = {
   // The actual package name of packages/shared (TypeScript source, consumed untranspiled).
   transpilePackages: ["@virallens/shared"],
   poweredByHeader: false,
+  devIndicators: false,   // hide the Next.js dev badge (the round "N" in the corner)
   async headers() {
     const direct = process.env.NEXT_PUBLIC_API_DIRECT_ORIGIN ?? "http://localhost:4000";
     const s3 = process.env.NEXT_PUBLIC_S3_ORIGIN ?? "http://localhost:9000";

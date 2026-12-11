@@ -3,7 +3,11 @@ import { z } from "zod";
 export const email = z.string().trim().toLowerCase().email().max(254);
 export const password = z.string().min(10, "Use at least 10 characters").max(200);
 export const SignupBody = z.object({ email, password });
-export const LoginBody = z.object({ email, password: z.string().min(1).max(200) });
+export const LoginBody = z.object({ email, password: z.string().min(1).max(200), code: z.string().min(6).max(12).optional() });
+export const ChangePasswordBody = z.object({ current: z.string().min(1).max(200), next: password });
+export const TotpCodeBody = z.object({ code: z.string().min(6).max(12) });
+export const TotpDisableBody = z.object({ password: z.string().min(1).max(200), code: z.string().min(6).max(12) });
+export const DeleteAccountBody = z.object({ password: z.string().min(1).max(200), code: z.string().min(6).max(12).optional(), confirm: z.literal("DELETE") });
 
 export const UploadIntentBody = z.object({
   filename: z.string().min(1).max(255),

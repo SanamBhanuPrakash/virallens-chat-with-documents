@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { api, ApiError } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 import { HeroSheet, Wordmark } from "@/components/art";
+import { PasswordField } from "@/components/PasswordField";
 
 const EASE = [0.32, 0.72, 0, 1] as const;
 const STEPS = [
@@ -31,11 +32,12 @@ export default function Home() {
   const [mode, setMode] = useState<"login" | "signup">("signup");
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
+  const [code, setCode] = useState(""); const [need2fa, setNeed2fa] = useState(false);
   useEffect(() => { api("GET", "auth/me").then(() => router.replace("/app")).catch(() => {}); }, [router]);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr(null); setBusy(true);
-    try { await api("POST", mode === "signup" ? "auth/signup" : "auth/login", { email, password }); router.replace("/app"); }
-    catch (x) { setErr(x instanceof ApiError ? x.message : "Couldn't reach the server. If it was idle it may be waking up; try again in a few seconds."); setBusy(false); }
+    try { await api("POST", mode === "signup" ? "auth/signup" : "auth/login", mode === "login" && need2fa ? { email, password, code: code.trim() } : { email, password }); router.replace("/app"); }
+    catch (x) { if (x instanceof ApiError && x.code === "needs_2fa") { setNeed2fa(true); setErr(null); setBusy(false); return; } setErr(x instanceof ApiError ? x.message : "Couldn't reach the server. If it was idle it may be waking up; try again in a few seconds."); setBusy(false); }
   }
   const line = (i: number) => ({ initial: reduce ? false : { opacity: 0, y: 40, filter: "blur(8px)" }, animate: { opacity: 1, y: 0, filter: "blur(0px)" }, transition: { duration: 0.9, ease: EASE, delay: 0.1 + i * 0.12 } } as const);
   return (
@@ -65,10 +67,11 @@ export default function Home() {
                     <button type="button" className="text-sm underline text-ink-2 hover:text-ink" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setErr(null); }}>{mode === "signup" ? "I have an account" : "Create one"}</button></div>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2">
                     <label className="block"><span className="text-[13px] font-medium">Email</span><input className="field mt-1" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-                    <label className="block"><span className="text-[13px] font-medium">Password</span><input className="field mt-1" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby="pw-hint" /></label>
+                    <PasswordField value={password} onChange={setPassword} mode={mode} />
                   </div>
-                  <p id="pw-hint" className="mt-1.5 text-xs text-ink-3 min-h-4">{mode === "signup" ? "At least 10 characters. Your files are visible only to you." : ""}</p>
+                  {mode === "login" && need2fa && <label className="block mt-3"><span className="text-[13px] font-medium">Authenticator code</span><input className="field mt-1 tabular-nums tracking-widest" inputMode="text" autoComplete="one-time-code" autoFocus required maxLength={12} placeholder="6 digits, or a recovery code" value={code} onChange={(e) => setCode(e.target.value)} /></label>}
                   <div role="alert" aria-live="polite" className="min-h-5 mt-1 text-sm text-danger">{err}</div>
+                  {mode === "login" && <p className="text-xs text-ink-3 mb-1">Forgot your password? Reset by email needs mail delivery, which this server does not have set up yet.</p>}
                   <button className="btn btn-primary w-full mt-1 group !min-h-11 !justify-between !pr-1.5" disabled={busy}>
                     <span className="pl-2">{busy ? "One moment…" : mode === "signup" ? "Create workspace" : "Sign in"}</span>
                     <span className="grid place-items-center w-8 h-8 rounded-full bg-black/15 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 group-hover:-translate-y-px group-hover:scale-105" aria-hidden>↗</span>

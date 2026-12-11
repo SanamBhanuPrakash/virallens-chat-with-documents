@@ -75,12 +75,14 @@ async function createSession(tx: { query: Function }, userId: string, ua?: strin
     [userId, sha256(token), String(SESSION_DAYS), ua?.slice(0, 200) ?? null]);
   return { token, sessionId: r.rows[0].id as string };
 }
-export async function login(email: string, password: string, ua?: string): Promise<{ token: string; principal: Principal } | null> {
+export type SecondFactorGate = (userId: string) => Promise<"ok" | "needs_2fa" | "bad_2fa">;
+export async function login(email: string, password: string, ua?: string, gate?: SecondFactorGate): Promise<{ token: string; principal: Principal } | { second: "needs_2fa" | "bad_2fa" } | null> {
   const e = email.trim().toLowerCase();
   const r = await getPool().query("SELECT id, workspace_id, password_hash FROM users WHERE email = $1", [e]);
   const row = r.rows[0];
   const ok = await verifyPassword(password, row?.password_hash ?? (await dummyHash()));
   if (!row || !ok) return null;
+  if (gate) { const g = await gate(row.id); if (g !== "ok") return { second: g }; }   // password was right; the second factor is checked before any session exists
   const { token, sessionId } = await withControlTx((tx) => createSession(tx, row.id, ua));
   return { token, principal: { userId: row.id, workspaceId: row.workspace_id, sessionId, email: e } };
 }

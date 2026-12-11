@@ -72,3 +72,11 @@ describe('chunking is not fooled by small-font table/footer text (regression: 40
     expect(chunks.some((c) => c.section === 'Termination Rights')).toBe(true);
   });
 });
+
+describe("scan detection beyond one page-sized image (regression: real slide/print PDFs failed with 'no readable text')", () => {
+  it("a page of vector outlines with no text layer is an OCR candidate; a blank page is not", async () => {
+    const [drawn, blank] = await pages("outlined.pdf");
+    expect(drawn!.text.length).toBeLessThan(30); expect(drawn!.scanCandidate).toBe(true); expect(drawn!.flags.ocr_reason).toBe("vector_outlines");
+    expect(blank!.scanCandidate).toBe(false);
+  });
+});

@@ -3,7 +3,7 @@ import cors from "cors";
 import { timingSafeEqual, randomUUID } from "node:crypto";
 import { z, ZodError } from "zod";
 import * as core from "@virallens/core";
-import { SESSION_COOKIE, SignupBody, LoginBody, UploadIntentBody, CreateConversationBody, ChatBody, FeedbackBody, CollectionBody, PatchDocumentBody } from "@virallens/shared";
+import { SESSION_COOKIE, ChangePasswordBody, TotpCodeBody, TotpDisableBody, DeleteAccountBody, SignupBody, LoginBody, UploadIntentBody, CreateConversationBody, ChatBody, FeedbackBody, CollectionBody, PatchDocumentBody } from "@virallens/shared";
 
 const { config, withTenantTx, AppError } = core;
 const c = config();
@@ -52,6 +52,19 @@ app.post("/v1/chat/stream", sseCors, express.json({ limit: "32kb" }), wrap(async
   } finally { clearInterval(hb); if (!res.writableEnded) res.end(); }
 }));
 
+// ───────── Authorised file download (browser → API). One-time 60 s ticket; bytes are decrypted in memory and never touch a public URL. ─────────
+const fileCors = cors({ origin: (o, cb) => cb(null, o === c.WEB_ORIGIN), methods: ["GET", "OPTIONS"], maxAge: 600 });
+app.options("/v1/files/:token", fileCors);
+app.get("/v1/files/:token", fileCors, wrap(async (req, res) => {
+  const origin = req.headers.origin;
+  const token = /^[A-Za-z0-9_-]{20,100}$/.exec(String(req.params.token))?.[0];
+  if (!origin || origin !== c.WEB_ORIGIN || !token) throw new AppError(401, "unauthorized", "Invalid download ticket.");
+  const f = await core.redeemFileTicket(token, origin);
+  if (!f) throw new AppError(401, "ticket_invalid", "Download ticket is invalid, expired or already used.");
+  res.status(200).set({ "Content-Type": f.mime, "Content-Length": String(f.bytes.length), "Content-Security-Policy": "sandbox; default-src 'none'", "Cross-Origin-Resource-Policy": "same-site" });
+  res.end(f.bytes);
+}));
+
 // ───────── JSON control plane: only via the Next.js proxy ─────────
 const secret = Buffer.from(c.PROXY_SECRET);
 app.use("/v1", (req, res, next) => {
@@ -86,12 +99,27 @@ app.post("/v1/auth/signup", wrap(async (req, res) => {
 app.post("/v1/auth/login", wrap(async (req, res) => {
   const body = LoginBody.parse(req.body);
   if ((await core.rateHit(`login:${getIp(req)}:${body.email}`, 900)) > 10 || (await core.rateHit(`auth:ip:${getIp(req)}`, 900)) > 30) throw new AppError(429, "rate_limited", "Too many attempts. Try again later.");
-  const r = await core.login(body.email, body.password, String(req.headers["user-agent"] ?? ""));
+  const r = await core.login(body.email, body.password, String(req.headers["user-agent"] ?? ""), async (uid) => {
+    if (!(await core.hasTotp(uid))) return "ok";
+    if (!body.code) return "needs_2fa";
+    return (await core.checkSecondFactor(uid, body.code)) ? "ok" : "bad_2fa";
+  });
   if (!r) throw new AppError(401, "invalid_credentials", "Email or password is incorrect.");
+  if ("second" in r) { if (r.second === "needs_2fa") return void res.status(401).json({ error: { code: "needs_2fa", message: "Enter the 6-digit code from your authenticator app." } }); throw new AppError(401, "bad_2fa", "That code is not right or was already used."); }
   res.setHeader("Set-Cookie", COOKIE(r.token, 14 * 86400));
   res.json({ user: { email: r.principal.email } });
 }));
 app.post("/v1/auth/logout", auth, wrap(async (req, res) => { await core.revokeSession(P(req).sessionId, P(req).userId); res.setHeader("Set-Cookie", COOKIE("", 0)); res.json({ ok: true }); }));
+// Account security: 2FA, password, sessions, activity, export, erasure
+app.get("/v1/account/security", auth, wrap(async (req, res) => res.json({ twoFactor: await core.totpStatus(P(req).userId), encryptionAtRest: core.encryptionEnabled(), sessions: await core.listSessions(P(req).userId), currentSession: P(req).sessionId })));
+app.post("/v1/account/password", auth, wrap(async (req, res) => { const b = ChangePasswordBody.parse(req.body); res.json(await core.changePassword(P(req), b.current, b.next)); }));
+app.post("/v1/account/sessions/revoke-others", auth, wrap(async (req, res) => res.json(await core.revokeOtherSessions(P(req)))));
+app.post("/v1/account/2fa/begin", auth, wrap(async (req, res) => res.json(await core.totpBegin(P(req)))));
+app.post("/v1/account/2fa/confirm", auth, wrap(async (req, res) => res.json(await core.totpConfirm(P(req), TotpCodeBody.parse(req.body).code))));
+app.post("/v1/account/2fa/disable", auth, wrap(async (req, res) => { const b = TotpDisableBody.parse(req.body); res.json(await core.totpDisable(P(req), b.password, b.code)); }));
+app.get("/v1/account/activity", auth, wrap(async (req, res) => res.json({ events: await core.activity(P(req)) })));
+app.get("/v1/account/export", auth, wrap(async (req, res) => { const d = await core.exportData(P(req)); res.setHeader("Content-Disposition", 'attachment; filename="virallens-export.json"'); res.json(d); }));
+app.post("/v1/account/delete", auth, wrap(async (req, res) => { const b = DeleteAccountBody.parse(req.body); const r = await core.deleteAccount(P(req), b.password, b.code); res.setHeader("Set-Cookie", COOKIE("", 0)); res.json(r); }));
 app.get("/v1/auth/me", auth, wrap(async (req, res) => res.json({ user: { email: P(req).email }, sessionId: P(req).sessionId })));
 app.get("/v1/auth/sessions", auth, wrap(async (req, res) => res.json({ sessions: await core.listSessions(P(req).userId), current: P(req).sessionId })));
 app.delete("/v1/auth/sessions/:id", auth, wrap(async (req, res) => { await core.revokeSession(idParam(req.params.id), P(req).userId); res.json({ ok: true }); }));
@@ -106,12 +134,31 @@ app.get("/v1/documents/:id/versions/:vid/pages/:n", auth, wrap(async (req, res) 
   const pg = await core.getPageText(P(req), idParam(req.params.id), idParam(req.params.vid), z.coerce.number().int().positive().parse(req.params.n));
   if (!pg) throw new AppError(404, "not_found", "Page not found."); res.json(pg);
 }));
+// Bulk operations (one request, many documents; each is authorised and tombstoned independently)
+const BulkIds = z.object({ ids: z.array(z.string().uuid()).min(1).max(100) });
+app.post("/v1/documents/bulk-delete", auth, wrap(async (req, res) => {
+  const { ids } = BulkIds.parse(req.body); let deleted = 0;
+  for (const id of [...new Set(ids)]) { try { const r = await core.deleteDocument(P(req), id); if (r.status !== "already_deleted") deleted++; } catch (e) { if (!(e instanceof AppError && e.status === 404)) throw e; } }
+  res.json({ deleted });
+}));
+app.post("/v1/documents/bulk-collection", auth, wrap(async (req, res) => {
+  const b = BulkIds.extend({ collectionId: z.string().uuid().nullable() }).parse(req.body);
+  const n = await withTenantTx(P(req).workspaceId, async (tx) => (await tx.query("UPDATE documents SET collection_id=$2 WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL", [b.ids, b.collectionId])).rowCount);
+  res.json({ updated: n });
+}));
 app.patch("/v1/documents/:id", auth, wrap(async (req, res) => {
   const b = PatchDocumentBody.parse(req.body);
   await withTenantTx(P(req).workspaceId, async (tx) => { const r = await tx.query("UPDATE documents SET collection_id=$2 WHERE id=$1 AND deleted_at IS NULL", [idParam(req.params.id), b.collectionId]); if (!r.rowCount) throw new AppError(404, "not_found", "Document not found."); });
   res.json({ ok: true });
 }));
 app.delete("/v1/documents/:id", auth, wrap(async (req, res) => res.json(await core.deleteDocument(P(req), idParam(req.params.id)))));
+
+// Search inside documents (names + contents)
+app.get("/v1/search", auth, wrap(async (req, res) => {
+  if ((await core.rateHit(`search:${P(req).userId}`, 60)) > 90) throw new AppError(429, "rate_limited", "Too many searches. Slow down a little.");
+  const q = z.string().max(120).parse(String(req.query.q ?? ""));
+  res.json(await withTenantTx(P(req).workspaceId, (tx) => core.searchContents(tx, q)));
+}));
 
 // Collections
 app.get("/v1/collections", auth, wrap(async (req, res) => res.json({ collections: await withTenantTx(P(req).workspaceId, async (tx) => (await tx.query("SELECT c.id, c.name, (SELECT count(*) FROM documents d WHERE d.collection_id=c.id AND d.deleted_at IS NULL)::int AS documents FROM collections c ORDER BY c.created_at")).rows) })));
@@ -165,7 +212,7 @@ app.get("/v1/usage", auth, wrap(async (req, res) => {
   }));
   const ws = (await core.getPool().query("SELECT max_docs, max_storage_bytes FROM workspaces WHERE id=$1", [P(req).workspaceId])).rows[0];
   res.json({ ...u, limits: { docs: ws.max_docs, bytes: Number(ws.max_storage_bytes), chatsPerDay: c.DAILY_CHAT_LIMIT, uploadsPerDay: c.DAILY_UPLOAD_LIMIT, maxUploadBytes: c.MAX_UPLOAD_BYTES, ocrPagesPerDocument: c.OCR_MAX_PAGES },
-    ai: { llm: c.LLM_PROVIDER, embeddings: c.EMBEDDING_PROVIDER, devMode: c.LLM_PROVIDER === "mock" || c.EMBEDDING_PROVIDER === "local" } });
+    ai: { llm: c.LLM_PROVIDER, embeddings: c.EMBEDDING_PROVIDER, devMode: c.LLM_PROVIDER === "mock" || c.EMBEDDING_PROVIDER === "local", llmMock: c.LLM_PROVIDER === "mock", embeddingsLocal: c.EMBEDDING_PROVIDER === "local", ocr: c.OCR_PROVIDER } });
 }));
 
 // ───────── Errors ─────────

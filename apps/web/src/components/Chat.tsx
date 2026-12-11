@@ -18,10 +18,13 @@ function Reading({ label }: { label: string }) {
     </div>
   );
 }
-function CitePop({ c }: { c: Cite }) {
+function CitePop({ c, anchor }: { c: Cite; anchor: DOMRect }) {
   const lines = (c.highlight?.length ? c.highlight : c.excerpt.split("\n")).join(" ").slice(0, 230);
+  const W = Math.min(320, window.innerWidth - 16);
+  const left = Math.max(8, Math.min(anchor.left + anchor.width / 2 - W / 2, window.innerWidth - W - 8));
+  const above = anchor.top > 190; const top = above ? anchor.top - 8 : anchor.bottom + 8;
   return (
-    <span role="tooltip" className="absolute z-30 left-1/2 -translate-x-1/2 bottom-[calc(100%+8px)] w-[min(20rem,80vw)] rounded-xl bg-surface p-3 text-left text-[13px] leading-snug shadow-2xl ring-1 ring-ink/10 pointer-events-none" style={{ animation: "pop .25s var(--ease)" }}>
+    <span role="tooltip" className="fixed z-[80] rounded-xl bg-surface p-3 text-left text-[13px] leading-snug shadow-2xl ring-1 ring-ink/10 pointer-events-none" style={{ left, top, width: W, transform: above ? "translateY(-100%)" : undefined, animation: "pop .2s var(--ease)" }}>
       <span className="block text-[11.5px] text-ink-3 mb-1">{c.docName} · v{c.versionNo} · page {c.pageStart}{c.pageEnd > c.pageStart ? `–${c.pageEnd}` : ""}</span>
       <span className="hl">{lines}{lines.length >= 230 ? "…" : ""}</span>
       <span className="block mt-1.5 text-[11.5px] text-ink-3">Click to open the page</span>
@@ -29,7 +32,7 @@ function CitePop({ c }: { c: Cite }) {
   );
 }
 function Rendered({ text, cites, draft, fresh, active, onOpen }: { text: string; cites: Cite[]; draft?: boolean; fresh?: boolean; active?: string; onOpen: (c: Cite) => void }) {
-  const [hover, setHover] = useState<string | null>(null);
+  const [hover, setHover] = useState<{ key: string; rect: DOMRect } | null>(null);
   const lines = text.split("\n").filter((l) => l.trim() !== "");
   return <>{lines.map((line, i) => {
     const note = /^_(.+)_$/.exec(line.trim());
@@ -39,9 +42,10 @@ function Rendered({ text, cites, draft, fresh, active, onOpen }: { text: string;
       const m = /^\[(E\d+)\]$/.exec(p); if (!m) return <span key={k}>{p}</span>;
       const c = cites.find((x) => x.eid === m[1]);
       if (draft || !c) return <sup key={k} className="text-ink-3 text-[11px] mx-0.5">{m[1]!.slice(1)}</sup>;
-      return <span key={k} className="relative inline-block" onMouseEnter={() => setHover(c.eid)} onMouseLeave={() => setHover(null)}>
-        <button className={`chip ${fresh ? "chip-pop" : ""}`} style={fresh ? { animationDelay: `${0.5 + i * 0.22}s` } : undefined} aria-pressed={active === c.eid} aria-label={`Source ${m[1]!.slice(1)}: ${c.docName}, page ${c.pageStart}`} onFocus={() => setHover(c.eid)} onBlur={() => setHover(null)} onClick={() => onOpen(c)}>{m[1]!.slice(1)}</button>
-        {hover === c.eid && <CitePop c={c} />}</span>;
+      const key = `${i}-${k}`; const show = (el: Element) => setHover({ key, rect: el.getBoundingClientRect() });
+      return <span key={k} className="inline-block" onMouseEnter={(e) => show(e.currentTarget)} onMouseLeave={() => setHover(null)}>
+        <button className={`chip ${fresh ? "chip-pop" : ""}`} style={fresh ? { animationDelay: `${0.5 + i * 0.22}s` } : undefined} aria-pressed={active === c.eid} aria-label={`Source ${m[1]!.slice(1)}: ${c.docName}, page ${c.pageStart}`} onFocus={(e) => show(e.currentTarget)} onBlur={() => setHover(null)} onClick={() => { setHover(null); onOpen(c); }}>{m[1]!.slice(1)}</button>
+        {hover?.key === key && <CitePop c={c} anchor={hover.rect} />}</span>;
     })}</p>;
   })}</>;
 }
@@ -64,8 +68,8 @@ export function Chat(p: Props) {
   return (
     <div className="h-full flex flex-col min-h-0">
       <div className="px-5 py-2.5 rule-b text-sm text-ink-2 flex items-center gap-2"><span className="dot dot-ok" /><span>Asking {p.scopeLabel}</span></div>
-      <div className="flex-1 min-h-0 scroll-y margin-rule" role="log" aria-live="polite" aria-label="Conversation" id="chat-scroll">
-        <div className="max-w-[46rem] mx-auto px-5 sm:px-8 py-8 pl-[4.2rem] sm:pl-[5.2rem] space-y-10">
+      <div className="flex-1 min-h-0 scroll-y margin-rule" role="log" aria-live="polite" aria-label="Conversation" id="chat-scroll" style={{ overflowX: "hidden" }}>
+        <div className="max-w-[46rem] mx-auto px-5 sm:px-8 py-8 pl-[4.2rem] sm:pl-[5.2rem] space-y-10 min-w-0 [overflow-wrap:anywhere]">
           {!p.msgs.length && (
             <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1] }} className="pt-4 -ml-14 sm:-ml-[4.2rem]">
               <div className="flex items-center gap-6 max-sm:flex-col max-sm:items-start">
