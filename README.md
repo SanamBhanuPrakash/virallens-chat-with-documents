@@ -25,6 +25,8 @@ docker compose up -d                 # Postgres 17 + pgvector, S3-compatible sto
 pnpm install && pnpm setup           # migrations + bucket/CORS
 pnpm dev                             # API + worker + web → http://localhost:3000
 ```
+For an instant local account with the sample documents already loaded: `pnpm seed:demo` (login `demo@example.com` / `Demo-Local-2026!`, a throwaway local-only credential).
+
 Without keys the app runs a clearly labelled development mode (an extractive test model and keyword-hash embeddings; the UI says so). In the app, **“Load sample documents”** gives you a contract, a report and a policy to try immediately, plus a revised contract (same name → the version prompt) and a hidden-text test document from the command palette (`Ctrl/⌘ K`).
 
 Providers (`.env`): `LLM_PROVIDER=groq|gemini|anthropic|openai`, `LLM_FALLBACK` (answers if the primary fails before producing text), `EMBEDDING_PROVIDER=gemini|openai`, `OCR_PROVIDER=gemini|anthropic|openai`. Model ids were checked against each provider's live `/models` endpoint; `gemini-3.8-flash` exists but measured 74 s to first token, so the defaults are Groq `openai/gpt-oss-120b` (0.8 s) and Gemini `gemini-3.5-flash-lite` (1.2 s). Changing the embedding model never mixes vector spaces: retrieval only compares vectors from the current model, and `pnpm reindex` migrates the rest.
