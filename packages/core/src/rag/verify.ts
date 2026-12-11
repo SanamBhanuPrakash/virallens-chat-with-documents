@@ -1,13 +1,36 @@
 export type Outcome = "supported" | "partial" | "conflicting" | "insufficient";
 export type EvidenceText = { eid: string; content: string };
 export type Analysis =
-  | { ok: true; outcome: Outcome; text: string; usedEids: string[]; dropped: { text: string; reason: string }[]; claims: { eid: string; sentence: string }[] }
+  | { ok: true; outcome: Outcome; text: string; usedEids: string[]; dropped: { text: string; reason: string }[]; claims: { eid: string; sentence: string }[]; paraphrased: number }
   | { ok: false; reason: "fabricated_evidence" | "no_supported_claims"; detail?: string };
 
 const TAG_RE = /\[\s*(E\d+(?:\s*[,;]\s*E\d+)*)\s*\]/g;
 const STOP = new Set("about after again also because before being between could during each from have into more most other should since some such than that their them then there these they this those through under until very were what when where which while with would your".split(" "));
 const norm = (s: string) => s.toLowerCase().normalize("NFKC");
-const nums = (s: string) => (s.replace(TAG_RE, " ").match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/,/g, "").replace(/\.0+$/, ""));
+
+const WORDS: Record<string, number> = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const SCALE: Record<string, number> = { k: 1e3, thousand: 1e3, m: 1e6, mm: 1e6, mn: 1e6, million: 1e6, b: 1e9, bn: 1e9, billion: 1e9, t: 1e12, trillion: 1e12 };
+export type Num = { value: number; tol: number };
+/** Numeric VALUES (not strings): digits with separators/scales ("$1.2M", "1,200,000", "34.8 percent") and spelled-out numbers
+ *  ("thirty", "twenty-five", "two hundred"). tol is half the stated granularity, so rounded claims match precise evidence. */
+export function numbersIn(s: string): Num[] {
+  const out: Num[] = []; const t = s.replace(TAG_RE, " ").toLowerCase().normalize("NFKC");
+  for (const m of t.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(thousand|million|billion|trillion|mm|mn|bn|k|m|b|t)?\b/g)) {
+    const raw = m[1]!.replace(/,/g, ""); const dec = raw.includes(".") ? raw.split(".")[1]!.length : 0; const sc = m[2] ? SCALE[m[2]]! : 1;
+    // a trailing single letter m/b/t/k only counts as a scale when glued to the digits ("1.2m"), not words like "30 minutes"
+    out.push({ value: parseFloat(raw) * sc, tol: (0.5 * 10 ** -dec) * sc + 1e-9 });
+  }
+  const ws = [...t.matchAll(/\b((?:(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion)(?:[\s-]+(?:and\s+)?)?)+)/g)];
+  for (const m of ws) {
+    let total = 0, cur = 0, any = false;
+    for (const w of m[1]!.split(/[\s-]+/).filter((x) => x && x !== "and")) {
+      if (w in WORDS) { cur += WORDS[w]!; any = true; } else if (w === "hundred") { cur = (cur || 1) * 100; } else if (w in SCALE) { total += (cur || 1) * SCALE[w]!; cur = 0; }   // bare scale words ("1.2 million") are consumed by the digit parser; only count groups containing a number word
+    }
+    if (any) out.push({ value: total + cur, tol: 0.5 });
+  }
+  return out;
+}
+export const numberSupported = (c: Num, evidence: Num[]) => evidence.some((e) => Math.abs(Math.abs(c.value) - Math.abs(e.value)) <= Math.max(c.tol, 1e-9 * Math.abs(e.value)));
 
 export function splitSentences(body: string): string[] {
   const frags = body.split(/\n+|(?<=[.!?])\s+(?=[A-Z0-9"“(\[•*-])/).map((s) => s.trim()).filter(Boolean);
@@ -16,9 +39,14 @@ export function splitSentences(body: string): string[] {
   return out;
 }
 
+/** Cited sentences of a draft (after the STATUS header), with their evidence ids. Used to compute semantic support signals. */
+export function citedSentences(raw: string): { sentence: string; eids: string[] }[] {
+  const body = raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").trim();
+  return splitSentences(body).map((s) => ({ sentence: s.replace(TAG_RE, "").replace(/\s+/g, " ").trim(), eids: [...new Set([...s.matchAll(TAG_RE)].flatMap((m) => m[1]!.split(/[,;]/).map((x) => x.trim())))] })).filter((x) => x.eids.length);
+}
 /** Deterministic provenance + grounding checks. These establish that each kept claim cites real, eligible evidence that
  *  contains its numbers and most of its content words. They do NOT prove semantic entailment. */
-export function analyzeAnswer(raw: string, evidence: EvidenceText[]): Analysis {
+export function analyzeAnswer(raw: string, evidence: EvidenceText[], sim?: Map<string, number>): Analysis {
   const byId = new Map(evidence.map((e) => [e.eid, norm(e.content)]));
   const hm = raw.match(/^\s*<<STATUS:\s*(supported|partial|conflicting|insufficient)\s*>>\s*/i);
   let outcome = (hm?.[1]?.toLowerCase() as Outcome | undefined) ?? "partial";
@@ -26,30 +54,39 @@ export function analyzeAnswer(raw: string, evidence: EvidenceText[]): Analysis {
   const fabricated = new Set<string>();
   for (const m of body.matchAll(TAG_RE)) for (const id of m[1]!.split(/[,;]/).map((x) => x.trim())) if (!byId.has(id)) fabricated.add(id);
   if (/\[\s*E\d+/.test(body) && fabricated.size) return { ok: false, reason: "fabricated_evidence", detail: [...fabricated].join(",") };
-  if (outcome === "insufficient") return { ok: true, outcome, text: body.replace(TAG_RE, "").trim(), usedEids: [], dropped: [], claims: [] };
+  if (outcome === "insufficient") return { ok: true, outcome, text: body.replace(TAG_RE, "").trim(), usedEids: [], dropped: [], claims: [], paraphrased: 0 };
 
-  const kept: string[] = []; const used = new Set<string>(); const claims: { eid: string; sentence: string }[] = []; const dropped: { text: string; reason: string }[] = [];
+  const kept: string[] = []; const used = new Set<string>(); const claims: { eid: string; sentence: string }[] = []; const lowOverlap = new Set<string>(); const dropped: { text: string; reason: string }[] = [];
   for (const s of splitSentences(body)) {
     const eids = [...new Set([...s.matchAll(TAG_RE)].flatMap((m) => m[1]!.split(/[,;]/).map((x) => x.trim())))];
     const clean = s.replace(TAG_RE, "").replace(/\s+/g, " ").trim();
     const words = clean.split(/\s+/).filter((w) => /\p{L}/u.test(w));
-    if (words.length < 4 || /[:：]$/.test(clean)) { kept.push(clean); continue; }   // headings / lead-ins carry no claim
+    // Only an UNCITED, number-free fragment is a heading/lead-in. A short tagged or numeric sentence ("USD 4,500. [E1]") is a real claim and is checked.
+    const lead = (!eids.length && !/\d/.test(clean) && words.length < 4) || /[:：]$/.test(clean);
+    if (lead) { kept.push(clean); continue; }
     if (!eids.length) { dropped.push({ text: clean, reason: "uncited" }); continue; }
     const cited = eids.map((e) => byId.get(e)!).join(" ");
-    const citedNums = new Set(nums(cited));
-    const missing = nums(clean).filter((n) => !citedNums.has(n));
-    if (missing.length) { dropped.push({ text: clean, reason: `number_not_in_evidence:${missing[0]}` }); continue; }
+    const citedNums = numbersIn(cited);
+    const claimNums = numbersIn(clean);
+    const missing = claimNums.filter((n) => !numberSupported(n, citedNums));
+    if (missing.length) { dropped.push({ text: clean, reason: `number_not_in_evidence:${missing[0]!.value}` }); continue; }
     const content = [...new Set((norm(clean).match(/\p{L}{5,}/gu) ?? []).filter((w) => !STOP.has(w)))];
     if (content.length >= 3) {
       const hit = content.filter((w) => cited.includes(w.slice(0, Math.max(5, w.length - 2)))).length / content.length;
-      if (hit < 0.4) { dropped.push({ text: clean, reason: "weak_lexical_support" }); continue; }
+      if (hit < 0.45) {
+        // different words for the same thing ("staff" vs "employees"). Anchored numbers or semantic similarity to the cited passage rescue it;
+        // with neither, near-zero word overlap means we cannot show the claim comes from the cited text.
+        const anchored = claimNums.length > 0, semantic = (sim?.get(clean) ?? 0) >= 0.5;
+        if (hit < 0.2 && !anchored && !semantic) { dropped.push({ text: clean, reason: "weak_support" }); continue; }
+        lowOverlap.add(clean);
+      }   // paraphrase: kept, flagged for the UI as "check the source"
     }
     eids.forEach((e) => { used.add(e); claims.push({ eid: e, sentence: clean }); });
     kept.push(`${clean} ${eids.map((e) => `[${e}]`).join("")}`);
   }
   if (!used.size) return { ok: false, reason: "no_supported_claims" };
   if (dropped.length && outcome === "supported") outcome = "partial";
-  return { ok: true, outcome, text: kept.join("\n"), usedEids: [...used], dropped, claims };
+  return { ok: true, outcome, text: kept.join("\n"), usedEids: [...used], dropped, claims, paraphrased: lowOverlap.size };
 }
 
 const toks = (s: string) => [...new Set((norm(s).match(/[\p{L}\p{N}][\p{L}\p{N}.,%]*/gu) ?? []).map((t) => t.replace(/[.,]+$/, "")).filter((t) => t.length >= 3))];

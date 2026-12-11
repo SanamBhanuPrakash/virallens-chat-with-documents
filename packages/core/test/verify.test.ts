@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { analyzeAnswer } from "../src/rag/verify.js";
+import { analyzeAnswer, numbersIn, numberSupported } from "../src/rag/verify.js";
 import { rrf, diversify, identifiers, terms } from "../src/rag/retrieve.js";
 import { versionGte } from "../src/db/index.js";
 
@@ -52,5 +52,41 @@ describe("retrieval helpers", () => {
   });
   it("compares versions numerically, not lexicographically", () => {
     expect(versionGte("0.10.0", "0.8.0")).toBe(true); expect(versionGte("0.7.4", "0.8.0")).toBe(false); expect(versionGte("1.0.0", "0.8.0")).toBe(true);
+  });
+});
+
+describe("numeric grounding understands values, scales, rounding and number words", () => {
+  const supported = (claim: string, evidence: string) => numbersIn(claim).every((n) => numberSupported(n, numbersIn(evidence)));
+  it("matches scale/format variants of the same value", () => {
+    expect(supported("Revenue was $1.2M", "Revenue: 1,200,000")).toBe(true); expect(supported("about 1.2 million dollars", "USD 1,234,567")).toBe(true);
+    expect(supported("fee of USD 4,500", "The fee is $4,500.00")).toBe(true); expect(supported("grew 34.8 percent", "Growth=34.8%")).toBe(true); expect(supported("grew by 35%", "Growth=34.8%")).toBe(true);
+  });
+  it("matches spelled-out numbers against digits, in both directions", () => {
+    expect(supported("within thirty days", "within 30 days")).toBe(true); expect(supported("within 60 days", "sixty (60) days notice")).toBe(true); expect(supported("twenty-five employees", "25 employees")).toBe(true); expect(supported("two hundred units", "200 units")).toBe(true);
+  });
+  it("REJECTS different values, including hallucinated number words", () => {
+    expect(supported("within forty days", "within 30 days")).toBe(false); expect(supported("$1.3M", "1,200,000")).toBe(false); expect(supported("90 days", "30 days")).toBe(false); expect(supported("revenue of 12 million", "revenue of 1.2 million")).toBe(false);
+  });
+  it("keeps a paraphrased, correctly cited answer and flags it instead of deleting it", () => {
+    const r = analyzeAnswer("<<STATUS:supported>>\nStaff headcount reached twenty-five people by year end. [E1]", [{ eid: "E1", content: "Employees: 25 at year end. Hiring continues." }]);
+    expect(r.ok && r.outcome).toBe("supported");
+  });
+  it("still drops a cited sentence whose number the document never states", () => {
+    const r = analyzeAnswer("<<STATUS:supported>>\nThe notice period is forty days. [E2]\nThe cure period is fifteen days. [E2]", ev);
+    expect(r.ok && r.dropped.some((d) => d.reason.startsWith("number_not_in_evidence:40"))).toBe(true);
+  });
+});
+
+describe("real-model regressions (found by the live evaluation, invisible to the extractive mock)", () => {
+  it("a short tagged answer is a claim, not a heading: 'USD 4,500. [E1]' is kept", () => {
+    const r = analyzeAnswer("<<STATUS:supported>>\nUSD 4,500. [E1]", [{ eid: "E1", content: "The monthly platform fee is USD 4,500 payable in advance." }]);
+    expect(r.ok && r.usedEids).toEqual(["E1"]);
+  });
+  it("a short answer with a WRONG number is dropped, not waved through as a heading", () => {
+    expect(analyzeAnswer("<<STATUS:supported>>\nUSD 5,000. [E1]", [{ eid: "E1", content: "The monthly platform fee is USD 4,500 payable in advance." }])).toMatchObject({ ok: false });
+  });
+  it("a number-free uncited fragment is still just a lead-in", () => {
+    const r = analyzeAnswer("<<STATUS:supported>>\nIn short:\nThe fee is USD 4,500. [E1]", [{ eid: "E1", content: "The fee is USD 4,500." }]);
+    expect(r.ok && r.text).toContain("In short:");
   });
 });

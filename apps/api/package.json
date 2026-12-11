@@ -7,7 +7,7 @@
     "dev": "tsx watch --env-file=../../.env src/main.ts",
     "start": "tsx src/main.ts",
     "typecheck": "tsc -p .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run"
   },
   "dependencies": {
     "@virallens/core": "workspace:*",

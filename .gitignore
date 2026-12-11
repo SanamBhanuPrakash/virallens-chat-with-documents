@@ -10,3 +10,10 @@ coverage
 .DS_Store
 tmp/
 apps/web/public/pdfjs
+
+# local secrets
+api keys.txt
+*keys*.txt
+
+# third-party PDFs used for local evaluation only (not redistributed)
+fixtures/real/

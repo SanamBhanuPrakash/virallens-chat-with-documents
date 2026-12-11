@@ -55,9 +55,9 @@ export async function createUploadIntent(p: Principal, input: IntentInput) {
     const staging = store.stagingKey(p.workspaceId, versionId, randomBytes(12).toString("hex"));
     const ttl = 300;
     await tx.query(
-      `INSERT INTO document_versions(id,workspace_id,document_id,version_no,staging_key,original_filename,mime,expected_size,expected_sha256,intent_expires_at)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now() + ($10 || ' seconds')::interval)`,
-      [versionId, p.workspaceId, docId, versionNo, staging, filename, MIME[ext], input.size, input.sha256, String(ttl)]);
+      `INSERT INTO document_versions(id,workspace_id,document_id,version_no,staging_key,original_filename,mime,expected_size,expected_sha256,intent_expires_at,allow_duplicate)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now() + ($10 || ' seconds')::interval, $11)`,
+      [versionId, p.workspaceId, docId, versionNo, staging, filename, MIME[ext], input.size, input.sha256, String(ttl), input.mode !== "auto"]);
     return { docId, versionId, versionNo, staging, ttl, mime: MIME[ext]! };
   });
   if ("conflict" in res) return { conflict: res.conflict, name: filename };
@@ -88,6 +88,11 @@ export async function finalizeVersion(p: Principal, documentId: string, versionI
     const cur = (await tx.query("SELECT status FROM document_versions WHERE id=$1 FOR UPDATE", [versionId])).rows[0];
     if (!d || d.deleted_at) throw new AppError(404, "not_found", "Document was deleted.");
     if (cur.status !== "uploading") return { status: cur.status, versionNo: v.version_no, idempotent: true };
+    if (!d.current_version_id && !v.allow_duplicate) {   // first version of an 'auto' upload: a same-named document may have been finalized since the intent
+      await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${p.workspaceId}:${nameKey(v.original_filename)}`]);
+      const dup = await tx.query("SELECT d.id, d.display_name, d.generation, d.status, (SELECT version_no FROM document_versions x WHERE x.id=d.current_version_id) AS version_no FROM documents d WHERE d.deleted_at IS NULL AND d.name_key=$1 AND d.current_version_id IS NOT NULL AND d.id<>$2", [nameKey(v.original_filename), documentId]);
+      if (dup.rowCount) throw new AppError(409, "name_conflict", "A document with this name was added while you were uploading.", { conflict: dup.rows.map((r) => ({ documentId: r.id, name: r.display_name, versionNo: r.version_no, generation: r.generation, status: r.status })) });
+    }
     const gen = d.generation + 1;
     if (d.current_version_id) await tx.query("UPDATE document_versions SET status='superseded' WHERE id=$1 AND status NOT IN ('rejected')", [d.current_version_id]);
     await tx.query("UPDATE document_versions SET status='stored', object_key=$2, size_bytes=$3, sha256=$4, generation=$5, finalized_at=now() WHERE id=$1", [versionId, final, h.size, v.expected_sha256, gen]);
@@ -109,12 +114,16 @@ async function rejectVersion(p: Principal, v: any, code: string, msg: string) {
 }
 
 export async function listDocuments(p: Principal) {
-  return withTenantTx(p.workspaceId, async (tx) => (await tx.query(
+  const rows = await withTenantTx(p.workspaceId, async (tx) => (await tx.query(
     `SELECT d.id, d.display_name, d.status, d.generation, d.collection_id, d.created_at, d.purge_state, d.current_version_id,
             v.version_no, v.page_count, v.size_bytes, v.error_code, v.error_message, v.diagnostics,
             (SELECT count(*) FROM document_versions x WHERE x.document_id=d.id AND x.status <> 'rejected') AS version_count
        FROM documents d LEFT JOIN document_versions v ON v.id = d.current_version_id
       WHERE d.deleted_at IS NULL AND (d.current_version_id IS NOT NULL) ORDER BY d.created_at DESC`)).rows);
+  return Promise.all(rows.map(async (r) => {
+    const key = r.diagnostics?.thumb ? await store.presignGet(`${store.objectKey(p.workspaceId, r.id, r.current_version_id)}.thumb.png`, 300) : null;
+    return { ...r, thumb_url: key };
+  }));
 }
 export async function getDocument(p: Principal, id: string) {
   return withTenantTx(p.workspaceId, async (tx) => {

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "migrate": "tsx --env-file=../../.env src/db/migrate.ts",
     "migrate:prod": "tsx src/db/migrate.ts",
-    "init:storage": "tsx --env-file=../../.env src/scripts/init-storage.ts"
+    "init:storage": "tsx --env-file=../../.env src/scripts/init-storage.ts",
+    "reindex": "tsx --env-file=../../.env src/scripts/reindex.ts"
   },
   "dependencies": {
     "@virallens/shared": "workspace:*",

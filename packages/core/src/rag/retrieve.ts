@@ -4,7 +4,7 @@ import { dbCaps, type Tx } from "../db/index.js";
 
 export type Scope = { type: "all" } | { type: "collection"; id: string } | { type: "documents"; ids: string[] };
 export type Evidence = { eid: string; chunkId: string; documentId: string; versionId: string; docName: string; versionNo: number; pageStart: number; pageEnd: number; section: string | null; kind: string; content: string; bbox: unknown; partialCoverage: boolean };
-export type Snapshot = { versions: { documentId: string; versionId: string; docName: string; versionNo: number; unreadablePages: number }[]; evidence: Evidence[]; mode: "exact" | "hnsw"; eligibleChunks: number; lexicalHits: number; identHits: number; bestSim: number };
+export type Snapshot = { pending: string[]; versions: { documentId: string; versionId: string; docName: string; versionNo: number; unreadablePages: number }[]; evidence: Evidence[]; mode: "exact" | "hnsw"; eligibleChunks: number; lexicalHits: number; identHits: number; bestSim: number };
 
 const STOP = new Set("the a an and or of to in on for with is are was were be been what which who whom whose when where why how does do did can could should would about this that these those from by at as it its into than then there their they them has have had not no any all each per".split(" "));
 export const terms = (q: string) => [...new Set((q.toLowerCase().normalize("NFKC").match(/[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? []).filter((t) => t.length >= 2 && !STOP.has(t)))].slice(0, 24);
@@ -27,7 +27,7 @@ export function diversify<T extends { documentId: string }>(ranked: T[], limit: 
   return out;
 }
 
-export async function retrieve(tx: Tx, question: string, queryVec: number[], scope: Scope, limit = 10): Promise<Snapshot> {
+export async function retrieve(tx: Tx, question: string, queryVec: number[], scope: Scope, limit = 10, model?: string): Promise<Snapshot> {
   const params: unknown[] = [];
   let scopeSql = "";
   if (scope.type === "collection") { params.push(scope.id); scopeSql = `AND d.collection_id = $${params.length}`; }
@@ -38,10 +38,13 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
        FROM documents d JOIN document_versions v ON v.id = d.current_version_id
       WHERE d.deleted_at IS NULL AND v.status IN ('ready','ready_with_warnings') ${scopeSql}`, params);
   const versions = el.rows.map((r) => ({ documentId: r.document_id, versionId: r.version_id, docName: r.display_name, versionNo: r.version_no, unreadablePages: r.unreadable }));
-  const empty: Snapshot = { versions, evidence: [], mode: "exact", eligibleChunks: 0, lexicalHits: 0, identHits: 0, bestSim: 0 };
+  const pend = await tx.query(`SELECT d.display_name FROM documents d WHERE d.deleted_at IS NULL AND d.status = 'processing' AND d.current_version_id IS NOT NULL ${scopeSql}`, params);
+  const pending = pend.rows.map((x) => x.display_name as string);
+  const empty: Snapshot = { pending, versions, evidence: [], mode: "exact", eligibleChunks: 0, lexicalHits: 0, identHits: 0, bestSim: 0 };
   if (!versions.length) return empty;
   const vids = versions.map((v) => v.versionId);
-  const total = Number((await tx.query("SELECT count(*) n FROM document_chunks WHERE version_id = ANY($1::uuid[])", [vids])).rows[0].n);
+  const mclause = model ? " AND embedding_model = $3" : ""; const mp = model ? [model] : [];
+  const total = Number((await tx.query("SELECT count(*) n FROM document_chunks WHERE version_id = ANY($1::uuid[])" + (model ? " AND embedding_model = $2" : ""), [vids, ...mp])).rows[0].n);
   if (!total) return empty;
 
   const vec = pgvector.toSql(queryVec);
@@ -49,13 +52,13 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
   let dense;
   if (exact) {
     // MATERIALIZED CTE forbids index use for the ordering → exact, filtered kNN (HNSW cannot under-return under filters)
-    dense = await tx.query(`WITH cand AS MATERIALIZED (SELECT id, embedding FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND embedding IS NOT NULL)
-                            SELECT id, 1 - (embedding <=> $2::vector) AS sim FROM cand ORDER BY embedding <=> $2::vector LIMIT 40`, [vids, vec]);
+    dense = await tx.query(`WITH cand AS MATERIALIZED (SELECT id, embedding FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND embedding IS NOT NULL${mclause})
+                            SELECT id, 1 - (embedding <=> $2::vector) AS sim FROM cand ORDER BY embedding <=> $2::vector LIMIT 40`, [vids, vec, ...mp]);
   } else {
     const caps = await dbCaps();
     if (caps.iterativeScan) await tx.query("SET LOCAL hnsw.iterative_scan = strict_order");
     await tx.query("SET LOCAL hnsw.ef_search = 100");
-    dense = await tx.query("SELECT id, 1 - (embedding <=> $2::vector) AS sim FROM document_chunks WHERE version_id = ANY($1::uuid[]) ORDER BY embedding <=> $2::vector LIMIT 40", [vids, vec]);
+    dense = await tx.query("SELECT id, 1 - (embedding <=> $2::vector) AS sim FROM document_chunks WHERE version_id = ANY($1::uuid[])" + mclause + " ORDER BY embedding <=> $2::vector LIMIT 40", [vids, vec, ...mp]);
   }
   const ts = terms(question);
   let lex: { rows: { id: string }[] } = { rows: [] };
@@ -87,5 +90,5 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
     const v = versions.find((x) => x.versionId === r.version_id)!;
     evidence.push({ eid: `E${evidence.length + 1}`, chunkId: r.id, documentId: r.document_id, versionId: r.version_id, docName: r.display_name, versionNo: r.version_no, pageStart: r.page_start, pageEnd: r.page_end, section: r.section, kind: r.kind, content: r.content, bbox: r.bbox, partialCoverage: v.unreadablePages > 0 });
   }
-  return { versions, evidence, mode: exact ? "exact" : "hnsw", eligibleChunks: total, lexicalHits: lex.rows.length, identHits: identRows.length, bestSim: Number(dense.rows[0]?.sim ?? 0) };
+  return { pending, versions, evidence, mode: exact ? "exact" : "hnsw", eligibleChunks: total, lexicalHits: lex.rows.length, identHits: identRows.length, bestSim: Number(dense.rows[0]?.sim ?? 0) };
 }

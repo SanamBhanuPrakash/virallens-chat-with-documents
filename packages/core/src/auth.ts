@@ -4,22 +4,31 @@ import { withControlTx, withTenantTx } from "./db/index.js";
 import { getPool } from "./db/index.js";
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
-const SCRYPT = { N: 16384, r: 8, p: 1, maxmem: 64 * 1024 * 1024 };
+// OWASP Password Storage Cheat Sheet minimum for scrypt: N=2^17 (128 MiB), r=8, p=1. Params are stored per hash so they can be raised later.
+const SCRYPT = { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
+// Each hash needs ~128 MiB: cap concurrency so a login flood cannot exhaust a 512 MiB container (rate limits sit in front of this).
+let active = 0; const waiters: (() => void)[] = [];
+async function slot<T>(fn: () => Promise<T>): Promise<T> {
+  while (active >= 2) await new Promise<void>((r) => waiters.push(r));
+  active++; try { return await fn(); } finally { active--; waiters.shift()?.(); }
+}
 
 export async function hashPassword(pw: string): Promise<string> {
   const salt = randomBytes(16);
-  const key = await scrypt(pw, salt, 32, SCRYPT);
-  return `scrypt$${salt.toString("base64")}$${key.toString("base64")}`;
+  const key = await slot(() => scrypt(pw, salt, 32, SCRYPT));
+  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString("base64")}$${key.toString("base64")}`;
 }
 export async function verifyPassword(pw: string, stored: string): Promise<boolean> {
-  const [alg, s, k] = stored.split("$");
-  if (alg !== "scrypt" || !s || !k) return false;
-  const key = await scrypt(pw, Buffer.from(s, "base64"), 32, SCRYPT);
+  const [alg, n, r, p, s, k] = stored.split("$");
+  if (alg !== "scrypt" || !n || !r || !p || !s || !k) return false;
+  const params = { N: Number(n), r: Number(r), p: Number(p), maxmem: SCRYPT.maxmem };
+  if (!(params.N >= 16384 && params.N <= 1 << 20) || params.r > 16 || params.p > 4) return false;
+  const key = await slot(() => scrypt(pw, Buffer.from(s, "base64"), 32, params));
   const want = Buffer.from(k, "base64");
   return want.length === key.length && timingSafeEqual(want, key);
 }
 // Used so login timing does not reveal whether an account exists.
-const DUMMY = "scrypt$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+const DUMMY = `scrypt${SCRYPT.N}${SCRYPT.r}${SCRYPT.p}$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`;
 export const sha256 = (s: string | Buffer) => createHash("sha256").update(s).digest();
 
 export type Principal = { userId: string; workspaceId: string; sessionId: string; email: string };

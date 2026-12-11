@@ -1,77 +1,130 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import type { Cite, Focus, Msg } from "@/lib/types";
 import { OUTCOME } from "@/lib/types";
+import { EmptyChatArt } from "./art";
+import { useToast } from "@/lib/toast";
 
-const PHASE: Record<string, string> = { searching: "Searching your documents…", evaluating: "Weighing the evidence…", drafting: "Drafting an answer…", verifying: "Checking every claim against its source…" };
+const PHASE: Record<string, string> = { searching: "Searching your documents", evaluating: "Weighing the evidence", drafting: "Drafting an answer", verifying: "Checking every claim against its source" };
 
-function Rendered({ text, cites, draft, active, onOpen }: { text: string; cites: Cite[]; draft?: boolean; active?: string; onOpen: (c: Cite) => void }) {
+/** While the server works: three lines being "read" by a marker. */
+function Reading({ label }: { label: string }) {
+  return (
+    <div className="my-1" role="status">
+      <div className="space-y-2 w-[min(28rem,90%)]">{[88, 72, 54].map((w, i) => <div key={i} className="relative h-[9px] rounded-full bg-ink/10 overflow-hidden" style={{ width: `${w}%` }}><div className="absolute inset-y-0 w-1/3 rounded-full bg-mark" style={{ animation: `read 1.5s var(--ease) ${i * 0.22}s infinite` }} /></div>)}</div>
+      <style>{`@keyframes read{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}`}</style>
+      <p className="mt-2 text-sm text-ink-3">{label}…</p>
+    </div>
+  );
+}
+function CitePop({ c }: { c: Cite }) {
+  const lines = (c.highlight?.length ? c.highlight : c.excerpt.split("\n")).join(" ").slice(0, 230);
+  return (
+    <span role="tooltip" className="absolute z-30 left-1/2 -translate-x-1/2 bottom-[calc(100%+8px)] w-[min(20rem,80vw)] rounded-xl bg-surface p-3 text-left text-[13px] leading-snug shadow-2xl ring-1 ring-ink/10 pointer-events-none" style={{ animation: "pop .25s var(--ease)" }}>
+      <span className="block text-[11.5px] text-ink-3 mb-1">{c.docName} · v{c.versionNo} · page {c.pageStart}{c.pageEnd > c.pageStart ? `–${c.pageEnd}` : ""}</span>
+      <span className="hl">{lines}{lines.length >= 230 ? "…" : ""}</span>
+      <span className="block mt-1.5 text-[11.5px] text-ink-3">Click to open the page</span>
+    </span>
+  );
+}
+function Rendered({ text, cites, draft, fresh, active, onOpen }: { text: string; cites: Cite[]; draft?: boolean; fresh?: boolean; active?: string; onOpen: (c: Cite) => void }) {
+  const [hover, setHover] = useState<string | null>(null);
   const lines = text.split("\n").filter((l) => l.trim() !== "");
   return <>{lines.map((line, i) => {
     const note = /^_(.+)_$/.exec(line.trim());
     if (note) return <p key={i} className="mt-2 text-sm italic text-ink-3">{note[1]}</p>;
     const parts = line.split(/(\[E\d+\])/g);
-    return <p key={i} className={i ? "mt-2" : ""}>{parts.map((p, k) => {
+    return <p key={i} className={`${i ? "mt-2.5" : ""} ${fresh ? "verify-line" : ""}`} style={fresh ? { animationDelay: `${i * 0.22}s` } : undefined}>{parts.map((p, k) => {
       const m = /^\[(E\d+)\]$/.exec(p); if (!m) return <span key={k}>{p}</span>;
       const c = cites.find((x) => x.eid === m[1]);
       if (draft || !c) return <sup key={k} className="text-ink-3 text-[11px] mx-0.5">{m[1]!.slice(1)}</sup>;
-      return <button key={k} className="chip" aria-pressed={active === c.eid} aria-label={`Source ${m[1]!.slice(1)}: ${c.docName}, page ${c.pageStart}`} onClick={() => onOpen(c)}>{m[1]!.slice(1)}</button>;
+      return <span key={k} className="relative inline-block" onMouseEnter={() => setHover(c.eid)} onMouseLeave={() => setHover(null)}>
+        <button className={`chip ${fresh ? "chip-pop" : ""}`} style={fresh ? { animationDelay: `${0.5 + i * 0.22}s` } : undefined} aria-pressed={active === c.eid} aria-label={`Source ${m[1]!.slice(1)}: ${c.docName}, page ${c.pageStart}`} onFocus={() => setHover(c.eid)} onBlur={() => setHover(null)} onClick={() => onOpen(c)}>{m[1]!.slice(1)}</button>
+        {hover === c.eid && <CitePop c={c} />}</span>;
     })}</p>;
   })}</>;
 }
+const clipboardMarkdown = (m: Msg) => {
+  const body = m.content.replace(/\[E(\d+)\]/g, "[$1]").replace(/^_(.+)_$/gm, "($1)");
+  const src = m.citations.map((c) => `[${c.eid.slice(1)}] ${c.docName}, v${c.versionNo}, page ${c.pageStart}${c.pageEnd > c.pageStart ? `–${c.pageEnd}` : ""}: “${(c.highlight?.length ? c.highlight.join(" ") : c.excerpt).replace(/\s+/g, " ").slice(0, 200)}”`).join("\n");
+  return `${body}${src ? `\n\nSources\n${src}` : ""}`;
+};
 
 type Props = {
-  msgs: Msg[]; busy: boolean; scopeLabel: string; readyCount: number; focus: Focus | null; hasConv: boolean;
-  onAsk: (q: string) => void; onStop: () => void; onOpenCite: (c: Cite, siblings: Cite[]) => void; onFeedback: (m: Msg, r: 1 | -1) => void; onRetry: () => void;
+  msgs: Msg[]; busy: boolean; scopeLabel: string; readyCount: number; focus: Focus | null; suggestions: string[]; composerRef: React.RefObject<HTMLTextAreaElement | null>;
+  onAsk: (q: string) => void; onStop: () => void; onOpenCite: (c: Cite, siblings: Cite[]) => void; onFeedback: (m: Msg, r: 1 | -1) => void; onRetry: () => void; onSamples: () => void;
 };
 export function Chat(p: Props) {
-  const [q, setQ] = useState(""); const end = useRef<HTMLDivElement>(null); const ta = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => { end.current?.scrollIntoView({ block: "end" }); }, [p.msgs]);
-  const submit = () => { const t = q.trim(); if (!t || p.busy) return; setQ(""); p.onAsk(t); };
-  const examples = ["What are the termination terms?", "Summarize the key dates and deadlines.", "What does the table say about totals?"];
+  const [q, setQ] = useState(""); const end = useRef<HTMLDivElement>(null); const toast = useToast();
+  useEffect(() => { end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [p.msgs]);
+  const submit = () => { const t = q.trim(); if (!t || p.busy) return; setQ(""); if (p.composerRef.current) p.composerRef.current.style.height = "auto"; p.onAsk(t); };
+  const generic = ["What are the key dates and deadlines?", "Summarize the main obligations.", "Is anything here missing or unclear?"];
+  const sug = p.suggestions.length ? p.suggestions : generic;
   return (
     <div className="h-full flex flex-col min-h-0">
-      <div className="px-4 py-2.5 rule-b text-sm text-ink-2 flex items-center gap-2"><span className="dot dot-ok" /><span>Asking {p.scopeLabel}</span></div>
-      <div className="flex-1 min-h-0 scroll-y px-4 sm:px-8 py-6" role="log" aria-live="polite" aria-label="Conversation">
-        <div className="max-w-[46rem] mx-auto space-y-7">
+      <div className="px-5 py-2.5 rule-b text-sm text-ink-2 flex items-center gap-2"><span className="dot dot-ok" /><span>Asking {p.scopeLabel}</span></div>
+      <div className="flex-1 min-h-0 scroll-y margin-rule" role="log" aria-live="polite" aria-label="Conversation" id="chat-scroll">
+        <div className="max-w-[46rem] mx-auto px-5 sm:px-8 py-8 pl-[4.2rem] sm:pl-[5.2rem] space-y-10">
           {!p.msgs.length && (
-            <div className="pt-10">
-              <h2 className="text-3xl font-semibold leading-tight">{p.readyCount ? "What do you need to know?" : "Add a document to begin"}</h2>
-              <p className="mt-2 text-ink-2 max-w-[50ch]">{p.readyCount ? "Answers come only from your documents, and each one links to the passage it used. If the documents don't say, you'll be told." : "Upload a PDF, text or Markdown file on the left. When it shows as ready, ask away."}</p>
-              {p.readyCount > 0 && <ul className="mt-5 flex flex-wrap gap-2">{examples.map((e) => <li key={e}><button className="btn btn-sm" onClick={() => p.onAsk(e)}>{e}</button></li>)}</ul>}
-            </div>)}
-          {p.msgs.map((m) => m.role === "user" ? (
-            <div key={m.id} className="flex justify-end"><p className="max-w-[85%] rounded-2xl rounded-br-sm bg-verdigris-soft px-4 py-2.5 whitespace-pre-wrap break-words">{m.content}</p></div>
+            <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1] }} className="pt-4 -ml-14 sm:-ml-[4.2rem]">
+              <div className="flex items-center gap-6 max-sm:flex-col max-sm:items-start">
+                <EmptyChatArt className="w-48 shrink-0" />
+                <div>
+                  <h2 className="text-4xl font-extrabold leading-[1.02]" style={{ fontStretch: "88%" }}>{p.readyCount ? "What do you need to know?" : "Add a document to begin."}</h2>
+                  <p className="mt-2 text-ink-2 max-w-[44ch]">{p.readyCount ? "Answers come only from your documents. Each one points to the line it used, or says it found nothing." : "Upload a PDF, text or Markdown file on the left. When it shows as ready, ask away."}</p>
+                </div>
+              </div>
+              {p.readyCount > 0 ? (
+                <div className="mt-7"><p className="hand text-2xl text-ink-2 -rotate-1 mb-2">try one of these</p>
+                  <ul className="flex flex-col gap-2 items-start">{sug.slice(0, 4).map((e, i) => <motion.li key={e} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + i * 0.08, duration: 0.5, ease: [0.32, 0.72, 0, 1] }}><button className="btn text-left !h-auto !py-2 !rounded-2xl" onClick={() => p.onAsk(e)}>{e}</button></motion.li>)}</ul></div>
+              ) : <button className="btn mt-6" onClick={p.onSamples}>Load sample documents</button>}
+            </motion.div>)}
+          <AnimatePresence initial={false}>{p.msgs.map((m) => m.role === "user" ? (
+            <motion.div key={m.id} initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }} className="relative">
+              <span className="absolute -left-[3.1rem] sm:-left-[3.9rem] top-1.5 hand text-lg text-ink-3 -rotate-6 select-none">you</span>
+              <h3 className="font-display text-[1.45rem] sm:text-[1.65rem] font-bold leading-snug break-words" style={{ fontStretch: "92%" }}>{m.content}</h3>
+            </motion.div>
           ) : (
-            <article key={m.id} className="max-w-full" aria-label="Answer">
+            <motion.article key={m.id} layout="position" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.32, 0.72, 0, 1] }} className="relative max-w-full -mt-5" aria-label="Answer">
               {m.draft ? (
-                <div className="text-sm text-ink-3 flex items-center gap-2 mb-1.5"><span className="dot dot-busy" />{m.content ? "Draft, not yet verified" : PHASE[m.phase ?? "searching"]}{m.content && <span className="sr-only"> — {PHASE[m.phase ?? "drafting"]}</span>}</div>
+                m.content ? <div className="text-sm text-ink-3 flex items-center gap-2 mb-1.5"><span className="dot dot-busy" />Draft, not yet verified<span className="sr-only"> — {PHASE[m.phase ?? "drafting"]}</span></div> : <Reading label={PHASE[m.phase ?? "searching"]!} />
               ) : m.outcome && OUTCOME[m.outcome] ? (
                 <div className="text-sm text-ink-2 flex items-center gap-2 mb-1.5"><span className={`dot ${OUTCOME[m.outcome]!.dot}`} />{OUTCOME[m.outcome]!.label}</div>) : null}
-              {m.error ? <p className="text-danger">{m.error} <button className="underline" onClick={p.onRetry}>Try again</button></p> : (
-                <div className={`leading-relaxed ${m.draft ? "draft" : ""}`}><Rendered text={m.content} cites={m.citations} draft={m.draft} active={p.focus?.eid} onOpen={(c) => p.onOpenCite(c, m.citations)} /></div>)}
+              {m.error ? <p className="text-danger">{m.error} <button className="underline" onClick={p.onRetry}>Try again</button></p> : m.content ? (
+                <div className={`leading-[1.7] text-[1.04rem] ${m.draft ? "draft" : ""}`}>
+                  <Rendered text={m.content} cites={m.citations} draft={m.draft} fresh={m.justVerified} active={p.focus?.eid} onOpen={(c) => p.onOpenCite(c, m.citations)} />
+                  {m.draft && <span className="inline-block w-[2px] h-[1.05em] bg-ink align-[-3px] ml-0.5" style={{ animation: "pulse 1s infinite" }} />}
+                </div>) : null}
+              {!m.draft && m.outcome === "revoked" && <p className="hand text-2xl text-danger mt-1 -rotate-1">no source, no answer.</p>}
               {!m.draft && m.citations.length > 0 && (
-                <ul className="mt-3 flex flex-wrap gap-2" aria-label="Sources">
-                  {m.citations.map((c) => <li key={c.eid}><button className="btn btn-sm" onClick={() => p.onOpenCite(c, m.citations)}><span className="chip !m-0 !cursor-pointer">{c.eid.slice(1)}</span><span className="truncate max-w-[14rem]">{c.docName}</span><span className="text-ink-3">v{c.versionNo} · {c.kind === "table" ? "table, " : ""}p.{c.pageStart}{c.pageEnd > c.pageStart ? `–${c.pageEnd}` : ""}</span>{c.isCurrent === false && <span className="text-warn text-xs">older version</span>}</button></li>)}
+                <ul className="mt-4 flex flex-wrap gap-2" aria-label="Sources">
+                  {m.citations.map((c) => <li key={c.eid}><button className="btn btn-sm !pl-1.5" onClick={() => p.onOpenCite(c, m.citations)}><span className="chip !m-0 !cursor-pointer">{c.eid.slice(1)}</span><span className="truncate max-w-[13rem]">{c.docName}</span><span className="text-ink-3">v{c.versionNo} · {c.kind === "table" ? "table, " : ""}p.{c.pageStart}{c.pageEnd > c.pageStart ? `–${c.pageEnd}` : ""}</span>{c.isCurrent === false && <span className="text-warn text-xs">older version</span>}</button></li>)}
                 </ul>)}
               {!m.draft && !m.error && m.outcome && m.outcome !== "revoked" && !m.redacted && (
-                <div className="mt-2 flex gap-1">
+                <div className="mt-2 flex flex-wrap gap-1">
                   <button className="btn btn-ghost btn-sm" aria-pressed={m.feedback === 1} onClick={() => p.onFeedback(m, 1)}>{m.feedback === 1 ? "Marked helpful" : "Helpful"}</button>
                   <button className="btn btn-ghost btn-sm" aria-pressed={m.feedback === -1} onClick={() => p.onFeedback(m, -1)}>{m.feedback === -1 ? "Marked wrong" : "Wrong or unhelpful"}</button>
+                  <button className="btn btn-ghost btn-sm" onClick={async () => { await navigator.clipboard.writeText(clipboardMarkdown(m)).catch(() => {}); toast("Copied with sources", { tone: "ok" }); }}>Copy with sources</button>
                 </div>)}
-            </article>))}
+            </motion.article>))}</AnimatePresence>
           <div ref={end} />
         </div>
       </div>
-      <form className="rule-t px-4 sm:px-8 py-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <div className="max-w-[46rem] mx-auto flex gap-2 items-end">
-          <label className="flex-1"><span className="sr-only">Your question</span>
-            <textarea ref={ta} rows={1} value={q} onChange={(e) => { setQ(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 160) + "px"; }}
-              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} maxLength={2000}
-              placeholder={p.readyCount ? "Ask about your documents" : "Upload a document first"} disabled={!p.readyCount} className="field resize-none leading-snug" /></label>
-          {p.busy ? <button type="button" className="btn" onClick={p.onStop}>Stop</button> : <button className="btn btn-primary" disabled={!q.trim() || !p.readyCount}>Ask</button>}
+      <form className="rule-t px-4 sm:px-8 py-3 pane" onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <div className="max-w-[46rem] mx-auto">
+          <div className="rounded-[22px] p-1.5 bg-ink/[0.045] ring-1 ring-ink/10 focus-within:ring-verdigris/60 transition-shadow duration-300">
+            <div className="rounded-[17px] bg-[var(--page-white)] flex items-end gap-2 pl-4 pr-2 py-2 ring-1 ring-ink/5">
+              <label className="flex-1"><span className="sr-only">Your question</span>
+                <textarea ref={p.composerRef} rows={1} value={q} onChange={(e) => { setQ(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 150) + "px"; }}
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} maxLength={2000}
+                  placeholder={p.readyCount ? "Ask about your documents…" : "Upload a document first"} disabled={!p.readyCount} className="w-full resize-none bg-transparent outline-none py-1.5 leading-snug placeholder:text-ink-3 text-[#14201a]" /></label>
+              {p.busy ? <button type="button" className="btn btn-sm !rounded-full" onClick={p.onStop}>Stop</button>
+                : <button className="btn btn-primary btn-icon !rounded-full !w-9 !h-9 !min-h-9 group" disabled={!q.trim() || !p.readyCount} aria-label="Ask"><span className="transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-px group-hover:translate-x-px" aria-hidden>↑</span></button>}
+            </div>
+          </div>
+          <p className="mt-1.5 text-xs text-ink-3 flex flex-wrap gap-x-3"><span><kbd className="font-sans">Enter</kbd> send</span><span><kbd className="font-sans">Shift+Enter</kbd> new line</span><span><kbd className="font-sans">/</kbd> focus</span><span><kbd className="font-sans">Ctrl/⌘ K</kbd> commands</span></p>
         </div>
-        <p className="max-w-[46rem] mx-auto mt-1.5 text-xs text-ink-3">Press Enter to send, Shift+Enter for a new line. Check the highlighted source before you rely on an answer.</p>
       </form>
     </div>
   );

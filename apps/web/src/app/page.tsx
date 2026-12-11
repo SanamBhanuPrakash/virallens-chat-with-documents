@@ -1,10 +1,33 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { motion, useReducedMotion } from "motion/react";
 import { api, ApiError } from "@/lib/api";
+import { useTheme } from "@/lib/theme";
+import { HeroSheet, Wordmark } from "@/components/art";
+
+const EASE = [0.32, 0.72, 0, 1] as const;
+const STEPS = [
+  { t: "It drafts", d: "The model writes an answer using only passages retrieved from your documents. You see it as a faded draft.", art: "draft" },
+  { t: "We check it", d: "Every claim must point to a passage that really exists in your library, still current, and the numbers must match.", art: "check" },
+  { t: "It cites", d: "What survives gets a numbered marker. What doesn't is removed, or the whole answer is withheld.", art: "cite" },
+  { t: "You open the page", d: "One click shows the original page with the supporting line highlighted, and a magnified crop of it.", art: "page" },
+];
+function StepArt({ kind }: { kind: string }) {
+  const bar = (y: number, w: number, o = 0.3) => <rect x="8" y={y} width={w} height="5" rx="2.5" fill="currentColor" opacity={o} />;
+  return (
+    <svg viewBox="0 0 120 80" className="w-full h-20 text-ink" fill="none" aria-hidden>
+      {kind === "draft" && <g>{bar(12, 90, 0.18)}{bar(26, 70, 0.18)}{bar(40, 84, 0.18)}{bar(54, 50, 0.18)}</g>}
+      {kind === "check" && <g>{bar(12, 90)}{bar(26, 70)}{bar(40, 84)}{bar(54, 50)}<rect x="0" y="6" width="26" height="62" fill="var(--c-mark)" opacity=".55" style={{ animation: "sweep-x 2.6s var(--ease) infinite" }} /><style>{`@keyframes sweep-x{0%{transform:translateX(-30px)}100%{transform:translateX(130px)}}`}</style></g>}
+      {kind === "cite" && <g>{bar(12, 90, 0.6)}{bar(26, 70, 0.6)}<rect x="6" y="38" width="86" height="9" rx="2" fill="var(--c-mark)" /><g transform="translate(96 42)"><rect x="-9" y="-9" width="18" height="18" rx="5" fill="var(--c-ink)" /><text x="0" y="4.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--c-mark)">1</text></g>{bar(56, 60, 0.6)}</g>}
+      {kind === "page" && <g><rect x="30" y="4" width="60" height="72" rx="3" fill="var(--page-white)" stroke="currentColor" strokeOpacity=".4" /><path d="M40 18h36M40 28h40M40 38h32M40 58h36" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" strokeLinecap="round" /><rect x="38" y="43" width="44" height="7" rx="1.5" fill="var(--c-mark)" /></g>}
+    </svg>
+  );
+}
+const reveal = { initial: { opacity: 0, y: 28, filter: "blur(6px)" }, whileInView: { opacity: 1, y: 0, filter: "blur(0px)" }, viewport: { once: true, margin: "-80px" }, transition: { duration: 0.8, ease: EASE } };
 
 export default function Home() {
-  const router = useRouter();
+  const router = useRouter(); const reduce = useReducedMotion(); const { theme, cycle } = useTheme();
   const [mode, setMode] = useState<"login" | "signup">("signup");
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
@@ -12,35 +35,85 @@ export default function Home() {
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr(null); setBusy(true);
     try { await api("POST", mode === "signup" ? "auth/signup" : "auth/login", { email, password }); router.replace("/app"); }
-    catch (x) { setErr(x instanceof ApiError ? x.message : "Could not reach the server."); setBusy(false); }
+    catch (x) { setErr(x instanceof ApiError ? x.message : "Couldn't reach the server. If it was idle it may be waking up; try again in a few seconds."); setBusy(false); }
   }
+  const line = (i: number) => ({ initial: reduce ? false : { opacity: 0, y: 40, filter: "blur(8px)" }, animate: { opacity: 1, y: 0, filter: "blur(0px)" }, transition: { duration: 0.9, ease: EASE, delay: 0.1 + i * 0.12 } } as const);
   return (
-    <main className="min-h-dvh grid lg:grid-cols-[1.15fr_1fr]">
-      <section className="px-6 sm:px-12 lg:px-16 py-10 lg:py-16 flex flex-col justify-between gap-14 rule-b lg:border-b-0 lg:rule-r">
-        <div className="font-display text-xl font-semibold tracking-tight">ViralLens</div>
-        <div className="max-w-xl">
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold leading-[1.02]">Ask your documents. Check the page.</h1>
-          <p className="mt-5 text-lg text-ink-2 max-w-[44ch]">Upload contracts, policies and reports. Every answer points to the exact passage on the original page, or says it can't find one.</p>
-          <figure className="mt-10 max-w-md rounded-lg border border-rule bg-surface p-5" aria-label="Example of a cited answer">
-            <p className="text-[15px] leading-relaxed">Either party may end the agreement for convenience by giving <span className="hl">60 days written notice</span>.<button type="button" className="chip" aria-label="Source 1, page 2" tabIndex={-1}>1</button></p>
-            <figcaption className="mt-3 text-sm text-ink-3 flex items-center gap-2"><span className="dot dot-ok" />msa.pdf, version 2, page 2. Version 1 said 30 days; it is no longer used.</figcaption>
-          </figure>
+    <div className="min-h-dvh relative overflow-x-clip">
+      <header className="relative z-10 mx-auto max-w-[1320px] px-5 sm:px-10 pt-5 flex items-center justify-between">
+        <Wordmark live />
+        <div className="flex items-center gap-1">
+          <button className="btn btn-ghost btn-sm" onClick={cycle} aria-label={`Theme: ${theme}. Switch theme`}>{theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto theme"}</button>
+          <button className="btn btn-sm" onClick={() => { setMode(mode === "login" ? "signup" : "login"); document.getElementById("auth")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>{mode === "login" ? "Create account" : "Sign in"}</button>
         </div>
-        <p className="text-sm text-ink-3 max-w-[60ch]">Your files are private to your account. Deleting a document removes the file, its text and any answers that quoted it.</p>
-      </section>
-      <section className="px-6 sm:px-12 lg:px-16 py-10 lg:py-16 flex items-center">
-        <form onSubmit={submit} className="w-full max-w-sm" aria-label={mode === "signup" ? "Create account" : "Sign in"}>
-          <h2 className="text-2xl font-semibold">{mode === "signup" ? "Create your workspace" : "Welcome back"}</h2>
-          <div className="mt-6 space-y-4">
-            <label className="block"><span className="text-sm font-medium">Email</span><input className="field mt-1" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-            <label className="block"><span className="text-sm font-medium">Password</span><input className="field mt-1" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby="pw-hint" />
-              {mode === "signup" && <span id="pw-hint" className="text-xs text-ink-3">At least 10 characters.</span>}</label>
+      </header>
+
+      <main id="main">
+        <section className="relative z-10 mx-auto max-w-[1320px] px-5 sm:px-10 pt-10 lg:pt-16 pb-20 grid lg:grid-cols-[1.02fr_0.98fr] gap-12 lg:gap-8 items-center">
+          <div>
+            <h1 className="font-extrabold leading-[0.93] text-[clamp(2.7rem,6.4vw,5.6rem)]" style={{ fontStretch: "86%" }}>
+              <motion.span className="block" {...line(0)}>Ask your documents.</motion.span>
+              <motion.span className="block" {...line(1)}><span className="hl-draw" style={{ animationDelay: "1s" }}>Check the page.</span></motion.span>
+            </h1>
+            <motion.p className="mt-6 text-lg text-ink-2 max-w-[46ch] leading-relaxed" {...line(2)}>
+              Upload contracts, policies and reports. Every answer links to the exact line on the original page, or tells you plainly that it found nothing to cite.
+            </motion.p>
+            <motion.form id="auth" onSubmit={submit} className="mt-8 max-w-[440px]" aria-label={mode === "signup" ? "Create account" : "Sign in"} {...line(3)}>
+              <div className="rounded-[22px] p-1.5 bg-ink/[0.045] ring-1 ring-ink/10">
+                <div className="rounded-[17px] bg-surface p-5 ring-1 ring-ink/5">
+                  <div className="flex items-baseline justify-between"><h2 className="text-lg font-bold">{mode === "signup" ? "Start a private workspace" : "Welcome back"}</h2>
+                    <button type="button" className="text-sm underline text-ink-2 hover:text-ink" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setErr(null); }}>{mode === "signup" ? "I have an account" : "Create one"}</button></div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                    <label className="block"><span className="text-[13px] font-medium">Email</span><input className="field mt-1" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+                    <label className="block"><span className="text-[13px] font-medium">Password</span><input className="field mt-1" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 10 : 1} value={password} onChange={(e) => setPassword(e.target.value)} aria-describedby="pw-hint" /></label>
+                  </div>
+                  <p id="pw-hint" className="mt-1.5 text-xs text-ink-3 min-h-4">{mode === "signup" ? "At least 10 characters. Your files are visible only to you." : ""}</p>
+                  <div role="alert" aria-live="polite" className="min-h-5 mt-1 text-sm text-danger">{err}</div>
+                  <button className="btn btn-primary w-full mt-1 group !min-h-11 !justify-between !pr-1.5" disabled={busy}>
+                    <span className="pl-2">{busy ? "One moment…" : mode === "signup" ? "Create workspace" : "Sign in"}</span>
+                    <span className="grid place-items-center w-8 h-8 rounded-full bg-black/15 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:translate-x-0.5 group-hover:-translate-y-px group-hover:scale-105" aria-hidden>↗</span>
+                  </button>
+                </div>
+              </div>
+            </motion.form>
           </div>
-          <div role="alert" aria-live="polite" className="min-h-6 mt-3 text-sm text-danger">{err}</div>
-          <button className="btn btn-primary w-full mt-2" disabled={busy}>{busy ? "Working…" : mode === "signup" ? "Create account" : "Sign in"}</button>
-          <button type="button" className="btn btn-ghost w-full mt-2" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setErr(null); }}>{mode === "signup" ? "I already have an account" : "Create a new account"}</button>
-        </form>
-      </section>
-    </main>
+          <HeroSheet />
+        </section>
+
+        <section className="relative z-10 border-t border-rule bg-surface/60" aria-labelledby="how">
+          <div className="mx-auto max-w-[1320px] px-5 sm:px-10 py-20 lg:py-28">
+            <motion.div {...reveal} className="max-w-2xl"><h2 id="how" className="text-4xl sm:text-5xl font-bold leading-[1.02]" style={{ fontStretch: "90%" }}>An answer has to earn its place on the screen.</h2>
+              <p className="mt-4 text-ink-2 text-lg max-w-[52ch]">Most tools hand you fluent text and ask you to trust it. Here, text that can’t point at your own pages never gets the “verified” treatment.</p></motion.div>
+            <ol className="mt-14 grid gap-px bg-rule sm:grid-cols-2 lg:grid-cols-4 rounded-3xl overflow-hidden ring-1 ring-rule">
+              {STEPS.map((s, i) => (
+                <motion.li key={s.t} {...reveal} transition={{ ...reveal.transition, delay: i * 0.08 }} className="bg-surface p-6 lg:p-7 flex flex-col">
+                  <StepArt kind={s.art} />
+                  <h3 className="mt-5 text-xl font-bold">{s.t}</h3><p className="mt-2 text-sm text-ink-2 leading-relaxed">{s.d}</p>
+                </motion.li>))}
+            </ol>
+          </div>
+        </section>
+
+        <section className="relative z-10" aria-labelledby="promises">
+          <div className="mx-auto max-w-[1320px] px-5 sm:px-10 py-20 lg:py-28 grid lg:grid-cols-[0.8fr_1.2fr] gap-12">
+            <motion.div {...reveal}><h2 id="promises" className="text-4xl sm:text-5xl font-bold leading-[1.02]" style={{ fontStretch: "90%" }}>What it promises, and what it won’t.</h2>
+              <p className="hand text-3xl mt-6 -rotate-2 text-ink-2">honest about the edges.</p></motion.div>
+            <dl className="divide-y divide-rule border-y border-rule">
+              {[
+                ["Newer version, newer answers", "Upload a revised file and the old one stops being used the moment the new one is accepted. Not a minute later."],
+                ["Delete means gone", "Access ends when you delete. Then the file, its text, its search index and any saved answer that quoted it are removed, and checked."],
+                ["Long, table-heavy PDFs", "Columns are read in order, tables keep their headers, and every page shows how it was read: directly, by OCR, or not at all."],
+                ["Documents you didn’t write", "Hidden or instruction-like text is flagged. Document text is treated as data, never as commands."],
+                ["It won’t guess", "When the documents don’t say, you get a refusal, not a plausible paragraph. It also won’t do your arithmetic for you yet."],
+              ].map(([t, d], i) => (
+                <motion.div key={t} {...reveal} transition={{ ...reveal.transition, delay: i * 0.05 }} className="py-6 grid sm:grid-cols-[0.42fr_0.58fr] gap-2 sm:gap-8"><dt className="font-display text-xl font-bold" style={{ fontStretch: "92%" }}>{t}</dt><dd className="text-ink-2 leading-relaxed">{d}</dd></motion.div>))}
+            </dl>
+          </div>
+        </section>
+      </main>
+      <footer className="relative z-10 mx-auto max-w-[1320px] px-5 sm:px-10 pb-10 text-sm text-ink-3 flex flex-wrap gap-x-6 gap-y-1 justify-between">
+        <span>ViralLens. Built as a take-home: every claim here is something the app does.</span><span>Demo accounts are rate-limited. Please don’t upload sensitive documents to a shared demo.</span>
+      </footer>
+    </div>
   );
 }

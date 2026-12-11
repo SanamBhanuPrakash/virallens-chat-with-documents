@@ -22,12 +22,12 @@ export async function migrate(ownerUrl: string, appPassword?: string) {
         console.log(`applied ${f}`);
       } catch (e) { await c.query("ROLLBACK"); throw e; }
     }
-    if (appPassword) await c.query(`ALTER ROLE vl_app PASSWORD '${appPassword.replace(/'/g, "''")}'`);
+    if (appPassword) { try { await c.query(`ALTER ROLE vl_app PASSWORD '${appPassword.replace(/'/g, "''")}'`); } catch { console.warn("could not set the vl_app password (insufficient privilege): set it manually"); } }
     await c.query("SELECT pg_advisory_unlock(727274)");
   } finally { await c.end(); }
 }
 if (import.meta.url === `file://${process.argv[1]?.replace(/\\/g, "/")}` || process.argv[1]?.endsWith("migrate.ts")) {
-  const url = process.env.DATABASE_OWNER_URL;
-  if (!url) throw new Error("DATABASE_OWNER_URL required");
+  const url = process.env.DATABASE_ADMIN_URL ?? process.env.DATABASE_OWNER_URL;
+  if (!url) throw new Error("DATABASE_ADMIN_URL (or DATABASE_OWNER_URL) required");
   migrate(url, process.env.APP_DB_PASSWORD).then(() => console.log("migrations complete")).catch((e) => { console.error(e); process.exit(1); });
 }

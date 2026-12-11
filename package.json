@@ -12,12 +12,16 @@
     "migrate": "pnpm --filter @virallens/core migrate",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "init:storage": "pnpm --filter @virallens/core init:storage"
+    "init:storage": "pnpm --filter @virallens/core init:storage",
+    "reindex": "pnpm --filter @virallens/core reindex",
+    "dev": "concurrently -k -n api,worker,web -c blue,magenta,green \"pnpm dev:api\" \"pnpm dev:worker\" \"pnpm dev:web\"",
+    "setup": "pnpm migrate && pnpm init:storage"
   },
   "devDependencies": {
     "typescript": "^5.9.0",
     "tsx": "^4.20.0",
     "vitest": "^3.2.0",
-    "@types/node": "^22.0.0"
+    "@types/node": "^22.0.0",
+    "concurrently": "^9.1.0"
   }
 }

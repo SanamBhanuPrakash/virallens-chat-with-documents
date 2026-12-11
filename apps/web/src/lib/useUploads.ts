@@ -21,8 +21,9 @@ export function useUploads(onChanged: () => void) {
       patch(id, { phase: "verifying", progress: 1 });
       await finalize(intent.documentId, intent.versionId);
       patch(id, { phase: "done" }); onChanged();
-      setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 4000);
+      setTimeout(() => setItems((xs) => xs.filter((x) => x.id !== id)), 1400);
     } catch (e: any) {
+      if (e instanceof ApiError && e.code === "name_conflict" && (e.details as any)?.conflict) { patch(id, { phase: "waiting" }); setPending({ id, file, sha, conflicts: (e.details as any).conflict }); return; }
       if (e?.name === "AbortError") return setItems((xs) => xs.filter((x) => x.id !== id));
       patch(id, { phase: "error", error: e instanceof ApiError ? e.message : e?.message ?? "Upload failed." });
     } finally { aborts.current.delete(id); }

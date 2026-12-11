@@ -167,6 +167,19 @@ function orderPage(runs: Run[], W: number): { ordered: Line[]; columns: number }
 }
 
 /** Geometric table detection: consecutive multi-cell lines whose cell left-edges align on shared column anchors. */
+/** Precision gate: real tables are dense, short-celled and (usually) numeric. Rejects author blocks, equation fragments and two-column prose. */
+function isRealTable(grid: string[][], alignedRatio: number, ncols: number): boolean {
+  if (grid.length < 3 || ncols < 2 || ncols > 14 || alignedRatio < 0.6) return false;
+  const cells = grid.flat(); const filled = cells.filter((c) => c.trim()).length;
+  if (filled / cells.length < 0.6) return false;                                  // sparse = layout, not a table
+  const header = grid[0]!; if (header.filter((c) => c.trim()).length < Math.max(2, Math.ceil(ncols * 0.6))) return false;
+  const body = grid.slice(1).flat().filter((c) => c.trim());
+  const avg = body.reduce((n, c) => n + c.length, 0) / Math.max(1, body.length);
+  if (avg > 34) return false;                                                     // long cells = prose columns
+  const numeric = body.filter((c) => /\d/.test(c) && c.replace(/[\d\s.,%$€£()+\-–−]/g, "").length <= 3).length / Math.max(1, body.length);
+  const shortHeader = header.every((c) => c.length <= 24);
+  return numeric >= 0.3 || (shortHeader && ncols >= 3 && grid.length >= 4);       // numeric table, or a tidy short-label matrix
+}
 function detectTables(ordered: Line[]): { tables: PageTable[]; prose: Line[] } {
   const tables: PageTable[] = []; const prose: Line[] = [];
   let i = 0;
@@ -179,8 +192,9 @@ function detectTables(ordered: Line[]): { tables: PageTable[]; prose: Line[] } {
     for (const l of block) for (const c of l.cells) if (!anchors.some((a) => Math.abs(a - c.x) < 8 || Math.abs(a - c.x1) < 8)) anchors.push(c.x);
     anchors.sort((a, b) => a - b);
     const aligned = block.filter((l) => l.cells.every((c) => anchors.some((a) => Math.abs(a - c.x) < 8)) || l.cells.length >= 2).length;
-    if (block.length >= 3 && anchors.length >= 2 && anchors.length <= 14 && aligned / block.length >= 0.6) {
-      const rows = block.map((l) => { const r = new Array(anchors.length).fill(""); for (const c of l.cells) { let k = 0, d = Infinity; anchors.forEach((a, n) => { const dd = Math.min(Math.abs(a - c.x), Math.abs(a - c.x1)); if (dd < d) { d = dd; k = n; } }); r[k] = (r[k] ? r[k] + " " : "") + c.t; } return r as string[]; });
+    const grid = block.map((l) => { const r = new Array(anchors.length).fill(""); for (const c of l.cells) { let k = 0, d = Infinity; anchors.forEach((x, n) => { const dd = Math.min(Math.abs(x - c.x), Math.abs(x - c.x1)); if (dd < d) { d = dd; k = n; } }); r[k] = (r[k] ? r[k] + " " : "") + c.t; } return r as string[]; });
+    if (isRealTable(grid, aligned / block.length, anchors.length)) {
+      const rows = grid;
       const prev = prose[prose.length - 1];
       const caption = prev && prev.t.length < 120 && /^(table|figure|schedule|exhibit|annex)\b/i.test(prev.t) ? prev.t : undefined;
       if (caption) prose.pop();

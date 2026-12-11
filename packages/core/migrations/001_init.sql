@@ -5,7 +5,11 @@ CREATE EXTENSION IF NOT EXISTS pg_trgm;
 -- Least-privilege application role: not superuser, NOBYPASSRLS, not table owner.
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vl_app') THEN
-    CREATE ROLE vl_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    BEGIN
+      CREATE ROLE vl_app LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+    EXCEPTION WHEN insufficient_privilege THEN
+      RAISE EXCEPTION 'Role vl_app does not exist and this migration user cannot create it. On managed Postgres run once as an admin: CREATE ROLE vl_app LOGIN PASSWORD ''<strong password>'' NOSUPERUSER NOBYPASSRLS; then re-run migrations (see docs/DEPLOYMENT.md).';
+    END;
   END IF;
 END $$;
 

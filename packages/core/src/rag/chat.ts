@@ -2,9 +2,9 @@ import { randomBytes } from "node:crypto";
 import { config } from "../config.js";
 import { withTenantTx } from "../db/index.js";
 import { rateHit, type Principal } from "../auth.js";
-import { embed, completeText, streamText, llmModel, LlmError } from "../llm/index.js";
+import { embed, completeText, streamText, llmModel, embeddingModel, queryEmbedInput, LlmError } from "../llm/index.js";
 import { retrieve, type Scope, type Snapshot } from "./retrieve.js";
-import { analyzeAnswer, pickLines } from "./verify.js";
+import { analyzeAnswer, citedSentences, pickLines } from "./verify.js";
 import { AppError } from "../documents.js";
 
 export type Emit = (event: string, data: unknown) => void;
@@ -52,20 +52,23 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   const { history, scope, userMsgId } = await withTenantTx(p.workspaceId, async (tx) => {
     const conv = (await tx.query("SELECT id, scope, title FROM conversations WHERE id=$1", [input.conversationId])).rows[0];
     if (!conv) throw new AppError(404, "not_found", "Conversation not found.");
-    const hist = (await tx.query("SELECT role, content FROM messages WHERE conversation_id=$1 AND redacted_at IS NULL AND outcome IS DISTINCT FROM 'revoked' ORDER BY created_at DESC LIMIT 6", [conv.id])).rows.reverse();
+    const raw = (await tx.query("SELECT role, content, outcome, redacted_at IS NOT NULL AS redacted FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT 10", [conv.id])).rows.reverse() as { role: "user" | "assistant"; content: string; outcome: string | null; redacted: boolean }[];
+    // Keep only complete, answered Q/A pairs: a withheld/removed/errored turn must not leave its question behind for the model to answer again.
+    const hist: { role: "user" | "assistant"; content: string }[] = [];
+    for (let k = 0; k < raw.length; k++) { const m = raw[k]!, n = raw[k + 1]; if (m.role === "user" && n?.role === "assistant" && !n.redacted && n.outcome && !["revoked", "error"].includes(n.outcome)) { hist.push({ role: "user", content: m.content }, { role: "assistant", content: n.content }); k++; } }
     const sc = input.scope ?? (conv.scope as Scope);
     if (input.scope) await tx.query("UPDATE conversations SET scope=$2 WHERE id=$1", [conv.id, JSON.stringify(input.scope)]);
     const m = await tx.query("INSERT INTO messages(workspace_id,conversation_id,role,content) VALUES ($1,$2,'user',$3) RETURNING id", [p.workspaceId, conv.id, question]);
     if (conv.title === "New conversation") await tx.query("UPDATE conversations SET title=$2, updated_at=now() WHERE id=$1", [conv.id, question.slice(0, 70)]);
     else await tx.query("UPDATE conversations SET updated_at=now() WHERE id=$1", [conv.id]);
-    return { history: hist as { role: "user" | "assistant"; content: string }[], scope: sc, userMsgId: m.rows[0].id as string };
+    return { history: hist.slice(-6), scope: sc, userMsgId: m.rows[0].id as string };
   });
   void userMsgId;
 
   emit("status", { phase: "searching" });
   const standalone = await condense(history, question, signal);
-  const [qv] = await embed([standalone], "query", signal);
-  const snap = await withTenantTx(p.workspaceId, (tx) => retrieve(tx, standalone, qv!, scope));
+  const [qv] = await embed([queryEmbedInput(standalone)], "query", signal);
+  const snap = await withTenantTx(p.workspaceId, (tx) => retrieve(tx, standalone, qv!, scope, 10, embeddingModel()));
   const log = { conv: input.conversationId, mode: snap.mode, chunks: snap.eligibleChunks, evidence: snap.evidence.length, lexical: snap.lexicalHits, ident: snap.identHits };
   console.log(JSON.stringify({ level: "info", msg: "retrieval", ...log }));
 
@@ -77,8 +80,9 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'chat',1,$2)", [p.workspaceId, JSON.stringify({ model: llmModel(), evidence: snap.evidence.length })]);
     return m.rows[0].id as string;
   });
-  const coverageNote = snap.versions.some((v) => v.unreadablePages > 0)
-    ? " Note: some pages in your documents could not be read, so this does not rule out that the answer appears there." : "";
+  const coverageNote = (snap.versions.some((v) => v.unreadablePages > 0)
+    ? " Note: some pages in your documents could not be read, so this does not rule out that the answer appears there." : "")
+    + (snap.pending.length ? ` Note: ${snap.pending.slice(0, 3).map(clean).join(", ")} ${snap.pending.length === 1 ? "is" : "are"} still being processed and not searchable yet.` : "");
 
   if (!snap.evidence.length || (snap.lexicalHits === 0 && snap.identHits === 0 && snap.bestSim < 0.12)) {
     const text = (snap.versions.length ? "I couldn't find anything relevant to that in your documents." : "You don't have any ready documents in this scope yet.") + coverageNote;
@@ -90,17 +94,29 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   emit("evidence", snap.evidence.map((e) => ({ eid: e.eid, docName: e.docName, versionNo: e.versionNo, pageStart: e.pageStart, pageEnd: e.pageEnd, kind: e.kind })));
   emit("status", { phase: "drafting" });
 
-  let raw = "", sent = 0, headerDone = false;
-  for await (const d of streamText({ system: buildSystem(snap), signal, maxTokens: 900, messages: [...history.map((m) => ({ role: m.role, content: m.content.replace(/\[E\d+\]/g, "") })), { role: "user", content: `QUESTION: ${question}\n\nAnswer using only the evidence.` }] })) {
-    raw += d;
-    if (!headerDone) { if (!/\n/.test(raw) && raw.length < 40) continue; headerDone = true; sent = raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length > 0 ? raw.length - raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length : 0; }
-    const visible = raw.slice(sent); sent = raw.length;
-    if (visible) emit("delta", { text: visible });
+  // Draft → verify. Model output is non-deterministic: if the FIRST draft fails verification (fabricated/missing evidence tags or nothing
+  // supportable), regenerate ONCE with a corrective note. Only a second failure withholds the answer. Verification itself never relaxes.
+  const evidenceView = snap.evidence.map((e) => ({ eid: e.eid, content: e.content }));
+  const baseMsgs = [...history.map((m) => ({ role: m.role, content: m.content.replace(/\[E\d+\]/g, "") })), { role: "user" as const, content: `QUESTION: ${question}\n\nAnswer using only the evidence.` }];
+  let raw = "", verdict: ReturnType<typeof analyzeAnswer> = { ok: false, reason: "no_supported_claims" };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt) { emit("reset", {}); emit("status", { phase: "drafting", retry: true }); }
+    const prev = raw; raw = ""; let sent = 0, headerDone = false;
+    const messages = attempt ? [...baseMsgs, { role: "assistant" as const, content: prev || "(invalid draft)" }, { role: "user" as const, content: `That draft could not be verified. Answer this question again: ${question}\nStart with the <<STATUS:...>> line, use ONLY evidence ids that exist above, and end every factual sentence with its tag like [E2]. If the evidence does not answer the question, use <<STATUS:insufficient>>.` }] : baseMsgs;
+    for await (const d of streamText({ system: buildSystem(snap), signal, maxTokens: 900, messages })) {
+      raw += d;
+      if (!headerDone) { if (!/\n/.test(raw) && raw.length < 40) continue; headerDone = true; sent = raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length > 0 ? raw.length - raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length : 0; }
+      const visible = raw.slice(sent); sent = raw.length;
+      if (visible) emit("delta", { text: visible });
+    }
+    if (signal.aborted) return;
+    emit("status", { phase: "verifying" });
+    const sim = await semanticSupport(p.workspaceId, raw, snap).catch(() => undefined);
+    verdict = analyzeAnswer(raw, evidenceView, sim);
+    console.log(JSON.stringify({ level: "info", msg: "verdict", attempt, ok: verdict.ok, reason: verdict.ok ? undefined : verdict.reason, detail: verdict.ok ? undefined : verdict.detail, outcome: verdict.ok ? verdict.outcome : undefined, dropped: verdict.ok ? verdict.dropped.map((d) => d.reason) : undefined, paraphrased: verdict.ok ? verdict.paraphrased : undefined, model: llmModel() }));
+    if (process.env.DEBUG_RAW === "1") console.log("RAW>>" + raw.replace(/\n/g, " ⏎ "));
+    if (verdict.ok) break;
   }
-  if (signal.aborted) return;
-  emit("status", { phase: "verifying" });
-  const verdict = analyzeAnswer(raw, snap.evidence.map((e) => ({ eid: e.eid, content: e.content })));
-
   if (!verdict.ok) {
     const text = "I couldn't produce an answer whose claims are all backed by your documents, so I'm withholding it." + coverageNote;
     const id = await persist("revoked", text);
@@ -150,3 +166,16 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   emit("done", {});
 }
 export { LlmError };
+
+/** Cosine similarity between each cited sentence and its cited passages (same embedding model as the index). Soft signal only. */
+async function semanticSupport(workspaceId: string, raw: string, snap: Snapshot): Promise<Map<string, number> | undefined> {
+  if (config().EMBEDDING_PROVIDER === "local") return undefined;
+  const cs = citedSentences(raw).slice(0, 8); if (!cs.length) return undefined;
+  const ids = [...new Set(cs.flatMap((x) => x.eids))].map((e) => snap.evidence.find((v) => v.eid === e)?.chunkId).filter(Boolean) as string[];
+  const rows = await withTenantTx(workspaceId, async (tx) => (await tx.query("SELECT id, embedding::text AS v FROM document_chunks WHERE id = ANY($1::uuid[]) AND embedding_model = $2", [ids, embeddingModel()])).rows);
+  const vec = new Map(rows.map((r) => [r.id as string, JSON.parse(r.v) as number[]]));
+  const qs = await embed(cs.map((x) => queryEmbedInput(x.sentence)), "query");
+  const out = new Map<string, number>();
+  cs.forEach((x, i) => { let best = 0; for (const e of x.eids) { const cid = snap.evidence.find((v) => v.eid === e)?.chunkId; const cv = cid ? vec.get(cid) : undefined; if (cv) best = Math.max(best, qs[i]!.reduce((a, b, k) => a + b * cv[k]!, 0)); } out.set(x.sentence, best); });
+  return out;
+}

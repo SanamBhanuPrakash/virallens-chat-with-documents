@@ -26,11 +26,11 @@ export function CollisionDialog({ name, conflicts, onChoose }: { name: string; c
   </Modal>;
 }
 
-export function DocDialog({ doc, onClose, onChanged, onNewVersion, onViewPage, collections }: { doc: Doc | null; onClose: () => void; onChanged: () => void; onNewVersion: (d: Doc, f: File) => void; onViewPage: (d: any, page: number) => void; collections: { id: string; name: string }[] }) {
+export function DocDialog({ doc, onClose, onChanged, onDeleted, onNewVersion, onViewPage, collections }: { doc: Doc | null; onClose: () => void; onChanged: () => void; onDeleted?: (name: string) => void; onNewVersion: (d: Doc, f: File) => void; onViewPage: (d: any, page: number) => void; collections: { id: string; name: string }[] }) {
   const [detail, setDetail] = useState<any>(null); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   useEffect(() => { setDetail(null); setConfirm(false); setErr(null); if (doc) api("GET", `documents/${doc.id}`).then(setDetail).catch(() => setErr("Couldn't load this document.")); }, [doc?.id, doc?.status, doc?.version_no]);
-  const del = async () => { setBusy(true); try { await api("DELETE", `documents/${doc!.id}`); onChanged(); onClose(); } catch { setErr("Couldn't delete. Try again."); setBusy(false); } };
+  const del = async () => { setBusy(true); try { await api("DELETE", `documents/${doc!.id}`); onDeleted?.(doc!.display_name); onChanged(); onClose(); } catch { setErr("Couldn't delete. Try again."); setBusy(false); } };
   const d = detail; const warnings: string[] = d?.versions?.[0]?.diagnostics?.warnings ?? [];
   const modeCount = (m: string) => d?.pages?.filter((p: any) => p.mode === m).length ?? 0;
   return <Modal open={!!doc} onClose={onClose} title={doc?.display_name ?? ""} wide>

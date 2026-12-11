@@ -1,61 +1,101 @@
 "use client";
 import { useRef, useState } from "react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import type { Doc, Conv } from "@/lib/types";
 import { ERR_TEXT } from "@/lib/types";
 import { fmtBytes, timeAgo } from "@/lib/api";
 import type { UpItem } from "@/lib/useUploads";
+import { PageThumb } from "./PageThumb";
+import { EmptyLibraryArt } from "./art";
 
+type Prog = { stage: "reading" | "ocr" | "indexing"; done: number; total: number } | undefined;
+export function progressOf(d: Doc): { text: string; frac: number } | null {
+  const p: Prog = d.diagnostics?.progress; if (!p || !p.total) return null;
+  const t = Math.max(1, p.total);
+  if (p.stage === "indexing") return { text: `Indexing ${p.done} of ${p.total} passages`, frac: 0.5 + 0.5 * (p.done / t) };
+  if (p.stage === "ocr") return { text: `Reading scanned page ${p.done} of ${p.total} with OCR`, frac: 0.3 + 0.2 * (p.done / t) };
+  return { text: `Reading page ${p.done} of ${p.total}`, frac: 0.3 * (p.done / t) };
+}
 export function docStatus(d: Doc) {
-  if (d.status === "processing" || d.status === "uploading") return { dot: "dot-busy", text: "Reading and indexing…" };
-  if (d.status === "ready") return { dot: "dot-ok", text: `${d.page_count ?? "?"} page${d.page_count === 1 ? "" : "s"} · ${fmtBytes(Number(d.size_bytes ?? 0))}` };
-  if (d.status === "ready_with_warnings") return { dot: "dot-warn", text: "Ready, with warnings" };
-  if (d.status === "failed") return { dot: "dot-bad", text: ERR_TEXT[d.error_code ?? ""] ?? d.error_message ?? "Processing failed" };
-  return { dot: "", text: d.status };
+  if (d.status === "processing" || d.status === "uploading") { const p = progressOf(d); return { dot: "dot-busy", text: p?.text ?? "Waiting to be read…", frac: p?.frac ?? 0.02, busy: true }; }
+  if (d.status === "ready") return { dot: "dot-ok", text: `${d.page_count ?? "?"} page${d.page_count === 1 ? "" : "s"} · ${fmtBytes(Number(d.size_bytes ?? 0))}`, frac: 1, busy: false };
+  if (d.status === "ready_with_warnings") return { dot: "dot-warn", text: "Ready, with warnings", frac: 1, busy: false };
+  if (d.status === "failed") return { dot: "dot-bad", text: ERR_TEXT[d.error_code ?? ""] ?? d.error_message ?? "Processing failed", frac: 1, busy: false };
+  return { dot: "", text: d.status, frac: 1, busy: false };
 }
 type Props = {
-  docs: Doc[]; convs: Conv[]; activeConv: string | null; uploads: UpItem[]; selected: Set<string>;
+  docs: Doc[]; convs: Conv[]; activeConv: string | null; uploads: UpItem[]; selected: Set<string>; loading: boolean;
+  collections: { id: string; name: string; documents: number }[]; collection: string | null; onCollection: (id: string | null) => void; onCreateCollection: (name: string) => void;
   onSelect: (id: string) => void; onOpenDoc: (d: Doc) => void; onFiles: (f: File[]) => void; onCancelUpload: (id: string) => void; onDismissUpload: (id: string) => void;
-  onNewChat: () => void; onOpenConv: (id: string) => void; onDeleteConv: (id: string) => void; loading: boolean;
+  onNewChat: () => void; onOpenConv: (id: string) => void; onDeleteConv: (id: string) => void; onSamples: () => void;
 };
 export function Library(p: Props) {
-  const [tab, setTab] = useState<"docs" | "chats">("docs"); const [drag, setDrag] = useState(false); const [q, setQ] = useState("");
+  const [tab, setTab] = useState<"docs" | "chats">("docs"); const [drag, setDrag] = useState(false); const [q, setQ] = useState(""); const [adding, setAdding] = useState(false); const [cname, setCname] = useState("");
   const input = useRef<HTMLInputElement>(null);
-  const docs = p.docs.filter((d) => d.display_name.toLowerCase().includes(q.toLowerCase()));
+  const docs = p.docs.filter((d) => d.display_name.toLowerCase().includes(q.toLowerCase()) && (!p.collection || d.collection_id === p.collection));
   return (
-    <div className="h-full flex flex-col min-h-0" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); p.onFiles([...e.dataTransfer.files]); }}>
-      <div role="tablist" aria-label="Library" className="flex rule-b px-2 pt-2 gap-1">
-        {(["docs", "chats"] as const).map((t) => (
-          <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`px-3 py-2 text-sm font-medium border-b-2 -mb-px ${tab === t ? "border-verdigris text-ink" : "border-transparent text-ink-3 hover:text-ink"}`}>
-            {t === "docs" ? `Documents (${p.docs.length})` : `Conversations (${p.convs.length})`}</button>))}
-      </div>
+    <div className="h-full flex flex-col min-h-0 relative" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }} onDrop={(e) => { e.preventDefault(); setDrag(false); p.onFiles([...e.dataTransfer.files]); }}>
+      <LayoutGroup id="lib-tabs">
+        <div role="tablist" aria-label="Library" className="flex rule-b px-3 pt-2 gap-1">
+          {(["docs", "chats"] as const).map((t) => (
+            <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`relative px-3 py-2.5 text-sm font-semibold ${tab === t ? "text-ink" : "text-ink-3 hover:text-ink"}`}>
+              {t === "docs" ? `Documents ${p.docs.length ? `· ${p.docs.length}` : ""}` : `Conversations ${p.convs.length ? `· ${p.convs.length}` : ""}`}
+              {tab === t && <motion.span layoutId="tab-underline" className="absolute left-2 right-2 -bottom-px h-0.5 bg-verdigris rounded-full" transition={{ type: "spring", stiffness: 500, damping: 40 }} />}
+            </button>))}
+        </div>
+      </LayoutGroup>
+
       {tab === "docs" ? (
         <div className="flex-1 min-h-0 flex flex-col">
-          <div className="p-3 space-y-2">
-            <button className="btn btn-primary w-full" onClick={() => input.current?.click()}>Upload documents</button>
-            <input ref={input} type="file" multiple accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain,text/markdown" className="sr-only" aria-label="Choose files to upload" onChange={(e) => { p.onFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
-            <p className="text-xs text-ink-3">PDF, TXT or Markdown, up to 25 MB each. You can also drop files here.</p>
-            {p.docs.length > 4 && <input className="field" placeholder="Filter documents" aria-label="Filter documents" value={q} onChange={(e) => setQ(e.target.value)} />}
+          <div className="p-3 space-y-2.5">
+            <button className="btn btn-primary w-full !min-h-10 group !justify-between !pr-1.5" onClick={() => input.current?.click()}><span className="pl-2">Upload documents</span><span className="grid place-items-center w-7 h-7 rounded-full bg-black/15 transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-0.5" aria-hidden>↑</span></button>
+            <input id="lib-upload" ref={input} type="file" multiple accept=".pdf,.txt,.md,.markdown,application/pdf,text/plain,text/markdown" className="sr-only" aria-label="Choose files to upload" onChange={(e) => { p.onFiles([...(e.target.files ?? [])]); e.target.value = ""; }} />
+            {(p.docs.length > 4 || q) && <input className="field !min-h-9 !rounded-full" placeholder="Filter documents" aria-label="Filter documents" value={q} onChange={(e) => setQ(e.target.value)} />}
+            {(p.collections.length > 0 || adding) && (
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Collections">
+                <button className={`btn btn-sm ${!p.collection ? "!bg-ink !text-paper !border-ink" : ""}`} aria-pressed={!p.collection} onClick={() => p.onCollection(null)}>All</button>
+                {p.collections.map((c) => <button key={c.id} className={`btn btn-sm ${p.collection === c.id ? "!bg-ink !text-paper !border-ink" : ""}`} aria-pressed={p.collection === c.id} onClick={() => p.onCollection(p.collection === c.id ? null : c.id)}>{c.name}<span className="opacity-60">{c.documents}</span></button>)}
+              </div>)}
+            {adding ? (
+              <form className="flex gap-1.5" onSubmit={(e) => { e.preventDefault(); if (cname.trim()) { p.onCreateCollection(cname.trim()); setCname(""); setAdding(false); } }}>
+                <input autoFocus className="field !min-h-9 !rounded-full" placeholder="Collection name" aria-label="Collection name" maxLength={80} value={cname} onChange={(e) => setCname(e.target.value)} onKeyDown={(e) => e.key === "Escape" && setAdding(false)} />
+                <button className="btn btn-sm btn-primary">Add</button></form>
+            ) : p.docs.length > 0 && <button className="text-xs text-ink-3 hover:text-ink underline" onClick={() => setAdding(true)}>New collection</button>}
           </div>
+
           <div aria-live="polite" className="px-3 space-y-2">
-            {p.uploads.map((u) => (
-              <div key={u.id} className="rounded-md border border-rule p-2 text-sm">
+            <AnimatePresence initial={false}>{p.uploads.map((u) => (
+              <motion.div key={u.id} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="rounded-xl border border-rule bg-paper p-2.5 text-sm">
                 <div className="flex justify-between gap-2"><span className="truncate font-medium">{u.name}</span>
                   {u.phase === "error" ? <button className="text-xs underline" onClick={() => p.onDismissUpload(u.id)}>Dismiss</button> : u.phase === "uploading" ? <button className="text-xs underline" onClick={() => p.onCancelUpload(u.id)}>Cancel</button> : null}</div>
-                <div className="text-xs text-ink-3 mt-0.5">{u.phase === "hashing" ? "Preparing…" : u.phase === "uploading" ? `Uploading ${Math.round(u.progress * 100)}%` : u.phase === "verifying" ? "Checking the file…" : u.phase === "waiting" ? "Waiting for your choice…" : u.phase === "done" ? "Uploaded. Now reading it." : <span className="text-danger">{u.error}</span>}</div>
-                {u.phase === "uploading" && <div className="h-1 bg-sunk rounded mt-1.5" role="progressbar" aria-valuenow={Math.round(u.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Uploading ${u.name}`}><div className="h-1 bg-verdigris rounded" style={{ width: `${u.progress * 100}%` }} /></div>}
-              </div>))}
+                <div className="text-xs text-ink-3 mt-0.5">{u.phase === "hashing" ? "Fingerprinting the file…" : u.phase === "uploading" ? `Sending straight to private storage · ${Math.round(u.progress * 100)}%` : u.phase === "verifying" ? "Verifying bytes and checksum…" : u.phase === "waiting" ? "Waiting for your choice…" : u.phase === "done" ? "Stored. Reading it now." : <span className="text-danger">{u.error}</span>}</div>
+                {(u.phase === "uploading" || u.phase === "verifying") && <div className="h-1 bg-sunk rounded-full mt-2 overflow-hidden" role="progressbar" aria-valuenow={Math.round(u.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Uploading ${u.name}`}><div className="h-1 bg-verdigris rounded-full origin-left transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]" style={{ transform: `scaleX(${u.progress})`, width: "100%" }} /></div>}
+              </motion.div>))}</AnimatePresence>
           </div>
-          <ul className={`flex-1 min-h-0 scroll-y px-2 py-2 ${drag ? "outline-2 outline-dashed outline-verdigris -outline-offset-4" : ""}`}>
-            {p.loading && <li className="px-2 py-4 text-sm text-ink-3">Loading your documents…</li>}
-            {!p.loading && !p.docs.length && !p.uploads.length && <li className="px-3 py-8 text-sm text-ink-2"><p className="font-display text-lg text-ink">Nothing here yet</p><p className="mt-1">Upload a contract, policy or report. Once it's read, ask a question and check the answer against the page.</p></li>}
-            {docs.map((d) => { const s = docStatus(d); const ready = d.status === "ready" || d.status === "ready_with_warnings"; return (
-              <li key={d.id} className="group flex items-start gap-2 rounded-md px-2 py-2 hover:bg-paper">
-                <input type="checkbox" className="mt-1.5 accent-[var(--color-verdigris)]" disabled={!ready} checked={p.selected.has(d.id)} onChange={() => p.onSelect(d.id)} aria-label={`Limit questions to ${d.display_name}`} />
-                <button className="flex-1 min-w-0 text-left" onClick={() => p.onOpenDoc(d)}>
-                  <span className="block truncate font-medium">{d.display_name}{d.version_no > 1 && <span className="ml-1.5 text-xs font-normal text-ink-3">v{d.version_no}</span>}</span>
-                  <span className="flex items-center gap-1.5 text-xs text-ink-2 mt-0.5"><span className={`dot ${s.dot}`} /><span className="truncate">{s.text}</span></span>
+
+          <ul className="flex-1 min-h-0 scroll-y px-2 py-2">
+            {p.loading && [0, 1, 2].map((i) => <li key={i} className="flex gap-3 px-2 py-3 animate-pulse"><div className="w-[42px] h-[56px] rounded bg-sunk" /><div className="flex-1 space-y-2 pt-1"><div className="h-3 rounded bg-sunk w-3/4" /><div className="h-2.5 rounded bg-sunk w-1/2" /></div></li>)}
+            {!p.loading && !p.docs.length && !p.uploads.length && (
+              <li className="px-4 pt-6 pb-4 text-center">
+                <EmptyLibraryArt className="w-44 mx-auto" />
+                <p className="font-display text-xl font-bold mt-2">Your library is empty</p>
+                <p className="hand text-2xl text-ink-2 -rotate-2 mt-1">drop a contract here</p>
+                <p className="mt-2 text-sm text-ink-2">PDF, TXT or Markdown. Or try it with sample documents first:</p>
+                <button className="btn mt-3" onClick={p.onSamples}>Load sample documents</button>
+              </li>)}
+            <AnimatePresence initial={false}>{docs.map((d) => { const s = docStatus(d); const ready = d.status === "ready" || d.status === "ready_with_warnings"; return (
+              <motion.li layout key={d.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}
+                className="group flex items-start gap-2.5 rounded-xl px-2 py-2.5 hover:bg-paper transition-colors">
+                <input type="checkbox" className="mt-4 accent-[var(--c-green)] shrink-0" disabled={!ready} checked={p.selected.has(d.id)} onChange={() => p.onSelect(d.id)} aria-label={`Limit questions to ${d.display_name}`} />
+                <button className="flex-1 min-w-0 text-left flex gap-3" onClick={() => p.onOpenDoc(d)}>
+                  <PageThumb url={d.thumb_url} name={d.display_name} busy={s.busy} failed={d.status === "failed"} />
+                  <span className="min-w-0 flex-1 pt-0.5">
+                    <span className="block truncate font-semibold leading-tight">{d.display_name}{d.version_no > 1 && <span className="ml-1.5 text-xs font-medium text-ink-3">v{d.version_no}</span>}</span>
+                    <span className="flex items-center gap-1.5 text-xs text-ink-2 mt-1"><span className={`dot ${s.dot}`} /><span className="truncate">{s.text}</span></span>
+                    {s.busy && <span className="block h-[3px] bg-sunk rounded-full mt-1.5 overflow-hidden"><span className="block h-full bg-mark rounded-full origin-left transition-transform duration-700 ease-[cubic-bezier(0.32,0.72,0,1)]" style={{ transform: `scaleX(${s.frac})` }} /></span>}
+                  </span>
                 </button>
-              </li>); })}
+              </motion.li>); })}</AnimatePresence>
           </ul>
           {p.selected.size > 0 && <div className="rule-t px-3 py-2 text-xs text-ink-2">Questions will only use the {p.selected.size} selected document{p.selected.size > 1 ? "s" : ""}.</div>}
         </div>
@@ -63,14 +103,19 @@ export function Library(p: Props) {
         <div className="flex-1 min-h-0 flex flex-col">
           <div className="p-3"><button className="btn w-full" onClick={p.onNewChat}>New conversation</button></div>
           <ul className="flex-1 scroll-y px-2 pb-2">
-            {!p.convs.length && <li className="px-3 py-6 text-sm text-ink-2">Your conversations will appear here.</li>}
+            {!p.convs.length && <li className="px-3 py-8 text-sm text-ink-2 text-center"><p className="hand text-2xl -rotate-2">nothing asked yet</p><p className="mt-1">Your questions and their verified answers are kept here.</p></li>}
             {p.convs.map((c) => (
-              <li key={c.id} className={`flex items-center gap-1 rounded-md px-2 ${p.activeConv === c.id ? "bg-verdigris-soft" : "hover:bg-paper"}`}>
-                <button className="flex-1 min-w-0 text-left py-2" onClick={() => p.onOpenConv(c.id)}><span className="block truncate text-sm font-medium">{c.title}</span><span className="text-xs text-ink-3">{timeAgo(c.updated_at)}</span></button>
+              <li key={c.id} className={`flex items-center gap-1 rounded-xl px-2 ${p.activeConv === c.id ? "bg-verdigris-soft" : "hover:bg-paper"}`}>
+                <button className="flex-1 min-w-0 text-left py-2.5" onClick={() => p.onOpenConv(c.id)}><span className="block truncate text-sm font-semibold">{c.title}</span><span className="text-xs text-ink-3">{timeAgo(c.updated_at)}</span></button>
                 <button className="btn btn-ghost btn-sm" aria-label={`Delete conversation ${c.title}`} onClick={() => p.onDeleteConv(c.id)}>Delete</button>
               </li>))}
           </ul>
         </div>)}
+
+      <AnimatePresence>{drag && (
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-2 z-20 rounded-2xl border-2 border-dashed border-verdigris bg-surface/92 grid place-items-center text-center pointer-events-none">
+          <div><EmptyLibraryArt className="w-40 mx-auto" /><p className="font-display text-xl font-bold">Release to upload</p><p className="text-sm text-ink-2">Files go straight to private storage.</p></div>
+        </motion.div>)}</AnimatePresence>
     </div>
   );
 }
