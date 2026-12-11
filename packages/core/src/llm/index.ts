@@ -11,8 +11,19 @@ export const llmModel = (p: Provider = config().LLM_PROVIDER) => (p === config()
 
 export class LlmError extends Error { constructor(public code: string, msg: string, public retryable = false) { super(msg); } }
 const need = (key: string | undefined, name: string): string => { if (!key) throw new LlmError("provider_not_configured", `${name} is not set`); return key; };
+/** A 429 carrying a PER-DAY quota (or a retry delay of minutes+) will not clear by waiting: fail fast with a clear code instead of sleeping for hours. */
+export async function quotaExhausted(res: Response): Promise<boolean> {
+  if (res.status !== 429) return false;
+  try {
+    const e = (await res.clone().json()).error; const det = (e?.details ?? []) as any[];
+    const delay = parseFloat(det.find((x) => x.retryDelay)?.retryDelay ?? "0");
+    const perDay = det.some((x) => (x.violations ?? []).some((v: any) => /PerDay|per day/i.test(`${v.quotaId ?? ""} ${v.description ?? ""}`)));
+    return perDay || delay > 90;
+  } catch { return false; }
+}
 async function check(res: Response) {
   if (res.ok) return;
+  if (await quotaExhausted(res)) throw new LlmError("provider_quota_exhausted", "the AI provider's quota is used up", false);
   throw new LlmError(res.status === 429 ? "provider_rate_limited" : "provider_error", `provider HTTP ${res.status}`, res.status === 429 || res.status >= 500);
 }
 async function* sseData(res: Response): AsyncGenerator<string> {
@@ -61,10 +72,10 @@ export async function* streamText(o: GenOpts): AsyncGenerator<string> {
   let lastErr: unknown;
   for (const p of chain) {
     let started = false;
-    try { for await (const d of streamOne(p, o)) { started = true; yield d; } return; }
+    try { for await (const d of streamOne(p, o)) { started = true; yield d; } if (started) return; throw new LlmError("empty_response", "provider returned no text", true); }
     catch (e) {
       lastErr = e; if (o.signal?.aborted) throw e;
-      const retry = !(e instanceof LlmError) || e.retryable || e.code === "provider_not_configured" || e.code === "provider_error";
+      const retry = !(e instanceof LlmError) || e.retryable || e.code === "provider_not_configured" || e.code === "provider_error" || e.code === "provider_quota_exhausted";
       console.warn(JSON.stringify({ level: "warn", msg: "llm provider failed", provider: p, started, code: (e as LlmError).code ?? "network" }));
       if (started || !retry) throw e;
     }
@@ -102,8 +113,9 @@ export const embeddingModel = () => {
   return c.EMBEDDING_MODEL || ({ openai: "text-embedding-3-small", gemini: "gemini-embedding-2", local: "local-hash-v1" } as const)[c.EMBEDDING_PROVIDER];
 };
 /** Task-aware inputs for gemini-embedding-2 (documented format): `title: … | text: …` for documents, `task: question answering | query: …` for questions. */
-export const docEmbedInput = (title: string, section: string | null, content: string) => `title: ${section ? `${title} — ${section}` : title} | text: ${content}`;
-export const queryEmbedInput = (q: string) => `task: question answering | query: ${q}`;
+const taskFormatted = () => config().EMBEDDING_PROVIDER === "gemini" && /gemini-embedding-2/.test(embeddingModel());   // embedding-001 / OpenAI / local take raw text (001 uses a taskType parameter instead)
+export const docEmbedInput = (title: string, section: string | null, content: string) => (taskFormatted() ? `title: ${section ? `${title} — ${section}` : title} | text: ${content}` : `${section ? section + "\n" : ""}${content}`);
+export const queryEmbedInput = (q: string) => (taskFormatted() ? `task: question answering | query: ${q}` : q);
 const l2 = (v: number[]) => { const n = Math.sqrt(v.reduce((a, b) => a + b * b, 0)); if (!(n > 0) || !Number.isFinite(n)) throw new LlmError("bad_embedding", "provider returned a zero or non-finite vector"); return v.map((x) => x / n); };
 
 /** Sliding-window limiter so bulk ingestion leaves headroom for interactive query embeddings (free tier: ~100 inputs/min measured). */
@@ -122,7 +134,7 @@ async function postWithBackoff(doFetch: () => Promise<Response>, signal?: AbortS
   for (let attempt = 0; ; attempt++) {
     const res = await doFetch();
     if (res.status !== 429 && res.status < 500) return res;
-    if (attempt >= 5) return res;
+    if (attempt >= 5 || (await quotaExhausted(res))) return res;
     let wait = Math.min(30_000, 2000 * 2 ** attempt);
     try { const d = (await res.clone().json()).error?.details?.find((x: any) => x.retryDelay)?.retryDelay as string | undefined; if (d) wait = Math.max(wait, parseFloat(d) * 1000 + 500); } catch { /* no body */ }
     await sleep(wait, signal);
@@ -179,5 +191,6 @@ async function* mockStream(o: GenOpts): AsyncGenerator<string> {
   }
   if (!best || best.score < 2) { yield "<<STATUS:insufficient>>\nThe provided documents do not contain enough evidence to answer this."; return; }
   const text = `<<STATUS:supported>>\n${best.s} [${best.id}]`;
-  for (let i = 0; i < text.length; i += 24) { yield text.slice(i, i + 24); await new Promise((r) => setTimeout(r, 5)); }
+  const delay = Number(process.env.MOCK_LLM_DELAY_MS ?? 5);
+  for (let i = 0; i < text.length; i += 24) { if (o.signal?.aborted) return; yield text.slice(i, i + 24); await new Promise((r) => setTimeout(r, delay)); }
 }

@@ -29,6 +29,9 @@ export async function presignPut(key: string, size: number, contentType: string,
 export async function presignGet(key: string, ttl = 60) {
   return getSignedUrl(s3pub(), new GetObjectCommand({ Bucket: Bucket(), Key: key }), { expiresIn: ttl });
 }
+/** The exact origin a BROWSER will contact for presigned PUT/GET, read from a real presigned URL (not guessed from config).
+ *  Path-style: the account endpoint origin. Virtual-hosted style: <bucket>.<endpoint host>. The web CSP connect-src/img-src must list exactly this. */
+export async function browserStorageOrigin(): Promise<string> { return new URL(await presignGet("origin-probe", 60)).origin; }
 export async function head(key: string) {
   try { const r = await s3().send(new HeadObjectCommand({ Bucket: Bucket(), Key: key })); return { size: Number(r.ContentLength ?? 0) }; }
   catch (e: any) { if (e?.$metadata?.httpStatusCode === 404 || e?.name === "NotFound") return null; throw e; }

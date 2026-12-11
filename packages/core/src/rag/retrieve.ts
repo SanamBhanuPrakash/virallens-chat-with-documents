@@ -9,10 +9,13 @@ export type Snapshot = { pending: string[]; versions: { documentId: string; vers
 const STOP = new Set("the a an and or of to in on for with is are was were be been what which who whom whose when where why how does do did can could should would about this that these those from by at as it its into than then there their they them has have had not no any all each per".split(" "));
 export const terms = (q: string) => [...new Set((q.toLowerCase().normalize("NFKC").match(/[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? []).filter((t) => t.length >= 2 && !STOP.has(t)))].slice(0, 24);
 /** Identifier-like tokens: contain a digit, or -/./_ between alphanumerics, or are quoted. */
+/** An identifier has a digit (7.3, INV-2041, §4.2) or acronym-style capitals (ABC-DEF). A plain hyphenated word ("pre-train", "state-of-the-art") is ordinary prose:
+ *  treating it as an ID ILIKE-matches most of a document and swamps the ranking (found on an unseen paper). */
+export const isIdentifierLike = (t: string) => /\d/.test(t) || /[A-Z]{2,}/.test(t);
 export function identifiers(q: string): string[] {
   const ids = new Set<string>();
   for (const m of q.matchAll(/"([^"]{2,60})"/g)) ids.add(m[1]!.trim());
-  for (const m of q.matchAll(/[\p{L}\p{N}§#][\p{L}\p{N}§#]*(?:[-./_][\p{L}\p{N}]+)+|\b[A-Za-z]*\d[\p{L}\p{N}]*\b/gu)) if (/\d/.test(m[0]) || /[-_]/.test(m[0])) ids.add(m[0]);
+  for (const m of q.matchAll(/[\p{L}\p{N}§#][\p{L}\p{N}§#]*(?:[-./_][\p{L}\p{N}]+)+|\b[A-Za-z]*\d[\p{L}\p{N}]*\b/gu)) if (isIdentifierLike(m[0])) ids.add(m[0]);
   return [...ids].slice(0, 6);
 }
 export function rrf(lists: { id: string; w?: number }[][], k = 60): Map<string, number> {

@@ -24,3 +24,6 @@ ViralLens_Take-Home__Chat_With_Your_Documents.pdf
 PROJECT_CONTEXT.md
 docs/CONTEXT_COVERAGE.md
 docs/DESIGN_REFERENCE_AUDIT.md
+review/
+fixtures/holdout/
+*.tsbuildinfo

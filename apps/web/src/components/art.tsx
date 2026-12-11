@@ -59,7 +59,7 @@ export function HeroSheet() {
         <motion.div initial={reduce ? false : { opacity: 0, y: 30, rotate: -4 }} animate={{ opacity: 1, y: 0, rotate: -1.4 }} transition={{ duration: 1, ease: [0.32, 0.72, 0, 1] }}
           className="absolute inset-0 right-6 bottom-10 rounded-[3px] paper-shadow px-7 pt-8 max-sm:px-5 overflow-hidden" style={{ background: "var(--page-white)", color: "#1b2620" }}>
           <div className="font-display text-[15px] font-bold tracking-wide" style={{ fontStretch: "85%" }}>MASTER SERVICES AGREEMENT</div>
-          <div className="text-[11.5px] opacity-60 mt-0.5">Acme Corp and Globex Ltd. · Effective 1 March 2025</div>
+          <div className="text-[11.5px] opacity-75 mt-0.5">Acme Corp and Globex Ltd. · Effective 1 March 2025</div>
           <div className="mt-5 space-y-[9px]">{bars(3, "p")}</div>
           <p ref={(e) => { refs.current.a = e; }} className="mt-4 text-[13px] leading-[1.75] max-sm:text-[12px]"><b className="font-semibold mr-1.5">7.3</b>
             <span key={active === 0 ? "hl-a" : "a"} className={active === 0 ? "hl-draw" : ""}>{CLAUSES[0]!.text}</span></p>
@@ -67,7 +67,7 @@ export function HeroSheet() {
           <p ref={(e) => { refs.current.b = e; }} className="mt-4 text-[13px] leading-[1.75] max-sm:text-[12px]"><b className="font-semibold mr-1.5">8.1</b>
             <span key={active === 1 ? "hl-b" : "b"} className={active === 1 ? "hl-draw" : ""}>{CLAUSES[1]!.text}</span></p>
           <div className="mt-4 space-y-[9px]">{bars(4, "r")}</div>
-          <div className="absolute bottom-3 right-5 text-[11px] opacity-40">page 2 of 14</div>
+          <div className="absolute bottom-3 right-5 text-[11px] opacity-70">page 2 of 14</div>
           {active === 2 && <div key="stamp" aria-hidden className="absolute right-8 top-[34%] font-display text-[26px] font-extrabold tracking-[0.12em] px-3 py-1 border-[3px] rounded-md" style={{ color: "#c0392b", borderColor: "#c0392b", animation: "stamp-in .6s var(--spring) .5s both", mixBlendMode: "multiply" }}>NO SOURCE</div>}
         </motion.div>
         {/* handwritten margin note that points at the line */}
@@ -78,9 +78,9 @@ export function HeroSheet() {
         {/* the answer card overlaps the sheet */}
         <motion.div key={"card" + active} initial={reduce ? false : { opacity: 0, y: 24, rotate: 4 }} animate={{ opacity: 1, y: 0, rotate: 1.6 }} transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1], delay: 0.25 }}
           className="absolute bottom-0 left-4 right-0 max-sm:left-1 rounded-2xl bg-ink text-paper p-4 shadow-2xl" aria-live="polite">
-          <div className="text-[12px] opacity-60">{c.q}</div>
+          <div className="text-[12px] opacity-80">{c.q}</div>
           <div className="mt-1.5 text-[15.5px] leading-snug min-h-[44px]">{answer}{typed >= c.a.length && c.src && <span className="chip chip-pop !text-[#14201a]">1</span>}</div>
-          <div className="mt-2 flex items-center gap-2 text-[11.5px] opacity-70"><span className={`dot ${c.src ? "dot-ok" : ""}`} />{c.src ? <>{c.src}<span className="opacity-60">· verified against the page</span></> : "Nothing to cite, so it says so"}</div>
+          <div className="mt-2 flex items-center gap-2 text-[11.5px] opacity-90"><span className={`dot ${c.src ? "dot-ok" : ""}`} />{c.src ? <>{c.src}<span className="opacity-85">· verified against the page</span></> : "Nothing to cite, so it says so"}</div>
         </motion.div>
       </div>
       <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Example questions">

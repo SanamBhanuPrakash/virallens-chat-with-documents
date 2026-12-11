@@ -32,6 +32,9 @@ export function numbersIn(s: string): Num[] {
 }
 export const numberSupported = (c: Num, evidence: Num[]) => evidence.some((e) => Math.abs(Math.abs(c.value) - Math.abs(e.value)) <= Math.max(c.tol, 1e-9 * Math.abs(e.value)));
 
+/** Some models (gpt-oss) cite as 【E1】 or ［E1］. Map fullwidth/lenticular brackets to ASCII so the tag is recognised. Single-character
+ *  replacement, so it is safe to apply to each streamed chunk. */
+export const normalizeBrackets = (s: string) => s.replace(/[【［〔]/g, "[").replace(/[】］〕]/g, "]");
 export function splitSentences(body: string): string[] {
   const frags = body.split(/\n+|(?<=[.!?])\s+(?=[A-Z0-9"“(\[•*-])/).map((s) => s.trim()).filter(Boolean);
   const out: string[] = [];
@@ -46,7 +49,8 @@ export function citedSentences(raw: string): { sentence: string; eids: string[] 
 }
 /** Deterministic provenance + grounding checks. These establish that each kept claim cites real, eligible evidence that
  *  contains its numbers and most of its content words. They do NOT prove semantic entailment. */
-export function analyzeAnswer(raw: string, evidence: EvidenceText[], sim?: Map<string, number>): Analysis {
+export function analyzeAnswer(rawIn: string, evidence: EvidenceText[], sim?: Map<string, number>): Analysis {
+  const raw = normalizeBrackets(rawIn);
   const byId = new Map(evidence.map((e) => [e.eid, norm(e.content)]));
   const hm = raw.match(/^\s*<<STATUS:\s*(supported|partial|conflicting|insufficient)\s*>>\s*/i);
   let outcome = (hm?.[1]?.toLowerCase() as Outcome | undefined) ?? "partial";

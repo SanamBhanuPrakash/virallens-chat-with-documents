@@ -24,7 +24,7 @@
 
 /* Light: warm paper stock. Dark: lamplight (a green-black desk, paper stays warm). Both from one token set. */
 :root {
-  --c-paper: #ede9dc; --c-surface: #f8f5ec; --c-sunk: #e2ddcd; --c-ink: #14201a; --c-ink2: #46564d; --c-ink3: #667469; --c-rule: #d5d0bf;
+  --c-paper: #ede9dc; --c-surface: #f8f5ec; --c-sunk: #e2ddcd; --c-ink: #14201a; --c-ink2: #46564d; --c-ink3: #55625a; --c-rule: #d5d0bf;
   --c-green: #1d6a4f; --c-green-ink: #f3faf6; --c-green-soft: #d9e9df; --c-mark: #f4d44a; --c-mark-soft: #faefb0; --c-danger: #b3321f; --c-warn: #8a5a00;
   --c-desk: #18261f; --page-white: #fffefa; --grain: .07;
   --ease: cubic-bezier(0.32, 0.72, 0, 1); --spring: cubic-bezier(0.34, 1.56, 0.64, 1);

@@ -26,7 +26,7 @@ services:
       - { key: S3_BUCKET, sync: false }
       - { key: S3_ACCESS_KEY_ID, sync: false }
       - { key: S3_SECRET_ACCESS_KEY, sync: false }
-      - { key: S3_FORCE_PATH_STYLE, value: "false" }
+      - { key: S3_FORCE_PATH_STYLE, value: "true" }   # path style = ONE origin for the CSP (see docs/DEPLOYMENT.md)
       - { key: WEB_ORIGIN, sync: false }           # exact Vercel origin, e.g. https://virallens.vercel.app
       - { key: PROXY_SECRET, sync: false }         # same value as on Vercel
       - { key: LLM_PROVIDER, value: groq }

@@ -219,7 +219,7 @@ export async function runJob(job: Job, worker: string, leaseSeconds = 60) {
     if (job.kind === "ingest") await processIngest(job, beat, ac.signal); else await processPurge(job, beat);
     await getPool().query("SELECT queue_complete($1,$2)", [job.id, worker]);
   } catch (e: any) {
-    const permanent = e instanceof PermanentError;
+    const permanent = e instanceof PermanentError || (e instanceof LlmError && e.code === "provider_quota_exhausted");
     const retryableLlm = e instanceof LlmError && e.retryable;
     console.error(JSON.stringify({ level: "warn", msg: "job failed", job: job.id, kind: job.kind, attempt: job.attempts, code: e.code ?? e.name, permanent }));
     if (permanent) await markFailed(job, e.code, e.message).catch(() => {});

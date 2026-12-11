@@ -6,8 +6,15 @@ Status: **configuration prepared, not deployed.** Everything below is a checklis
 1. Private GitHub repo → push (history is already scrubbed of private paths and secrets; re-run the scan before pushing).
 2. Cloudflare R2 bucket → 3. Render Postgres → 4. Render API (+ worker) → 5. Vercel web → 6. update CORS/origins with the Vercel URL → 7. live smoke test.
 
-## 1. Cloudflare R2 (private bucket)
-Create bucket `virallens-docs` and an API token with Object Read & Write. Endpoint `https://<account>.r2.cloudflarestorage.com`, region `auto`, `S3_FORCE_PATH_STYLE=false`. Run `pnpm init:storage` with `WEB_ORIGIN=https://<your-app>.vercel.app`: it sets bucket CORS to that single origin, methods `PUT, GET, HEAD`, headers `content-type, x-amz-checksum-sha256, x-amz-*`, exposing `ETag`. The AWS SDK client uses `requestChecksumCalculation: "WHEN_REQUIRED"` so it doesn't add checksum headers R2 rejects. **PENDING DEPLOY:** a real browser PUT into R2 (the signed-header behaviour differs per provider).
+## 1. Cloudflare R2 (private bucket) and the browser origin
+Create bucket `virallens-docs` and an API token with Object Read & Write. Endpoint `https://<account>.r2.cloudflarestorage.com`, region `auto`.
+
+**Use `S3_FORCE_PATH_STYLE=true`.** The origin a browser contacts depends on the addressing mode, and the web app's CSP (`connect-src` for the direct PUT and PDF fetch, `img-src` for thumbnails) must list *exactly* that origin:
+- path style (`true`): `https://<account>.r2.cloudflarestorage.com` (bucket is in the URL path) — **one origin**, recommended;
+- virtual-hosted (`false`): `https://<bucket>.<account>.r2.cloudflarestorage.com` — a different origin, which a CSP written for the account endpoint would block.
+This is covered by tests (`r2-origin.test.ts`, `r2-origin-path.test.ts`) that read the origin from a real presigned URL. Do not guess it: run `pnpm --filter @virallens/core s3-origin` with the production `S3_*` variables and paste the printed value into Vercel's `NEXT_PUBLIC_S3_ORIGIN`. No wildcard or extra origins are needed or allowed.
+
+Run `pnpm init:storage` with `WEB_ORIGIN=https://<your-app>.vercel.app`: it sets bucket CORS to that single origin, methods `PUT, GET, HEAD`, headers `content-type, x-amz-checksum-sha256, x-amz-*`, exposing `ETag`. The AWS SDK client uses `requestChecksumCalculation: "WHEN_REQUIRED"` and the signed URL carries no `x-amz-sdk-checksum-algorithm` (tested). **PENDING DEPLOY:** a real browser PUT into Cloudflare R2. Local RustFS working does not prove R2's signed-header behaviour.
 
 ## 2. Render Postgres bootstrap (3 steps)
 1. Create Postgres 17; note the **admin** connection URL.
@@ -21,7 +28,7 @@ Create bucket `virallens-docs` and an API token with Object Read & Write. Endpoi
 - Free web services sleep: the UI retries reads with a visible "waking the server" banner, but a paid always-on plan is needed for a reliable demo. **PENDING DEPLOY:** confirm Render's proxy hop count before relying on `trust proxy = 1` (rate limits key on the authenticated user and on the IP the Next.js proxy forwards, so a wrong hop count degrades only the IP signal).
 
 ## 4. Vercel (`apps/web`)
-Root directory `apps/web`. Env: `API_ORIGIN`, `PROXY_SECRET`, `APP_ORIGIN`, `NEXT_PUBLIC_API_DIRECT_ORIGIN` (the Render origin, used for SSE only), `NEXT_PUBLIC_S3_ORIGIN` (CSP). `pdfjs` assets are copied into `public/` by the build. `transpilePackages: ["@virallens/shared"]` is configured; the production build passes locally.
+Root directory `apps/web`. Env: `API_ORIGIN`, `PROXY_SECRET`, `APP_ORIGIN`, `NEXT_PUBLIC_API_DIRECT_ORIGIN` (the Render origin, used for SSE only), `NEXT_PUBLIC_S3_ORIGIN` (the value printed by `pnpm --filter @virallens/core s3-origin`). `pdfjs` assets are copied into `public/` by the build. `transpilePackages: ["@virallens/shared"]` is configured; the production build passes locally.
 
 ## 5. Live smoke test (incognito) — all PENDING DEPLOY
 Sign up → upload a >5 MB PDF (proves bytes bypass Vercel and R2 CORS works) → ask a factual and a table question (direct SSE ticket) → open the citation (highlight + Lens) → ask an unanswerable question → re-upload the same filename (collision prompt → v2, no stale answers) → delete (access revoked, saved answer removed) → second account sees nothing of the first.

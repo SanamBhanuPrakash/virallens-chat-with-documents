@@ -5,7 +5,7 @@ export type Msg = { id: string; role: "user" | "assistant"; content: string; out
 export type Focus = { documentId: string; versionId: string; docName: string; versionNo: number; page: number; pageEnd?: number; excerpt?: string; bbox?: any; highlight?: string[]; isCurrent?: boolean; eid?: string; siblings?: Cite[] };
 export const ERR_TEXT: Record<string, string> = {
   no_readable_content: "No readable text was found. Scanned pages need OCR, which this server has not enabled.", encrypted: "This PDF is password-protected, so it can't be read.", corrupt: "This file looks damaged and couldn't be opened.",
-  too_many_pages: "This document has more pages than the limit allows.", unsupported_content: "The file's contents don't match its type.", retries_exhausted: "Processing kept failing. Upload it again to retry.", parse_timeout: "Reading this file took too long.",
+  too_many_pages: "This document has more pages than the limit allows.", unsupported_content: "The file's contents don't match its type.", retries_exhausted: "Processing kept failing. Upload it again to retry.", parse_timeout: "Reading this file took too long.", provider_quota_exhausted: "The AI provider's quota is used up for now, so this couldn't be indexed. Try again later, or use a paid key.",
 };
 export const OUTCOME: Record<string, { label: string; dot: string }> = {
   supported: { label: "Supported by your documents", dot: "dot-ok" }, partial: { label: "Partly supported", dot: "dot-warn" }, conflicting: { label: "Sources disagree", dot: "dot-warn" },

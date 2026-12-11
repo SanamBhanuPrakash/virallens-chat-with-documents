@@ -14,7 +14,7 @@ Ask questions of your own documents and **check every answer against the origina
 | Chunks from a superseded version after replacing it · chunks seen by another user | **0 · 0** |
 | Answer latency p50 / p95 (Groq `gpt-oss-120b`, end to end) | **2.5 s / 5.6 s** |
 
-Read [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md) before trusting these: the corpus is small, the author wrote the questions, and the first run scored 17/21; its failures were two real bugs (fixed and logged), after which it reached 21/21.
+An **independent holdout** on two documents I had never used (BERT paper, NIST Cybersecurity Framework) scored **12/15 answers, 4/4 refusals, 2/2 table numbers** on its first, handicapped run, and exposed three real defects that are now fixed but **not yet re-measured end to end** (the Gemini free daily embedding quota ran out). Read [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md) before trusting any of these: the corpus is small, the author wrote the questions, and the first run scored 17/21; its failures were two real bugs (fixed and logged), after which it reached 21/21.
 
 ## Run it
 
@@ -29,7 +29,7 @@ Without keys the app runs a clearly labelled development mode (an extractive tes
 
 Providers (`.env`): `LLM_PROVIDER=groq|gemini|anthropic|openai`, `LLM_FALLBACK` (answers if the primary fails before producing text), `EMBEDDING_PROVIDER=gemini|openai`, `OCR_PROVIDER=gemini|anthropic|openai`. Model ids were checked against each provider's live `/models` endpoint; `gemini-3.8-flash` exists but measured 74 s to first token, so the defaults are Groq `openai/gpt-oss-120b` (0.8 s) and Gemini `gemini-3.5-flash-lite` (1.2 s). Changing the embedding model never mixes vector spaces: retrieval only compares vectors from the current model, and `pnpm reindex` migrates the rest.
 
-Tests: `pnpm test` (58: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, extraction fixtures, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
+Tests: `pnpm test` (82: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, stream cancellation, scrypt + semaphore, provider fallback and quota, R2 origin, extraction fixtures, chunking, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
 
 ## How it works
 

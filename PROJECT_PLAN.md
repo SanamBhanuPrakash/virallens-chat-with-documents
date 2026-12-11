@@ -7,7 +7,7 @@
 | Hybrid retrieval, condenser, SSE tickets, streamed draft, verified citations, repair pass | done, verified with real Groq + Gemini |
 | Versions, fencing, deletion and purge | done, tested incl. races |
 | UI: landing, library with real thumbnails and progress, chat, evidence desk with Lens, palette, dialogs, themes, toasts, cold-start banner, tablet layout | done |
-| Real-model evaluation, index benchmark, 58 tests | done |
+| Real-model evaluation, independent holdout (re-run pending quota), index benchmark, 82 tests | done |
 | Public-repo privacy scrub (history rewritten locally, nothing pushed) | done |
 | **Deploy** (GitHub, R2, Render, Vercel) | **pending: needs accounts and your go-ahead** |
 | Demo video | pending (script ready) |

@@ -45,7 +45,7 @@ app.post("/v1/chat/stream", sseCors, express.json({ limit: "32kb" }), wrap(async
   try { await core.runChat(principal, body.data, emit, ac.signal); }
   catch (e: any) {
     if (!ac.signal.aborted) {
-      const known = e instanceof AppError ? { code: e.code, message: e.message } : e instanceof core.LlmError ? { code: e.code, message: e.code === "provider_not_configured" ? "The AI provider is not configured on the server." : "The AI provider failed. Try again." } : { code: "internal", message: "Something went wrong. Try again." };
+      const known = e instanceof AppError ? { code: e.code, message: e.message } : e instanceof core.LlmError ? { code: e.code, message: e.code === "provider_not_configured" ? "The AI provider is not configured on the server." : e.code === "provider_quota_exhausted" ? "The AI provider's quota is used up for now. Try again later." : "The AI provider failed. Try again." } : { code: "internal", message: "Something went wrong. Try again." };
       if (!(e instanceof AppError) && !(e instanceof core.LlmError)) console.error(JSON.stringify({ level: "error", rid: req.rid, msg: String(e?.message).slice(0, 200) }));
       emit("error", known);
     }
@@ -172,6 +172,7 @@ app.get("/v1/usage", auth, wrap(async (req, res) => {
 app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   const rid = (req as Req).rid;
   if (res.headersSent) return void res.end();
+  if (err?.code === "auth_busy") return void res.status(503).set("Retry-After", "3").json({ error: { code: "busy", message: "The server is busy signing people in. Try again in a few seconds." }, requestId: rid });
   if (err instanceof AppError) return void res.status(err.status).json({ error: { code: err.code, message: err.message, ...(err.extra ? { details: err.extra } : {}) }, requestId: rid });
   if (err instanceof ZodError) return void res.status(400).json({ error: { code: "invalid_request", message: err.issues[0]?.message ?? "Invalid request", path: err.issues[0]?.path.join(".") }, requestId: rid });
   if (err?.type === "entity.too.large") return void res.status(413).json({ error: { code: "too_large", message: "Request too large." }, requestId: rid });

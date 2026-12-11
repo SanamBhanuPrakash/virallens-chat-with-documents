@@ -42,3 +42,33 @@ describe("file sniffing", () => {
     expect(sniffKind(Buffer.from("hello"), "a.txt")).toBe("txt"); expect(sniffKind(Buffer.from([0x68, 0, 0x69]), "a.txt")).toBeNull(); expect(sniffKind(Buffer.from("x"), "a.exe")).toBeNull();
   });
 });
+
+describe("two-column paper with a page-spanning caption (regression: found on a real unseen paper)", () => {
+  it("still detects the gutter and reads left column then right column, caption kept between the bands", async () => {
+    const [p] = await pages("paper.pdf");
+    expect(p!.flags.columns).toBe(2);
+    const t = p!.text, at = (s: string) => t.indexOf(s);
+    expect(at("Models were trained for 1,000,000 steps.")).toBeGreaterThan(-1);
+    expect(at("we mask 15% of the tokens")).toBeLessThan(at("The base model has 12 layers"));
+    expect(at("Models were trained for 1,000,000 steps.")).toBeLessThan(at("The base model has 12 layers"));
+    expect(at("Figure 1: Overall pre-training")).toBeGreaterThan(at("of 5e-5 with a batch size of 32"));
+    expect(at("Figure 1: Overall pre-training")).toBeLessThan(at("Pre-training data. The long documents"));
+    expect(t).not.toMatch(/words\)\.?\s+The base model|steps\.\s+of 5e-5/);
+  });
+});
+
+describe('chunking is not fooled by small-font table/footer text (regression: 400 of 553 chunks were tiny on a real policy PDF)', () => {
+  it('body text is not mistaken for headings when most lines on the page are smaller', () => {
+    const line = (t: string, h: number, y: number) => ({ t, x: 72, y, w: 400, h });
+    const body = Array.from({ length: 60 }, (_, i) => line(`This sentence of ordinary body text continues for line number ${i} without ending punctuation`, 11, 100 + i * 14));
+    const small = Array.from({ length: 200 }, (_, i) => line(`row ${i} 12345 67890`, 8, 900 + i * 10));
+    const chunks = chunkDocument([{ pageNo: 1, mode: 'digital', text: '', lines: [...body, ...small] }], []);
+    expect(chunks.length).toBeLessThan(12);
+    expect(Math.min(...chunks.slice(0, -1).map((c) => c.content.length))).toBeGreaterThan(300);
+  });
+  it('a genuinely larger line is still a heading and starts a new section', () => {
+    const body = Array.from({ length: 30 }, (_, i) => ({ t: `Body line ${i} of some ordinary paragraph text goes here for a while`, x: 72, y: 100 + i * 14, w: 400, h: 11 }));
+    const chunks = chunkDocument([{ pageNo: 1, mode: 'digital', text: '', lines: [...body.slice(0, 15), { t: 'Termination Rights', x: 72, y: 400, w: 200, h: 16 }, ...body.slice(15)] }], []);
+    expect(chunks.some((c) => c.section === 'Termination Rights')).toBe(true);
+  });
+});

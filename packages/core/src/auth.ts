@@ -4,31 +4,50 @@ import { withControlTx, withTenantTx } from "./db/index.js";
 import { getPool } from "./db/index.js";
 
 const scrypt = promisify(_scrypt) as (pw: string, salt: Buffer, len: number, opts: object) => Promise<Buffer>;
-// OWASP Password Storage Cheat Sheet minimum for scrypt: N=2^17 (128 MiB), r=8, p=1. Params are stored per hash so they can be raised later.
-const SCRYPT = { N: 131072, r: 8, p: 1, maxmem: 256 * 1024 * 1024 };
-// Each hash needs ~128 MiB: cap concurrency so a login flood cannot exhaust a 512 MiB container (rate limits sit in front of this).
-let active = 0; const waiters: (() => void)[] = [];
-async function slot<T>(fn: () => Promise<T>): Promise<T> {
-  while (active >= 2) await new Promise<void>((r) => waiters.push(r));
-  active++; try { return await fn(); } finally { active--; waiters.shift()?.(); }
+
+// OWASP Password Storage Cheat Sheet lists scrypt N=2^15, r=8, p=3 (≈32 MiB per hash) among its equivalent minimum configurations.
+// Parameters are stored WITH each hash, so older hashes (e.g. N=2^17 or 2^14) keep verifying with the parameters they were made with.
+export const SCRYPT_DEFAULT = { N: 32768, r: 8, p: 3 } as const;
+const MAX_N = 1 << 17;                                        // refuse absurd stored parameters (DoS via a crafted hash string)
+/** Node needs maxmem > 128·N·r (+ p·128·r). Sized per hash so a 2^15 hash is bounded to ~36 MiB while a legacy 2^17 hash can still verify. */
+const maxmemFor = (N: number, r: number, p: number) => Math.ceil(128 * N * r * 1.1 + 128 * r * p) + (1 << 20);
+
+/** Bounded FIFO semaphore: at most `max` hashes run at once and at most `maxQueue` wait; beyond that callers are refused (503), not queued forever.
+ *  A finishing task hands its slot directly to the next waiter, and the slot is released on success, error and rejection alike. */
+export class Semaphore {
+  private active = 0; private queue: (() => void)[] = [];
+  constructor(private max: number, private maxQueue: number) {}
+  get running() { return this.active; } get waiting() { return this.queue.length; }
+  async run<T>(fn: () => Promise<T>): Promise<T> {
+    if (this.active < this.max) this.active++;
+    else {
+      if (this.queue.length >= this.maxQueue) throw Object.assign(new Error("authentication is busy, retry shortly"), { code: "auth_busy" });
+      await new Promise<void>((resolve) => this.queue.push(resolve));   // slot is transferred to us: active is unchanged
+    }
+    try { return await fn(); }
+    finally { const next = this.queue.shift(); if (next) next(); else this.active--; }
+  }
 }
+// One process-wide gate for BOTH hashing and verification. 1 when the worker shares this process/container (512 MiB demo), else 2.
+const sem = new Semaphore(Number(process.env.SCRYPT_MAX_CONCURRENCY ?? (process.env.ENABLE_EMBEDDED_WORKER === "true" ? 1 : 2)), Number(process.env.SCRYPT_MAX_QUEUE ?? 32));
 
 export async function hashPassword(pw: string): Promise<string> {
-  const salt = randomBytes(16);
-  const key = await slot(() => scrypt(pw, salt, 32, SCRYPT));
-  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString("base64")}$${key.toString("base64")}`;
+  const { N, r, p } = SCRYPT_DEFAULT; const salt = randomBytes(16);
+  const key = await sem.run(() => scrypt(pw, salt, 32, { N, r, p, maxmem: maxmemFor(N, r, p) }));
+  return `scrypt$${N}$${r}$${p}$${salt.toString("base64")}$${key.toString("base64")}`;
 }
 export async function verifyPassword(pw: string, stored: string): Promise<boolean> {
   const [alg, n, r, p, s, k] = stored.split("$");
   if (alg !== "scrypt" || !n || !r || !p || !s || !k) return false;
-  const params = { N: Number(n), r: Number(r), p: Number(p), maxmem: SCRYPT.maxmem };
-  if (!(params.N >= 16384 && params.N <= 1 << 20) || params.r > 16 || params.p > 4) return false;
-  const key = await slot(() => scrypt(pw, Buffer.from(s, "base64"), 32, params));
+  const N = Number(n), R = Number(r), P = Number(p);
+  if (!Number.isInteger(N) || N < 16384 || N > MAX_N || (N & (N - 1)) !== 0 || !(R >= 1 && R <= 16) || !(P >= 1 && P <= 8)) return false;
+  const key = await sem.run(() => scrypt(pw, Buffer.from(s, "base64"), 32, { N, r: R, p: P, maxmem: maxmemFor(N, R, P) }));
   const want = Buffer.from(k, "base64");
   return want.length === key.length && timingSafeEqual(want, key);
 }
-// Used so login timing does not reveal whether an account exists.
-const DUMMY = `scrypt${SCRYPT.N}${SCRYPT.r}${SCRYPT.p}$AAAAAAAAAAAAAAAAAAAAAA==$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`;
+// A REAL hash of a throwaway password (computed once, lazily) so logging in as an unknown email costs the same as a wrong password.
+let dummy: Promise<string> | undefined;
+const dummyHash = () => (dummy ??= hashPassword(randomBytes(12).toString("hex")));
 export const sha256 = (s: string | Buffer) => createHash("sha256").update(s).digest();
 
 export type Principal = { userId: string; workspaceId: string; sessionId: string; email: string };
@@ -60,7 +79,7 @@ export async function login(email: string, password: string, ua?: string): Promi
   const e = email.trim().toLowerCase();
   const r = await getPool().query("SELECT id, workspace_id, password_hash FROM users WHERE email = $1", [e]);
   const row = r.rows[0];
-  const ok = await verifyPassword(password, row?.password_hash ?? DUMMY);
+  const ok = await verifyPassword(password, row?.password_hash ?? (await dummyHash()));
   if (!row || !ok) return null;
   const { token, sessionId } = await withControlTx((tx) => createSession(tx, row.id, ua));
   return { token, principal: { userId: row.id, workspaceId: row.workspace_id, sessionId, email: e } };

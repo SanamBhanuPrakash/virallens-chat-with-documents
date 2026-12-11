@@ -4,7 +4,7 @@ import { withTenantTx } from "../db/index.js";
 import { rateHit, type Principal } from "../auth.js";
 import { embed, completeText, streamText, llmModel, embeddingModel, queryEmbedInput, LlmError } from "../llm/index.js";
 import { retrieve, type Scope, type Snapshot } from "./retrieve.js";
-import { analyzeAnswer, citedSentences, pickLines } from "./verify.js";
+import { analyzeAnswer, citedSentences, normalizeBrackets, pickLines } from "./verify.js";
 import { AppError } from "../documents.js";
 
 export type Emit = (event: string, data: unknown) => void;
@@ -104,7 +104,7 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     const prev = raw; raw = ""; let sent = 0, headerDone = false;
     const messages = attempt ? [...baseMsgs, { role: "assistant" as const, content: prev || "(invalid draft)" }, { role: "user" as const, content: `That draft could not be verified. Answer this question again: ${question}\nStart with the <<STATUS:...>> line, use ONLY evidence ids that exist above, and end every factual sentence with its tag like [E2]. If the evidence does not answer the question, use <<STATUS:insufficient>>.` }] : baseMsgs;
     for await (const d of streamText({ system: buildSystem(snap), signal, maxTokens: 900, messages })) {
-      raw += d;
+      raw += normalizeBrackets(d);
       if (!headerDone) { if (!/\n/.test(raw) && raw.length < 40) continue; headerDone = true; sent = raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length > 0 ? raw.length - raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length : 0; }
       const visible = raw.slice(sent); sent = raw.length;
       if (visible) emit("delta", { text: visible });
@@ -113,7 +113,7 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     emit("status", { phase: "verifying" });
     const sim = await semanticSupport(p.workspaceId, raw, snap).catch(() => undefined);
     verdict = analyzeAnswer(raw, evidenceView, sim);
-    console.log(JSON.stringify({ level: "info", msg: "verdict", attempt, ok: verdict.ok, reason: verdict.ok ? undefined : verdict.reason, detail: verdict.ok ? undefined : verdict.detail, outcome: verdict.ok ? verdict.outcome : undefined, dropped: verdict.ok ? verdict.dropped.map((d) => d.reason) : undefined, paraphrased: verdict.ok ? verdict.paraphrased : undefined, model: llmModel() }));
+    console.log(JSON.stringify({ level: "info", msg: "verdict", attempt, rawChars: raw.length, ok: verdict.ok, reason: verdict.ok ? undefined : verdict.reason, detail: verdict.ok ? undefined : verdict.detail, outcome: verdict.ok ? verdict.outcome : undefined, dropped: verdict.ok ? verdict.dropped.map((d) => d.reason) : undefined, paraphrased: verdict.ok ? verdict.paraphrased : undefined, model: llmModel() }));
     if (process.env.DEBUG_RAW === "1") console.log("RAW>>" + raw.replace(/\n/g, " ⏎ "));
     if (verdict.ok) break;
   }

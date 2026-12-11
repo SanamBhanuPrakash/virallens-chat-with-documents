@@ -44,14 +44,14 @@ function PageView({ f, page, onReady }: { f: Focus; page: number; onReady: (el: 
   }, [f.documentId, f.versionId, page, f.eid, width]);
   return (
     <div ref={wrap} className="w-full">
-      {state === "loading" && <div className="py-24 text-center text-sm text-paper/60"><div className="mx-auto w-10 h-14 rounded-[3px] relative overflow-hidden bg-[var(--page-white)] mb-3"><div className="scan-line" /></div>Opening page {page}…</div>}
-      {state === "unavailable" && <div className="py-12 text-center text-sm text-paper/70">The page image isn't available for this file. Use the Text view.</div>}
+      {state === "loading" && <div className="py-24 text-center text-sm text-paper/80"><div className="mx-auto w-10 h-14 rounded-[3px] relative overflow-hidden bg-[var(--page-white)] mb-3"><div className="scan-line" /></div>Opening page {page}…</div>}
+      {state === "unavailable" && <div className="py-12 text-center text-sm text-paper/85">The page image isn't available for this file. Use the Text view.</div>}
       <div className={state === "ok" ? "" : "hidden"}>
         <motion.div ref={sheet} initial={{ opacity: 0, y: 18, rotate: -0.8 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }} className="relative inline-block paper-shadow rounded-[2px]" style={{ lineHeight: 0 }}>
           <canvas ref={canvas} className="bg-white block" aria-label={`Page ${page} of ${f.docName}`} role="img" />
           {state === "ok" && dims && rects.map((r, i) => <div key={`${f.eid}-${page}-${i}`} className="absolute rounded-[2px] origin-left" style={{ left: (r.x - 1.5) * dims.scale, top: (r.y - 1) * dims.scale, width: (r.w + 3) * dims.scale, height: (r.h + 2) * dims.scale, background: "rgba(244,212,74,.6)", mixBlendMode: "multiply", animation: `hl-rect .7s var(--ease) ${0.25 + i * 0.12}s backwards` }} />)}
         </motion.div>
-        {state === "ok" && rects.length === 0 && f.excerpt && <p className="mt-2 text-xs text-paper/60">The highlight for this passage isn't located on this page. See the Text view.</p>}
+        {state === "ok" && rects.length === 0 && f.excerpt && <p className="mt-2 text-xs text-paper/80">The highlight for this passage isn't located on this page. See the Text view.</p>}
       </div>
       <style>{`@keyframes hl-rect{from{transform:scaleX(0)}to{transform:scaleX(1)}}`}</style>
       {/* one persistent canvas: drawn off-DOM-flow first, revealed once it has content */}
@@ -66,7 +66,7 @@ function PageView({ f, page, onReady }: { f: Focus; page: number; onReady: (el: 
 function TextView({ f, page }: { f: Focus; page: number }) {
   const [t, setT] = useState<string | null>(null); const [err, setErr] = useState(false);
   useEffect(() => { setT(null); setErr(false); api<{ text: string }>("GET", `documents/${f.documentId}/versions/${f.versionId}/pages/${page}`).then((r) => setT(r.text)).catch(() => setErr(true)); }, [f.documentId, f.versionId, page]);
-  if (err) return <p className="text-sm text-paper/70">This page's text isn't available.</p>; if (t === null) return <p className="text-sm text-paper/60">Loading…</p>;
+  if (err) return <p className="text-sm text-paper/85">This page's text isn't available.</p>; if (t === null) return <p className="text-sm text-paper/60">Loading…</p>;
   const hl = new Set((f.highlight?.length ? f.highlight : (f.excerpt ?? "").split("\n")).map((s) => s.trim()).filter((s) => s.length > 3));
   return <div className="rounded-md p-4 text-[14px] leading-relaxed whitespace-pre-wrap break-words" style={{ background: "var(--page-white)", color: "#1b2620" }}>{t.split("\n").map((ln, i) => <div key={i}>{hl.has(ln.trim()) ? <span className="hl-draw">{ln}</span> : ln || " "}</div>)}</div>;
 }
@@ -81,25 +81,25 @@ export function Evidence({ f, onClose, onOpenDoc, onPick }: { f: Focus | null; o
   const reveal = (el: HTMLElement | null) => { const sc = scroller.current; if (!sc || !el) return; const hlEl = el.querySelector<HTMLElement>("div.absolute"); if (hlEl) sc.scrollTo({ top: Math.max(0, hlEl.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 120), behavior: "smooth" }); };
   if (!f) return (
     <div className="h-full flex items-center justify-center p-8 text-center" style={{ background: "var(--c-desk)", color: "#e6ece7" }}>
-      <div><EmptyEvidenceArt className="w-52 mx-auto" /><p className="font-display text-2xl font-bold mt-1">The evidence desk</p><p className="mt-1 text-sm opacity-70 max-w-[30ch] mx-auto">Click a numbered source in an answer. The original page opens here with the line it used marked in yellow.</p></div>
+      <div><EmptyEvidenceArt className="w-52 mx-auto" /><p className="font-display text-2xl font-bold mt-1">The evidence desk</p><p className="mt-1 text-sm opacity-85 max-w-[30ch] mx-auto">Click a numbered source in an answer. The original page opens here with the line it used marked in yellow.</p></div>
     </div>);
   const last = f.pageEnd ?? f.page;
   return (
     <div className="h-full flex flex-col min-h-0" style={{ background: "var(--c-desk)", color: "#e6ece7" }}>
       <div className="px-4 py-3 flex items-start gap-2 border-b border-white/10">
         <div className="min-w-0 flex-1"><h2 className="text-base font-bold truncate">{f.docName}</h2>
-          <p className="text-xs opacity-75 flex items-center gap-1.5 flex-wrap"><span>Version {f.versionNo}</span>{f.isCurrent === false ? <span style={{ color: "#f0be55" }}>· not the current version</span> : <span>· current</span>}<button className="underline" onClick={onOpenDoc}>Document details</button></p></div>
+          <p className="text-xs opacity-85 flex items-center gap-1.5 flex-wrap"><span>Version {f.versionNo}</span>{f.isCurrent === false ? <span style={{ color: "#f0be55" }}>· not the current version</span> : <span>· current</span>}<button className="underline" onClick={onOpenDoc}>Document details</button></p></div>
         <button className="btn btn-ghost btn-sm !text-[#e6ece7] hover:!bg-white/10" onClick={onClose} aria-label="Close evidence">Close</button>
       </div>
-      {f.siblings && f.siblings.length > 1 && <div className="px-4 py-2 border-b border-white/10 flex flex-wrap items-center gap-1.5" role="group" aria-label="Sources in this answer"><span className="text-xs opacity-60 mr-1">Sources</span>{f.siblings.map((c) => <button key={c.eid} className="chip !m-0" aria-pressed={c.eid === f.eid} aria-label={`Source ${c.eid.slice(1)}`} onClick={() => onPick(c)}>{c.eid.slice(1)}</button>)}</div>}
+      {f.siblings && f.siblings.length > 1 && <div className="px-4 py-2 border-b border-white/10 flex flex-wrap items-center gap-1.5" role="group" aria-label="Sources in this answer"><span className="text-xs opacity-80 mr-1">Sources</span>{f.siblings.map((c) => <button key={c.eid} className="chip !m-0" aria-pressed={c.eid === f.eid} aria-label={`Source ${c.eid.slice(1)}`} onClick={() => onPick(c)}>{c.eid.slice(1)}</button>)}</div>}
       <div className="px-4 py-2 border-b border-white/10 flex items-center gap-2 text-sm">
         <div role="tablist" aria-label="View" className="flex gap-1">{(["page", "text"] as const).map((t) => <button key={t} role="tab" aria-selected={tab === t} className={`btn btn-sm ${tab === t ? "!bg-[#f4d44a] !text-[#14201a] !border-[#f4d44a]" : "!bg-transparent !text-[#e6ece7] !border-white/20"}`} onClick={() => setTab(t)}>{t === "page" ? "Original page" : "Text"}</button>)}</div>
         <div className="ml-auto flex items-center gap-1"><button className="btn btn-sm !bg-transparent !text-[#e6ece7] !border-white/20" disabled={page <= 1} onClick={() => setPage(page - 1)} aria-label="Previous page">←</button><span className="px-1 tabular-nums min-w-9 text-center" aria-live="polite">p.{page}</span><button className="btn btn-sm !bg-transparent !text-[#e6ece7] !border-white/20" onClick={() => setPage(page + 1)} aria-label="Next page">→</button></div>
       </div>
-      <div ref={scroller} className="flex-1 min-h-0 scroll-y p-4 space-y-4" style={{ scrollbarColor: "#34453b transparent" }}>
-        {(page < f.page || page > last) && <p className="text-xs opacity-60">This page is outside the cited passage (pages {f.page}{last > f.page ? `–${last}` : ""}).</p>}
+      <div ref={scroller} tabIndex={0} role="region" aria-label="Evidence page" className="flex-1 min-h-0 scroll-y p-4 space-y-4" style={{ scrollbarColor: "#34453b transparent" }}>
+        {(page < f.page || page > last) && <p className="text-xs opacity-80">This page is outside the cited passage (pages {f.page}{last > f.page ? `–${last}` : ""}).</p>}
         {tab === "page" ? <PageView f={f} page={page} onReady={reveal} /> : <TextView f={f} page={page} />}
-        {f.excerpt && <figure className="rounded-xl p-3.5" style={{ background: "var(--page-white)", color: "#1b2620" }}><figcaption className="text-[11.5px] opacity-60 mb-1.5">The passage this answer used, as extracted. Yellow lines carry the claim.</figcaption>
+        {f.excerpt && <figure className="rounded-xl p-3.5" style={{ background: "var(--page-white)", color: "#1b2620" }}><figcaption className="text-[11.5px] opacity-80 mb-1.5">The passage this answer used, as extracted. Yellow lines carry the claim.</figcaption>
           <blockquote className="text-[13.5px] leading-relaxed break-words">{f.excerpt.split("\n").map((ln, i) => <div key={i}>{!f.highlight?.length || f.highlight.includes(ln) ? <span className="hl">{ln}</span> : ln}</div>)}</blockquote></figure>}
       </div>
     </div>

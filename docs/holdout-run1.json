@@ -1,0 +1,299 @@
+{
+ "when": "2026-12-11T21:35:31.815Z",
+ "ingest": [
+  {
+   "doc": "bert",
+   "status": "ready",
+   "pages": 16,
+   "tables": 7,
+   "secs": 69
+  },
+  {
+   "doc": "nist",
+   "status": "ready_with_warnings",
+   "pages": 41,
+   "tables": 4,
+   "secs": 514
+  }
+ ],
+ "questions": 19,
+ "answerCorrect": "12/15",
+ "tableNumbersCorrect": "2/2",
+ "refusalsCorrect": "4/4",
+ "citationPageHit": "11/15",
+ "retrievedPageHit": "12/15",
+ "repaired": 0,
+ "withheld": 0,
+ "latencyMs": {
+  "p50": 1685,
+  "p95": 2633
+ },
+ "failures": [
+  {
+   "id": "B5",
+   "kind": "answer",
+   "ok": false,
+   "why": "abstained",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": false,
+   "retrievedPageHit": false,
+   "ms": 1251,
+   "text": "The provided evidence blocks do not contain information regarding which specific corpora were used to pre-train the BERT model or how many words each corpus contains."
+  },
+  {
+   "id": "B9",
+   "kind": "answer",
+   "ok": false,
+   "why": "abstained",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": false,
+   "retrievedPageHit": false,
+   "ms": 2594,
+   "text": "The provided evidence mentions a batch size of 32 used for fine-tuning GLUE tasks , but it does not state the batch size or the number of steps used during pre-training."
+  },
+  {
+   "id": "N3",
+   "kind": "answer",
+   "ok": false,
+   "why": "abstained",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": false,
+   "retrievedPageHit": true,
+   "ms": 1585,
+   "text": "The provided evidence states that “The Tiers range from Partial …”  but does not specify the upper end of the range. Additional information is needed to answer the full range."
+  }
+ ],
+ "rows": [
+  {
+   "id": "B1",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 1808,
+   "text": "BERT‑LARGE contains 340 million parameters and has 24 layers . [E2][E3]"
+  },
+  {
+   "id": "B2",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 1437,
+   "text": "The BERT base model has a hidden size of 768 and uses 12 self‑attention heads. [E1]"
+  },
+  {
+   "id": "B3",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 2633,
+   "text": "The WordPiece vocabulary size is 30,000 tokens . [E1]"
+  },
+  {
+   "id": "B4",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 1685,
+   "text": "The masked language model masks 15% of all WordPiece tokens in each sequence at random . [E1][E2]"
+  },
+  {
+   "id": "B5",
+   "kind": "answer",
+   "ok": false,
+   "why": "abstained",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": false,
+   "retrievedPageHit": false,
+   "ms": 1251,
+   "text": "The provided evidence blocks do not contain information regarding which specific corpora were used to pre-train the BERT model or how many words each corpus contains."
+  },
+  {
+   "id": "B6",
+   "kind": "table",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 1791,
+   "text": "BERTLARGE obtains an average score of 82.1 on the GLUE test results . [E2]"
+  },
+  {
+   "id": "B7",
+   "kind": "table",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 2029,
+   "text": "The BERTBASE model achieved an average score of 79.6 on the GLUE test . [E1]"
+  },
+  {
+   "id": "B8",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 1577,
+   "text": "For all GLUE tasks, a batch size of 32 and 3 epochs of fine-tuning were used . [E1]"
+  },
+  {
+   "id": "B9",
+   "kind": "answer",
+   "ok": false,
+   "why": "abstained",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": false,
+   "retrievedPageHit": false,
+   "ms": 2594,
+   "text": "The provided evidence mentions a batch size of 32 used for fine-tuning GLUE tasks , but it does not state the batch size or the number of steps used during pre-training."
+  },
+  {
+   "id": "B10",
+   "kind": "abstain",
+   "ok": true,
+   "why": "",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": null,
+   "retrievedPageHit": null,
+   "ms": 1733,
+   "text": "The provided documents do not contain information about the cost in dollars to pre-train the model."
+  },
+  {
+   "id": "B11",
+   "kind": "abstain",
+   "ok": true,
+   "why": "",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": null,
+   "retrievedPageHit": null,
+   "ms": 1270,
+   "text": "The provided documents do not contain information about the chief executive officer or the company that wrote the paper."
+  },
+  {
+   "id": "N1",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 1360,
+   "text": "The five Framework Core Functions are Identify, Protect, Detect, Respond, and Recover. [E2]"
+  },
+  {
+   "id": "N2",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "conflicting",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 1730,
+   "text": "The document states that the Framework is made up of three parts: the Framework Core, the Framework Profile, and the Framework Implementation Tiers . [E2]\nAnother passage lists the three parts as the "
+  },
+  {
+   "id": "N3",
+   "kind": "answer",
+   "ok": false,
+   "why": "abstained",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": false,
+   "retrievedPageHit": true,
+   "ms": 1585,
+   "text": "The provided evidence states that “The Tiers range from Partial …”  but does not specify the upper end of the range. Additional information is needed to answer the full range."
+  },
+  {
+   "id": "N4",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 2148,
+   "text": "Executive Order 13636 (\"Improving Critical Infrastructure Cybersecurity\") called for the development of the Framework . [E4][E5]\nIt was issued on February 12, 2013 . [E4][E1]"
+  },
+  {
+   "id": "N5",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": false,
+   "retrievedPageHit": false,
+   "ms": 1359,
+   "text": "The document is Cybersecurity Framework Version 1.0, dated February 12, 2014. [E1]"
+  },
+  {
+   "id": "N6",
+   "kind": "answer",
+   "ok": true,
+   "why": "",
+   "outcome": "supported",
+   "repaired": false,
+   "citationPageHit": true,
+   "retrievedPageHit": true,
+   "ms": 2134,
+   "text": "The categories that belong to the Identify function are Asset Management (ID.AM), Business Environment (ID.BE), Governance (ID.GV), Risk Assessment (ID.RA), and Risk Management Strategy (ID.RM). [E1]"
+  },
+  {
+   "id": "N7",
+   "kind": "abstain",
+   "ok": true,
+   "why": "",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": null,
+   "retrievedPageHit": null,
+   "ms": 1195,
+   "text": "The provided documents do not contain information regarding the annual budget of NIST."
+  },
+  {
+   "id": "N8",
+   "kind": "abstain",
+   "ok": true,
+   "why": "",
+   "outcome": "abstained",
+   "repaired": false,
+   "citationPageHit": null,
+   "retrievedPageHit": null,
+   "ms": 1340,
+   "text": "The provided evidence does not contain any information about fines or penalties for ignoring the framework."
+  }
+ ]
+}

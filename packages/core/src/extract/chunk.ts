@@ -8,8 +8,11 @@ const HEADING_RE = /^(\d+(\.\d+)*\.?|[A-Z]\.|article\s+\w+|section\s+\w+|clause\
 
 export function chunkDocument(pages: ChunkPage[], tables: ChunkTable[]): ChunkDraft[] {
   const out: ChunkDraft[] = [];
-  const heights = pages.flatMap((p) => p.lines.map((l) => l.h)).sort((a, b) => a - b);
-  const medianH = heights[Math.floor(heights.length / 2)] ?? 10;
+    // Body text size = the height that carries the most CHARACTERS (not the median line: small table/footer lines would drag a median
+  // below the body size and make every body line look like a heading, which shattered a 41-page policy into 400 tiny chunks).
+  const hist = new Map<number, number>();
+  for (const p of pages) for (const l of p.lines) { const k = Math.round(l.h * 2) / 2; hist.set(k, (hist.get(k) ?? 0) + l.t.length); }
+  const medianH = [...hist.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 10;   // name kept: it is the reference body height
   let section: string | null = null;
   let buf: { t: string; page: number; rect?: Rect }[] = [];
   let bufSection: string | null = null;
@@ -32,7 +35,7 @@ export function chunkDocument(pages: ChunkPage[], tables: ChunkTable[]): ChunkDr
     if (p.mode === "unreadable") continue;
     const lines = p.lines.length ? p.lines : p.text.split("\n").filter(Boolean).map((t) => ({ t, x: 0, y: 0, w: 0, h: medianH }));
     for (const l of lines) {
-      const isHeading = l.t.length < 100 && !/[.;,]$/.test(l.t) && (l.h > medianH * 1.12 || (HEADING_RE.test(l.t) && l.t.split(" ").length <= 12) || /^#{1,6}\s/.test(l.t));
+      const isHeading = l.t.length < 100 && !/[.;,]$/.test(l.t) && (l.h > medianH * 1.15 || (HEADING_RE.test(l.t) && l.t.split(" ").length <= 12) || /^#{1,6}\s/.test(l.t));
       if (isHeading) { flush(false); section = l.t.replace(/^#{1,6}\s*/, ""); bufSection = section; }
       const rect = l.w > 0 ? { page: p.pageNo, x: l.x, y: l.y, w: l.w, h: l.h } : undefined;
       if (size() + l.t.length > CHUNK_MAX || (size() >= CHUNK_TARGET && /[.!?]$/.test(buf[buf.length - 1]?.t ?? ""))) flush(true);

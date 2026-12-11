@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { analyzeAnswer, numbersIn, numberSupported } from "../src/rag/verify.js";
+import { analyzeAnswer, numbersIn, numberSupported, normalizeBrackets } from "../src/rag/verify.js";
 import { rrf, diversify, identifiers, terms } from "../src/rag/retrieve.js";
 import { versionGte } from "../src/db/index.js";
 
@@ -50,6 +50,10 @@ describe("retrieval helpers", () => {
     expect(identifiers('What does clause 7.3 say about invoice INV-2041 and "net 30"?')).toEqual(expect.arrayContaining(["7.3", "INV-2041", "net 30"]));
     expect(terms("What is the notice period?")).toEqual(["notice", "period"]);
   });
+  it("does NOT treat ordinary hyphenated words as identifiers (regression: pre-train swamped retrieval on a real paper)", () => {
+    expect(identifiers("Which corpora were used to pre-train the state-of-the-art model?")).toEqual([]);
+    expect(identifiers("What does ISO-27001 say about clause 7.3 and INV-2041?")).toEqual(expect.arrayContaining(["ISO-27001", "7.3", "INV-2041"]));
+  });
   it("compares versions numerically, not lexicographically", () => {
     expect(versionGte("0.10.0", "0.8.0")).toBe(true); expect(versionGte("0.7.4", "0.8.0")).toBe(false); expect(versionGte("1.0.0", "0.8.0")).toBe(true);
   });
@@ -88,5 +92,21 @@ describe("real-model regressions (found by the live evaluation, invisible to the
   it("a number-free uncited fragment is still just a lead-in", () => {
     const r = analyzeAnswer("<<STATUS:supported>>\nIn short:\nThe fee is USD 4,500. [E1]", [{ eid: "E1", content: "The fee is USD 4,500." }]);
     expect(r.ok && r.text).toContain("In short:");
+  });
+});
+
+describe("citation tag formats from real models", () => {
+  it("accepts 【E1】 (fullwidth lenticular brackets, seen from gpt-oss) exactly like [E1]", () => {
+    const r = analyzeAnswer("<<STATUS:supported>>\nThe Middle East region had the highest growth in 2024, at 35.5%【E1】.", [{ eid: "E1", content: "Region=Middle East; 2023=3,100; 2024=4,200; Growth=35.5%" }]);
+    expect(r.ok && r.usedEids).toEqual(["E1"]); expect(r.ok && r.text).toContain("[E1]");
+  });
+  it("accepts ［E1］ and multi-tag 【E1, E2】 and still rejects a fabricated 【E9】", () => {
+    const ev2 = [{ eid: "E1", content: "The notice period is 30 days." }, { eid: "E2", content: "Notice must be written." }];
+    expect(analyzeAnswer("<<STATUS:supported>>\nThe notice period is 30 days［E1］.", ev2)).toMatchObject({ ok: true });
+    expect(analyzeAnswer("<<STATUS:supported>>\nThe notice period is 30 days 【E1, E2】.", ev2)).toMatchObject({ ok: true });
+    expect(analyzeAnswer("<<STATUS:supported>>\nThe notice period is 30 days 【E9】.", ev2)).toMatchObject({ ok: false, reason: "fabricated_evidence" });
+  });
+  it("normalizeBrackets is single-character, so it is safe on arbitrary stream chunk boundaries", () => {
+    const stream = ["The fee is 4,500 【", "E1", "】."]; expect(stream.map(normalizeBrackets).join("")).toBe("The fee is 4,500 [E1].");
   });
 });

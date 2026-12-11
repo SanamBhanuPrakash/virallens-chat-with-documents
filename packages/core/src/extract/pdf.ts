@@ -142,13 +142,14 @@ function groupLines(runs: { t: string; x: number; y: number; w: number; h: numbe
 type Run = { t: string; x: number; y: number; w: number; h: number };
 function orderPage(runs: Run[], W: number): { ordered: Line[]; columns: number } {
   const single = () => ({ ordered: groupLines(runs).sort((a, b) => a.y - b.y), columns: 1 });
-  const prose = runs.filter((r) => r.t.length >= 18 && !/^[\d\s.,%$€£()-]+$/.test(r.t));
+  const prose = runs.filter((r) => r.t.length >= 18 && r.w < W * 0.6 && !/^[\d\s.,%$€£()-]+$/.test(r.t));   // wide runs span the gutter (captions, headers): they must not hide it
   if (prose.length < 8) return single();
   const B = 2, occ = new Array(Math.ceil(W / B)).fill(0);
   for (const r of prose) for (let x = Math.floor(r.x / B); x <= Math.min(occ.length - 1, Math.floor((r.x + r.w) / B)); x++) occ[x]++;
+  const quiet = Math.max(1, Math.floor(Math.max(...occ) * 0.1));   // a stray spanning line (title, caption) must not hide a real gutter
   let gutter: [number, number] | null = null, start = -1;
   for (let i = Math.floor(occ.length * 0.25); i < Math.floor(occ.length * 0.75); i++) {
-    if (occ[i] === 0) { if (start < 0) start = i; } else { if (start >= 0 && (i - start) * B >= 14 && (!gutter || i - start > gutter[1] - gutter[0])) gutter = [start, i]; start = -1; }
+    if (occ[i] <= quiet) { if (start < 0) start = i; } else { if (start >= 0 && (i - start) * B >= 14 && (!gutter || i - start > gutter[1] - gutter[0])) gutter = [start, i]; start = -1; }
   }
   if (!gutter) return single();
   const gx = ((gutter[0] + gutter[1]) / 2) * B;

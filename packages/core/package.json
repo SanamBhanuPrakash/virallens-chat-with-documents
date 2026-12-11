@@ -12,7 +12,8 @@
     "migrate:prod": "tsx src/db/migrate.ts",
     "init:storage": "tsx --env-file=../../.env src/scripts/init-storage.ts",
     "reindex": "tsx --env-file=../../.env src/scripts/reindex.ts",
-    "bench": "tsx --env-file=../../.env src/scripts/bench-retrieval.ts"
+    "bench": "tsx --env-file=../../.env src/scripts/bench-retrieval.ts",
+    "s3-origin": "tsx --env-file=../../.env src/scripts/print-s3-origin.ts"
   },
   "dependencies": {
     "@virallens/shared": "workspace:*",

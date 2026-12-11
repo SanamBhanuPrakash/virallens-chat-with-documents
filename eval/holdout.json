@@ -1,0 +1,28 @@
+{
+  "about": "Holdout set written BEFORE running the pipeline on these documents, from the documents' own text (page numbers are PDF page indices). None of these questions or documents were used while building or tuning the system. Scoring is automatic (regular expressions on the final answer text plus a citation-page check); no human graded answer wording. Documents are third-party public PDFs, not redistributed: place them at fixtures/holdout/.",
+  "documents": {
+    "bert": { "file": "bert.pdf", "name": "BERT paper (arXiv 1810.04805)" },
+    "nist": { "file": "nist-csf.pdf", "name": "NIST Cybersecurity Framework v1.0 (2014)" }
+  },
+  "questions": [
+    { "id": "B1", "doc": "bert", "kind": "answer", "page": [3], "q": "How many parameters does BERT-large have, and how many layers?", "all": ["340\\s?M|340 million", "\\b24\\b"] },
+    { "id": "B2", "doc": "bert", "kind": "answer", "page": [3], "q": "What are the hidden size and the number of attention heads of the base model?", "all": ["768", "\\b12\\b"] },
+    { "id": "B3", "doc": "bert", "kind": "answer", "page": [4], "q": "How big is the WordPiece vocabulary?", "all": ["30,?000"] },
+    { "id": "B4", "doc": "bert", "kind": "answer", "page": [4], "q": "What fraction of the input tokens does the masked language model mask?", "all": ["15\\s?%|15 percent"] },
+    { "id": "B5", "doc": "bert", "kind": "answer", "page": [5], "q": "Which corpora were used to pre-train the model, and how many words does each contain?", "all": ["BooksCorpus", "800\\s?M", "Wikipedia", "2,?500\\s?M"] },
+    { "id": "B6", "doc": "bert", "kind": "table", "page": [6], "q": "What average score did the large model get on the GLUE test results?", "all": ["82\\.1"] },
+    { "id": "B7", "doc": "bert", "kind": "table", "page": [6], "q": "What GLUE test average did the base model reach?", "all": ["79\\.6"] },
+    { "id": "B8", "doc": "bert", "kind": "answer", "page": [6], "q": "For the GLUE tasks, what batch size and how many epochs were used for fine-tuning?", "all": ["\\b32\\b", "\\b3\\b|three"] },
+    { "id": "B9", "doc": "bert", "kind": "answer", "page": [13], "q": "For how many steps was the model pre-trained and with what batch size?", "all": ["1,?000,?000|1 million|one million", "\\b256\\b"] },
+    { "id": "B10", "doc": "bert", "kind": "abstain", "q": "How much did it cost in dollars to pre-train the model?" },
+    { "id": "B11", "doc": "bert", "kind": "abstain", "q": "Who is the chief executive officer of the company that wrote this paper?" },
+    { "id": "N1", "doc": "nist", "kind": "answer", "page": [6, 9], "q": "What are the five functions of the Framework Core?", "all": ["Identify", "Protect", "Detect", "Respond", "Recover"] },
+    { "id": "N2", "doc": "nist", "kind": "answer", "page": [3, 6], "q": "What are the three parts that make up the Framework?", "all": ["Core", "Profile", "Tiers"] },
+    { "id": "N3", "doc": "nist", "kind": "answer", "page": [7, 11], "q": "What do the implementation tiers range from and to?", "all": ["Partial", "Adaptive"] },
+    { "id": "N4", "doc": "nist", "kind": "answer", "page": [5], "q": "Which executive order called for developing the Framework, and when was it issued?", "all": ["13636", "February 12, 2013"] },
+    { "id": "N5", "doc": "nist", "kind": "answer", "page": [1], "q": "What version and date is this document?", "all": ["1\\.0", "February 12, 2014"] },
+    { "id": "N6", "doc": "nist", "kind": "answer", "page": [10, 21], "q": "Which categories belong to the Identify function?", "all": ["Asset Management", "Business Environment", "Governance", "Risk Assessment", "Risk Management Strategy"] },
+    { "id": "N7", "doc": "nist", "kind": "abstain", "q": "What is the annual budget of NIST?" },
+    { "id": "N8", "doc": "nist", "kind": "abstain", "q": "What fine does a company pay for ignoring this framework?", "orAnswerMatches": "voluntary" }
+  ]
+}
