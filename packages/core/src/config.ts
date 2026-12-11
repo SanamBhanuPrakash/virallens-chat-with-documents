@@ -1,0 +1,49 @@
+import { z } from "zod";
+
+const bool = z.string().optional().transform((v) => v === "true");
+const schema = z.object({
+  NODE_ENV: z.string().default("development"),
+  DATABASE_APP_URL: z.string().min(1),
+  DATABASE_OWNER_URL: z.string().optional(),
+  APP_DB_PASSWORD: z.string().optional(),
+  S3_INTERNAL_ENDPOINT: z.string().min(1),
+  S3_PUBLIC_ENDPOINT: z.string().min(1),
+  S3_REGION: z.string().default("auto"),
+  S3_BUCKET: z.string().min(1),
+  S3_ACCESS_KEY_ID: z.string().min(1),
+  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  S3_FORCE_PATH_STYLE: bool,
+  PORT: z.coerce.number().default(4000),
+  WEB_ORIGIN: z.string().default("http://localhost:3000"),
+  PROXY_SECRET: z.string().min(24),
+  COOKIE_SECURE: bool,
+  ENABLE_EMBEDDED_WORKER: bool,
+  LLM_PROVIDER: z.enum(["anthropic", "openai", "gemini", "mock"]).default("mock"),
+  LLM_MODEL: z.string().optional(),
+  EMBEDDING_PROVIDER: z.enum(["openai", "gemini", "local"]).default("local"),
+  EMBEDDING_MODEL: z.string().optional(),
+  ANTHROPIC_API_KEY: z.string().optional(),
+  OPENAI_API_KEY: z.string().optional(),
+  GEMINI_API_KEY: z.string().optional(),
+  OCR_MAX_PAGES: z.coerce.number().default(15),
+  MAX_UPLOAD_BYTES: z.coerce.number().default(25 * 1024 * 1024),
+  MAX_PAGES: z.coerce.number().default(300),
+  DAILY_CHAT_LIMIT: z.coerce.number().default(200),
+  DAILY_UPLOAD_LIMIT: z.coerce.number().default(40),
+  EXACT_SEARCH_CHUNK_THRESHOLD: z.coerce.number().default(5000),
+  AI_KILL_SWITCH: bool,
+});
+export type Config = z.infer<typeof schema>;
+let cached: Config | undefined;
+export function config(): Config {
+  if (!cached) {
+    const r = schema.safeParse(process.env);
+    if (!r.success) {
+      const keys = r.error.issues.map((i) => i.path.join(".")).join(", ");
+      throw new Error(`Invalid environment configuration (check: ${keys})`);
+    }
+    cached = r.data;
+  }
+  return cached;
+}
+export const EMBED_DIM = 768;

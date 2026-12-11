@@ -1,0 +1,24 @@
+{
+  "name": "@virallens/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file=../../.env src/main.ts",
+    "start": "tsx src/main.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@virallens/core": "workspace:*",
+    "@virallens/shared": "workspace:*",
+    "express": "^5.1.0",
+    "cors": "^2.8.5",
+    "zod": "^4.0.0",
+    "tsx": "^4.20.0"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/cors": "^2.8.17"
+  }
+}

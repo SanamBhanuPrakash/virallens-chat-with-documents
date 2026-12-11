@@ -1,0 +1,91 @@
+import pgvector from "pgvector/pg";
+import { config } from "../config.js";
+import { dbCaps, type Tx } from "../db/index.js";
+
+export type Scope = { type: "all" } | { type: "collection"; id: string } | { type: "documents"; ids: string[] };
+export type Evidence = { eid: string; chunkId: string; documentId: string; versionId: string; docName: string; versionNo: number; pageStart: number; pageEnd: number; section: string | null; kind: string; content: string; bbox: unknown; partialCoverage: boolean };
+export type Snapshot = { versions: { documentId: string; versionId: string; docName: string; versionNo: number; unreadablePages: number }[]; evidence: Evidence[]; mode: "exact" | "hnsw"; eligibleChunks: number; lexicalHits: number; identHits: number; bestSim: number };
+
+const STOP = new Set("the a an and or of to in on for with is are was were be been what which who whom whose when where why how does do did can could should would about this that these those from by at as it its into than then there their they them has have had not no any all each per".split(" "));
+export const terms = (q: string) => [...new Set((q.toLowerCase().normalize("NFKC").match(/[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? []).filter((t) => t.length >= 2 && !STOP.has(t)))].slice(0, 24);
+/** Identifier-like tokens: contain a digit, or -/./_ between alphanumerics, or are quoted. */
+export function identifiers(q: string): string[] {
+  const ids = new Set<string>();
+  for (const m of q.matchAll(/"([^"]{2,60})"/g)) ids.add(m[1]!.trim());
+  for (const m of q.matchAll(/[\p{L}\p{N}§#][\p{L}\p{N}§#]*(?:[-./_][\p{L}\p{N}]+)+|\b[A-Za-z]*\d[\p{L}\p{N}]*\b/gu)) if (/\d/.test(m[0]) || /[-_]/.test(m[0])) ids.add(m[0]);
+  return [...ids].slice(0, 6);
+}
+export function rrf(lists: { id: string; w?: number }[][], k = 60): Map<string, number> {
+  const s = new Map<string, number>();
+  for (const l of lists) l.forEach((x, i) => s.set(x.id, (s.get(x.id) ?? 0) + (x.w ?? 1) / (k + i + 1)));
+  return s;
+}
+/** Per-document diversity cap so one long PDF cannot crowd out another. No cap with a single document in scope. */
+export function diversify<T extends { documentId: string }>(ranked: T[], limit: number, docCount: number): T[] {
+  const cap = docCount <= 1 ? limit : Math.max(3, Math.ceil(limit * 0.6)); const per = new Map<string, number>(); const out: T[] = [];
+  for (const r of ranked) { const n = per.get(r.documentId) ?? 0; if (n >= cap) continue; per.set(r.documentId, n + 1); out.push(r); if (out.length >= limit) break; }
+  return out;
+}
+
+export async function retrieve(tx: Tx, question: string, queryVec: number[], scope: Scope, limit = 10): Promise<Snapshot> {
+  const params: unknown[] = [];
+  let scopeSql = "";
+  if (scope.type === "collection") { params.push(scope.id); scopeSql = `AND d.collection_id = $${params.length}`; }
+  if (scope.type === "documents") { params.push(scope.ids); scopeSql = `AND d.id = ANY($${params.length}::uuid[])`; }
+  const el = await tx.query(
+    `SELECT d.id AS document_id, d.display_name, v.id AS version_id, v.version_no,
+            (SELECT count(*) FROM document_pages p WHERE p.version_id=v.id AND p.mode='unreadable')::int AS unreadable
+       FROM documents d JOIN document_versions v ON v.id = d.current_version_id
+      WHERE d.deleted_at IS NULL AND v.status IN ('ready','ready_with_warnings') ${scopeSql}`, params);
+  const versions = el.rows.map((r) => ({ documentId: r.document_id, versionId: r.version_id, docName: r.display_name, versionNo: r.version_no, unreadablePages: r.unreadable }));
+  const empty: Snapshot = { versions, evidence: [], mode: "exact", eligibleChunks: 0, lexicalHits: 0, identHits: 0, bestSim: 0 };
+  if (!versions.length) return empty;
+  const vids = versions.map((v) => v.versionId);
+  const total = Number((await tx.query("SELECT count(*) n FROM document_chunks WHERE version_id = ANY($1::uuid[])", [vids])).rows[0].n);
+  if (!total) return empty;
+
+  const vec = pgvector.toSql(queryVec);
+  const exact = total < config().EXACT_SEARCH_CHUNK_THRESHOLD;
+  let dense;
+  if (exact) {
+    // MATERIALIZED CTE forbids index use for the ordering → exact, filtered kNN (HNSW cannot under-return under filters)
+    dense = await tx.query(`WITH cand AS MATERIALIZED (SELECT id, embedding FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND embedding IS NOT NULL)
+                            SELECT id, 1 - (embedding <=> $2::vector) AS sim FROM cand ORDER BY embedding <=> $2::vector LIMIT 40`, [vids, vec]);
+  } else {
+    const caps = await dbCaps();
+    if (caps.iterativeScan) await tx.query("SET LOCAL hnsw.iterative_scan = strict_order");
+    await tx.query("SET LOCAL hnsw.ef_search = 100");
+    dense = await tx.query("SELECT id, 1 - (embedding <=> $2::vector) AS sim FROM document_chunks WHERE version_id = ANY($1::uuid[]) ORDER BY embedding <=> $2::vector LIMIT 40", [vids, vec]);
+  }
+  const ts = terms(question);
+  let lex: { rows: { id: string }[] } = { rows: [] };
+  if (ts.length) lex = await tx.query(
+    `SELECT id FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND content_tsv @@ to_tsquery('simple', $2)
+      ORDER BY ts_rank_cd(content_tsv, to_tsquery('simple', $2)) DESC LIMIT 40`, [vids, ts.map((t) => `'${t.replace(/'/g, "")}'`).join(" | ")]);
+  const ids = identifiers(question);
+  const identRows: { id: string }[] = [];
+  for (const id of ids) {
+    const r = id.length >= 3
+      ? await tx.query("SELECT id FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND content ILIKE '%' || $2 || '%' LIMIT 15", [vids, id.replace(/[\\%_]/g, "\\$&")])
+      : await tx.query("SELECT id FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND content ~* ('(^|[^[:alnum:]])' || $2 || '([^[:alnum:]]|$)') LIMIT 15", [vids, id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")]);
+    identRows.push(...r.rows);
+  }
+  const fused = rrf([dense.rows.map((r) => ({ id: r.id })), lex.rows.map((r) => ({ id: r.id })), identRows.map((r) => ({ id: r.id, w: 1.5 }))]);
+  const ordered = [...fused.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit * 3).map(([id]) => id);
+  if (!ordered.length) return { ...empty, mode: exact ? "exact" : "hnsw", eligibleChunks: total };
+  const rows = (await tx.query(
+    `SELECT c.id, c.document_id, c.version_id, c.page_start, c.page_end, c.section, c.kind, c.content, c.bbox, c.ord, d.display_name, v.version_no
+       FROM document_chunks c JOIN documents d ON d.id=c.document_id JOIN document_versions v ON v.id=c.version_id WHERE c.id = ANY($1::uuid[])`, [ordered])).rows;
+  const byId = new Map(rows.map((r) => [r.id as string, r]));
+  const ranked = ordered.map((id) => byId.get(id)).filter(Boolean).map((r) => ({ ...r, documentId: r.document_id as string }));
+  const picked = diversify(ranked, limit, versions.length);
+  let budget = 12000;
+  const evidence: Evidence[] = [];
+  for (const r of picked) {
+    if (budget - r.content.length < 0 && evidence.length >= 3) break;
+    budget -= r.content.length;
+    const v = versions.find((x) => x.versionId === r.version_id)!;
+    evidence.push({ eid: `E${evidence.length + 1}`, chunkId: r.id, documentId: r.document_id, versionId: r.version_id, docName: r.display_name, versionNo: r.version_no, pageStart: r.page_start, pageEnd: r.page_end, section: r.section, kind: r.kind, content: r.content, bbox: r.bbox, partialCoverage: v.unreadablePages > 0 });
+  }
+  return { versions, evidence, mode: exact ? "exact" : "hnsw", eligibleChunks: total, lexicalHits: lex.rows.length, identHits: identRows.length, bestSim: Number(dense.rows[0]?.sim ?? 0) };
+}

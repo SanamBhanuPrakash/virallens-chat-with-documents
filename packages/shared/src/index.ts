@@ -1,0 +1,42 @@
+import { z } from "zod";
+
+export const email = z.string().trim().toLowerCase().email().max(254);
+export const password = z.string().min(10, "Use at least 10 characters").max(200);
+export const SignupBody = z.object({ email, password });
+export const LoginBody = z.object({ email, password: z.string().min(1).max(200) });
+
+export const UploadIntentBody = z.object({
+  filename: z.string().min(1).max(255),
+  size: z.number().int().positive(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  mode: z.enum(["auto", "new", "replace"]).default("auto"),
+  targetDocumentId: z.string().uuid().optional(),
+  expectedGeneration: z.number().int().nonnegative().optional(),
+});
+export type UploadIntentBody = z.infer<typeof UploadIntentBody>;
+
+export const Scope = z.union([
+  z.object({ type: z.literal("all") }),
+  z.object({ type: z.literal("collection"), id: z.string().uuid() }),
+  z.object({ type: z.literal("documents"), ids: z.array(z.string().uuid()).min(1).max(50) }),
+]);
+export type Scope = z.infer<typeof Scope>;
+export const CreateConversationBody = z.object({ scope: Scope.optional() });
+export const ChatBody = z.object({ conversationId: z.string().uuid(), question: z.string().min(1).max(2000), scope: Scope.optional() });
+export type ChatBody = z.infer<typeof ChatBody>;
+export const FeedbackBody = z.object({ rating: z.union([z.literal(1), z.literal(-1)]) });
+export const CollectionBody = z.object({ name: z.string().trim().min(1).max(80) });
+export const PatchDocumentBody = z.object({ collectionId: z.string().uuid().nullable() });
+
+export type Outcome = "supported" | "partial" | "conflicting" | "insufficient" | "revoked" | "error";
+export type Citation = { eid: string; documentId: string; versionId: string; docName: string; versionNo: number; pageStart: number; pageEnd: number; section: string | null; kind: string; excerpt: string; bbox: unknown };
+export type ChatEvent =
+  | { event: "status"; data: { phase: "searching" | "evaluating" | "drafting" | "verifying"; evidence?: number; documents?: number } }
+  | { event: "evidence"; data: { eid: string; docName: string; versionNo: number; pageStart: number; pageEnd: number; kind: string }[] }
+  | { event: "delta"; data: { text: string } }
+  | { event: "citations_verified"; data: { messageId: string; outcome: Outcome; text: string; droppedCount: number; citations: Citation[] } }
+  | { event: "abstained" | "revoked"; data: { messageId: string; text: string; reason: string } }
+  | { event: "error"; data: { code: string; message: string } }
+  | { event: "done"; data: Record<string, never> };
+
+export const SESSION_COOKIE = "vl_session";

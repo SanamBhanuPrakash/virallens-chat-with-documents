@@ -1,0 +1,214 @@
+import { createHash } from "node:crypto";
+import pgvector from "pgvector/pg";
+import { config } from "./config.js";
+import { getPool, withTenantTx, withControlTx, type Tx } from "./db/index.js";
+import * as store from "./storage.js";
+import { embed, embeddingModel, ocrPage, LlmError } from "./llm/index.js";
+import { extractPage, mergeContinuations, openPdf, renderPagePng, type PageResult } from "./extract/pdf.js";
+import { chunkDocument, textToPages, type ChunkPage } from "./extract/chunk.js";
+
+export type Job = { id: string; kind: "ingest" | "purge"; workspace_id: string; document_id: string; version_id: string | null; generation: number; attempts: number; max_attempts: number };
+export class PermanentError extends Error { constructor(public code: string, msg: string) { super(msg); } }
+
+export const sha256hex = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+export function sniffKind(b: Buffer, filename: string): "pdf" | "txt" | "md" | null {
+  const ext = filename.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1];
+  if (ext === "pdf") return b.subarray(0, 1024).includes("%PDF-") ? "pdf" : null;
+  if (ext === "txt" || ext === "md" || ext === "markdown") {
+    if (b.subarray(0, 8192).includes(0)) return null;            // binary content
+    try { new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { return null; }
+    return ext === "txt" ? "txt" : "md";
+  }
+  return null;
+}
+const INJECTION_RE = /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|prompts?|rules)|reveal\s+(your\s+)?system\s+prompt|you\s+are\s+now\s+(?:a|an|in)\b|<\s*\/?\s*(system|assistant)\s*>/i;
+
+export type Beat = () => Promise<void>;
+const DAILY_OCR_PAGES = Number(process.env.DAILY_OCR_PAGES ?? 100);
+
+export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) {
+  const ws = job.workspace_id, vid = job.version_id!;
+  // 1) Fencing check + mark processing
+  const meta = await withTenantTx(ws, async (tx) => {
+    const r = await tx.query(
+      `SELECT d.id AS doc_id, d.deleted_at, d.current_version_id, d.generation AS doc_gen, d.display_name,
+              v.object_key, v.original_filename, v.status, v.generation AS ver_gen
+         FROM document_versions v JOIN documents d ON d.id = v.document_id WHERE v.id = $1 FOR UPDATE OF d`, [vid]);
+    const x = r.rows[0];
+    if (!x || x.deleted_at || x.current_version_id !== vid || x.ver_gen !== job.generation || x.doc_gen !== job.generation) return null;
+    await tx.query("UPDATE document_versions SET status='processing' WHERE id=$1", [vid]);
+    return x as { doc_id: string; object_key: string; original_filename: string; display_name: string };
+  });
+  if (!meta) return "stale";   // superseded or deleted: nothing to do, job completes without side effects
+
+  // 2) Read ONLY the immutable object; re-validate content type
+  const bytes = await store.getBytes(meta.object_key);
+  const kind = sniffKind(bytes, meta.original_filename);
+  if (!kind) throw new PermanentError("unsupported_content", "File content does not match an allowed type");
+  const pages: (ChunkPage & { width?: number; height?: number; flags: Record<string, unknown>; errorCode?: string; tables?: PageResult["tables"] })[] = [];
+  const diag: Record<string, unknown> = { kind, extractor: "pdfjs-dist@5.4.296", ocrPagesUsed: 0, ocrBudget: config().OCR_MAX_PAGES };
+  let tables: ReturnType<typeof mergeContinuations> = [];
+
+  if (kind === "pdf") {
+    let doc;
+    try { doc = await openPdf(bytes, config().MAX_PAGES); }
+    catch (e: any) { throw new PermanentError(e.extractCode ?? "corrupt", e.message); }
+    try {
+      const results: PageResult[] = [];
+      const deadline = Date.now() + 5 * 60_000;
+      for (let n = 1; n <= doc.numPages; n++) {
+        if (signal?.aborted) throw new Error("aborted");
+        if (Date.now() > deadline) throw new PermanentError("parse_timeout", "PDF extraction exceeded the time limit");
+        results.push(await extractPage(doc, n)); await beat();
+      }
+      let ocrUsed = 0;
+      const todayOcr = await withTenantTx(ws, async (tx) => Number((await tx.query("SELECT coalesce(sum(units),0) n FROM usage_events WHERE kind='ocr_page' AND created_at > now() - interval '1 day'")).rows[0].n));
+      for (const r of results) {
+        if (!r.scanCandidate) continue;
+        if (ocrUsed >= config().OCR_MAX_PAGES) { r.mode = "unreadable"; r.errorCode = "ocr_budget_exceeded"; continue; }
+        if (todayOcr + ocrUsed >= DAILY_OCR_PAGES) { r.mode = "unreadable"; r.errorCode = "ocr_daily_quota"; continue; }
+        try {
+          const png = await renderPagePng(doc, r.pageNo);
+          let txt = "";
+          for (let attempt = 0; attempt < 2 && !txt; attempt++) {
+            try { txt = (await ocrPage(png, signal)).trim(); } catch (e) { if (!(e instanceof LlmError) || !e.retryable || attempt === 1) throw e; await new Promise((r2) => setTimeout(r2, 1500)); }
+          }
+          ocrUsed++; await beat();
+          if (txt.length < 10) { r.mode = "unreadable"; r.errorCode = "ocr_empty"; }
+          else { r.mode = "vision_ocr"; r.text = txt; r.lines = []; r.flags.ocr_provider = config().LLM_PROVIDER; }
+        } catch (e: any) { r.mode = "unreadable"; r.errorCode = e instanceof LlmError ? e.code : "ocr_failed"; }
+      }
+      diag.ocrPagesUsed = ocrUsed;
+      tables = mergeContinuations(results.map((r) => ({ pageNo: r.pageNo, tables: r.mode === "digital" ? r.tables : [], height: r.height })));
+      for (const r of results) {
+        if (INJECTION_RE.test(r.text)) r.flags.instruction_like_text = true;
+        pages.push({ pageNo: r.pageNo, mode: r.mode, text: r.text, lines: r.lines, width: r.width, height: r.height, flags: r.flags, errorCode: r.errorCode });
+      }
+    } finally { await doc.destroy(); }
+  } else {
+    const text = bytes.toString("utf8");
+    for (const p of textToPages(text)) pages.push({ ...p, flags: INJECTION_RE.test(p.text) ? { instruction_like_text: true } : {} });
+  }
+  if (!pages.length || pages.every((p) => p.mode === "unreadable" || !p.text.trim())) {
+    if (!tables.length) throw new PermanentError("no_readable_content", "No readable text was found in this document");
+  }
+
+  // 3) Chunk + embed outside any transaction (no DB locks held during provider calls)
+  const drafts = chunkDocument(pages, tables);
+  if (!drafts.length) throw new PermanentError("no_readable_content", "No indexable content was found in this document");
+  const embedInputs = drafts.map((d) => `${meta.display_name}${d.section ? ` — ${d.section}` : ""}\n${d.content}`);
+  const vectors: number[][] = [];
+  for (let i = 0; i < embedInputs.length; i += 64) { vectors.push(...(await embed(embedInputs.slice(i, i + 64), "doc", signal))); await beat(); }
+
+  // 4) Atomic publish guarded by fencing token
+  const unreadable = pages.filter((p) => p.mode === "unreadable").length;
+  const warnings: string[] = [];
+  if (unreadable) warnings.push(`${unreadable} page(s) could not be read and are NOT searchable`);
+  const hidden = pages.filter((p) => p.flags.hidden_text_without_image || p.flags.white_text_ops || p.flags.offpage_text_runs || p.flags.instruction_like_text).length;
+  if (hidden) warnings.push(`${hidden} page(s) contain hidden, off-page or instruction-like text (flagged, content kept as untrusted data)`);
+  const ready = unreadable || hidden ? "ready_with_warnings" : "ready";
+  const emodel = embeddingModel();
+
+  return withTenantTx(ws, async (tx) => {
+    const r = await tx.query("SELECT d.deleted_at, d.current_version_id, d.generation FROM documents d WHERE d.id = $1 FOR UPDATE", [meta.doc_id]);
+    const d = r.rows[0];
+    if (!d || d.deleted_at || d.current_version_id !== vid || d.generation !== job.generation) return "stale";
+    // idempotent: wipe any partial output from an earlier attempt of this same version
+    await tx.query("DELETE FROM document_chunks WHERE version_id=$1", [vid]);
+    await tx.query("DELETE FROM document_tables WHERE version_id=$1", [vid]);
+    await tx.query("DELETE FROM document_pages WHERE version_id=$1", [vid]);
+    for (const p of pages) {
+      await tx.query("INSERT INTO document_pages(workspace_id,version_id,page_no,mode,text,width,height,lines,flags,error_code) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+        [ws, vid, p.pageNo, p.mode, p.text, p.width ?? null, p.height ?? null, JSON.stringify(p.lines ?? []), JSON.stringify(p.flags), p.errorCode ?? null]);
+    }
+    const tableIds: string[] = [];
+    for (const [i, t] of tables.entries()) {
+      const tr = await tx.query("INSERT INTO document_tables(workspace_id,version_id,page_start,page_end,caption,header,rows,bbox,confidence,position) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id",
+        [ws, vid, t.page_start, t.page_end, t.caption ?? null, JSON.stringify(t.header), JSON.stringify(t.rows), JSON.stringify(t.bbox), t.confidence, i]);
+      tableIds.push(tr.rows[0].id);
+    }
+    for (const [i, c] of drafts.entries()) {
+      await tx.query(
+        `INSERT INTO document_chunks(workspace_id,document_id,version_id,ord,kind,page_start,page_end,section,content,table_id,bbox,embedding,embedding_model)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [ws, meta.doc_id, vid, i, c.kind, c.pageStart, c.pageEnd, c.section, c.content, c.tableIdx !== undefined ? tableIds[c.tableIdx] : null, c.bbox ? JSON.stringify(c.bbox) : null, pgvector.toSql(vectors[i]!), emodel]);
+    }
+    await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'embed',$2,$3)", [ws, drafts.length, JSON.stringify({ model: emodel })]);
+    if (diag.ocrPagesUsed) await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'ocr_page',$2,$3)", [ws, diag.ocrPagesUsed, JSON.stringify({ provider: config().LLM_PROVIDER })]);
+    await tx.query(
+      `UPDATE document_versions SET status=$2, page_count=$3, ready_at=now(), error_code=NULL, error_message=NULL,
+              diagnostics=$4 WHERE id=$1`,
+      [vid, ready, pages.length, JSON.stringify({ ...diag, warnings, chunks: drafts.length, tables: tables.length, embeddingModel: emodel })]);
+    await tx.query("UPDATE documents SET status=$2 WHERE id=$1", [meta.doc_id, ready]);
+    return "ok";
+  });
+}
+
+export async function markFailed(job: Job, code: string, message: string) {
+  if (job.kind !== "ingest" || !job.version_id) return;
+  await withTenantTx(job.workspace_id, async (tx) => {
+    const r = await tx.query("SELECT current_version_id, generation, deleted_at FROM documents WHERE id=$1 FOR UPDATE", [job.document_id]);
+    const d = r.rows[0];
+    await tx.query("UPDATE document_versions SET status='failed', error_code=$2, error_message=$3 WHERE id=$1 AND status IN ('processing','stored')", [job.version_id, code, message.slice(0, 300)]);
+    // Only the CURRENT generation may flip the document to failed. Never silently re-activate an older version.
+    if (d && !d.deleted_at && d.current_version_id === job.version_id && d.generation === job.generation) await tx.query("UPDATE documents SET status='failed' WHERE id=$1", [job.document_id]);
+  });
+}
+
+/** Deletion state machine step 5–8: purge storage + derived data + dependent answer text; verify; audit. Idempotent. */
+export async function processPurge(job: Job, beat: Beat) {
+  const ws = job.workspace_id;
+  const keys = await withTenantTx(ws, async (tx) => {
+    const r = await tx.query("SELECT deleted_at FROM documents WHERE id=$1", [job.document_id]);
+    if (!r.rows[0]?.deleted_at) throw new PermanentError("not_tombstoned", "refusing to purge a live document");
+    await tx.query("UPDATE documents SET purge_state='in_progress' WHERE id=$1", [job.document_id]);
+    const v = await tx.query("SELECT staging_key, object_key FROM document_versions WHERE document_id=$1", [job.document_id]);
+    return v.rows.flatMap((x) => [x.staging_key, x.object_key].filter(Boolean)) as string[];
+  });
+  let remaining = 0;
+  for (const k of keys) { if (!(await store.purgeKey(k))) remaining++; await beat(); }
+  if (remaining) throw new Error(`${remaining} object(s) still present after delete`);
+  await withTenantTx(ws, async (tx) => {
+    // Redact assistant answers that cited this document (whole answer: partial redaction cannot be guaranteed safe)
+    await tx.query(
+      `UPDATE messages SET content='[This answer was removed because it cited a document you deleted.]', snapshot=NULL, outcome='revoked', redacted_at=now()
+        WHERE id IN (SELECT message_id FROM message_citations WHERE document_id=$1)`, [job.document_id]);
+    await tx.query("DELETE FROM message_citations WHERE message_id IN (SELECT id FROM messages WHERE redacted_at IS NOT NULL) OR document_id=$1", [job.document_id]);
+    await tx.query("DELETE FROM document_chunks WHERE document_id=$1", [job.document_id]);
+    await tx.query("DELETE FROM document_versions WHERE document_id=$1", [job.document_id]); // cascades pages/tables
+    await tx.query("UPDATE documents SET purge_state='complete', display_name='[deleted]', name_key='', current_version_id=NULL, status='deleting' WHERE id=$1", [job.document_id]);
+    await tx.query("INSERT INTO audit_events(workspace_id,kind,meta) VALUES ($1,'document.purged',$2)", [ws, JSON.stringify({ document_id: job.document_id, objects: keys.length })]);
+  });
+}
+
+// ───────── Queue plumbing ─────────
+export async function claimJob(worker: string, leaseSeconds = 60): Promise<Job | null> {
+  const r = await getPool().query("SELECT * FROM queue_claim($1,$2)", [worker, leaseSeconds]);
+  return (r.rows[0] as Job) ?? null;
+}
+export async function runJob(job: Job, worker: string, leaseSeconds = 60) {
+  const ac = new AbortController();
+  const beat = async () => { const ok = (await getPool().query("SELECT queue_heartbeat($1,$2,$3) ok", [job.id, worker, leaseSeconds])).rows[0].ok; if (!ok) { ac.abort(); throw new Error("lease lost"); } };
+  const timer = setInterval(() => { beat().catch(() => {}); }, (leaseSeconds * 1000) / 3);
+  try {
+    if (job.kind === "ingest") await processIngest(job, beat, ac.signal); else await processPurge(job, beat);
+    await getPool().query("SELECT queue_complete($1,$2)", [job.id, worker]);
+  } catch (e: any) {
+    const permanent = e instanceof PermanentError;
+    const retryableLlm = e instanceof LlmError && e.retryable;
+    console.error(JSON.stringify({ level: "warn", msg: "job failed", job: job.id, kind: job.kind, attempt: job.attempts, code: e.code ?? e.name, permanent }));
+    if (permanent) await markFailed(job, e.code, e.message).catch(() => {});
+    const res = (await getPool().query("SELECT queue_fail($1,$2,$3,$4) r", [job.id, worker, `${e.code ?? e.name}: ${e.message}`, permanent])).rows[0].r;
+    if (res === "dead" && !permanent) await markFailed(job, "retries_exhausted", "Processing failed repeatedly; please retry the upload").catch(() => {});
+    void retryableLlm;
+  } finally { clearInterval(timer); }
+}
+
+export async function runWorkerLoop(worker: string, stop: AbortSignal, opts: { idleMs?: number } = {}) {
+  while (!stop.aborted) {
+    const job = await claimJob(worker).catch((e) => { console.error("claim failed", e.message); return null; });
+    if (!job) { await new Promise((r) => { const t = setTimeout(r, opts.idleMs ?? 2000); stop.addEventListener("abort", () => { clearTimeout(t); r(null); }, { once: true }); }); continue; }
+    await runJob(job, worker);
+  }
+}
+void withControlTx; void ({} as Tx);

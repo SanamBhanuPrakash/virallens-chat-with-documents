@@ -1,0 +1,152 @@
+import { randomBytes } from "node:crypto";
+import { config } from "./config.js";
+import { getPool, withTenantTx } from "./db/index.js";
+import { rateHit, type Principal } from "./auth.js";
+import * as store from "./storage.js";
+import { sha256hex, sniffKind } from "./ingest.js";
+
+export class AppError extends Error { constructor(public status: number, public code: string, msg: string, public extra?: unknown) { super(msg); } }
+
+const ALLOWED_EXT = ["pdf", "txt", "md", "markdown"];
+export function sanitizeFilename(raw: string): string {
+  const base = raw.normalize("NFC").split(/[\\/]/).pop() ?? "";
+  return base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
+}
+export const nameKey = (display: string) => display.normalize("NFC").toLowerCase();
+const MIME: Record<string, string> = { pdf: "application/pdf", txt: "text/plain", md: "text/markdown", markdown: "text/markdown" };
+
+export type IntentInput = { filename: string; size: number; sha256: string; mode: "auto" | "new" | "replace"; targetDocumentId?: string; expectedGeneration?: number };
+
+export async function createUploadIntent(p: Principal, input: IntentInput) {
+  const c = config();
+  const filename = sanitizeFilename(input.filename);
+  const ext = filename.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
+  if (!filename || !ALLOWED_EXT.includes(ext)) throw new AppError(415, "unsupported_type", "Only PDF, TXT and Markdown files are supported.");
+  if (!(input.size > 0) || input.size > c.MAX_UPLOAD_BYTES) throw new AppError(413, "too_large", `Files must be between 1 byte and ${Math.floor(c.MAX_UPLOAD_BYTES / 1048576)} MB.`);
+  if (!/^[0-9a-f]{64}$/.test(input.sha256)) throw new AppError(400, "bad_checksum", "sha256 must be 64 hex characters.");
+  if ((await rateHit(`upload:${p.userId}`, 86400)) > c.DAILY_UPLOAD_LIMIT) throw new AppError(429, "daily_upload_limit", "Daily upload limit reached.");
+
+  const key = nameKey(filename);
+  const res = await withTenantTx(p.workspaceId, async (tx) => {
+    await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${p.workspaceId}:${key}`]);
+    const lim = await tx.query("SELECT (SELECT count(*) FROM documents WHERE deleted_at IS NULL) docs, (SELECT coalesce(sum(size_bytes),0) FROM document_versions WHERE status IN ('stored','processing','ready','ready_with_warnings','superseded')) bytes");
+    const ws = (await getPool().query("SELECT max_docs, max_storage_bytes FROM workspaces WHERE id=$1", [p.workspaceId])).rows[0];
+    if (input.mode !== "replace" && Number(lim.rows[0].docs) >= ws.max_docs) throw new AppError(403, "doc_quota", `Document limit (${ws.max_docs}) reached. Delete something first.`);
+    if (Number(lim.rows[0].bytes) + input.size > Number(ws.max_storage_bytes)) throw new AppError(403, "storage_quota", "Storage quota reached.");
+
+    let docId: string; let versionNo = 1;
+    if (input.mode === "replace") {
+      if (!input.targetDocumentId) throw new AppError(400, "target_required", "Choose which document to replace.");
+      const d = (await tx.query("SELECT id, generation, status FROM documents WHERE id=$1 AND deleted_at IS NULL FOR UPDATE", [input.targetDocumentId])).rows[0];
+      if (!d) throw new AppError(404, "not_found", "Document not found.");
+      if (input.expectedGeneration !== undefined && d.generation !== input.expectedGeneration) throw new AppError(409, "stale_generation", "This document changed since you opened it. Refresh and try again.");
+      docId = d.id;
+      versionNo = Number((await tx.query("SELECT coalesce(max(version_no),0)+1 n FROM document_versions WHERE document_id=$1", [docId])).rows[0].n);
+    } else {
+      if (input.mode === "auto") {
+        const dup = await tx.query(
+          `SELECT d.id, d.display_name, d.generation, d.status, (SELECT version_no FROM document_versions v WHERE v.id=d.current_version_id) AS version_no
+             FROM documents d WHERE d.deleted_at IS NULL AND d.name_key=$1 AND d.current_version_id IS NOT NULL ORDER BY d.created_at`, [key]);
+        if (dup.rowCount) return { conflict: dup.rows.map((r) => ({ documentId: r.id, name: r.display_name, versionNo: r.version_no, generation: r.generation, status: r.status })) };
+      }
+      docId = (await tx.query("INSERT INTO documents(workspace_id, display_name, name_key) VALUES ($1,$2,$3) RETURNING id", [p.workspaceId, filename, key])).rows[0].id;
+    }
+    const versionId = (await tx.query("SELECT gen_random_uuid() id")).rows[0].id as string;
+    const staging = store.stagingKey(p.workspaceId, versionId, randomBytes(12).toString("hex"));
+    const ttl = 300;
+    await tx.query(
+      `INSERT INTO document_versions(id,workspace_id,document_id,version_no,staging_key,original_filename,mime,expected_size,expected_sha256,intent_expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, now() + ($10 || ' seconds')::interval)`,
+      [versionId, p.workspaceId, docId, versionNo, staging, filename, MIME[ext], input.size, input.sha256, String(ttl)]);
+    return { docId, versionId, versionNo, staging, ttl, mime: MIME[ext]! };
+  });
+  if ("conflict" in res) return { conflict: res.conflict, name: filename };
+  const signed = await store.presignPut(res.staging, input.size, res.mime, input.sha256, res.ttl);
+  return { documentId: res.docId, versionId: res.versionId, versionNo: res.versionNo, upload: { method: "PUT" as const, url: signed.url, headers: signed.headers, expiresInSeconds: res.ttl } };
+}
+
+/** Verify the staged bytes, FREEZE them into a server-owned immutable key, then cut over atomically. Idempotent. */
+export async function finalizeVersion(p: Principal, documentId: string, versionId: string) {
+  const v = await withTenantTx(p.workspaceId, async (tx) => (await tx.query(
+    `SELECT v.*, d.generation AS doc_gen, d.deleted_at FROM document_versions v JOIN documents d ON d.id=v.document_id WHERE v.id=$1 AND v.document_id=$2`, [versionId, documentId])).rows[0]);
+  if (!v || v.deleted_at) throw new AppError(404, "not_found", "Upload not found.");
+  if (v.status !== "uploading") return { documentId, versionId, status: v.status, versionNo: v.version_no, idempotent: true };
+  if (new Date(v.intent_expires_at) < new Date(Date.now() - 60_000)) { await rejectVersion(p, v, "intent_expired", "The upload window expired. Please try again."); throw new AppError(410, "intent_expired", "The upload window expired. Please try again."); }
+
+  const h = await store.head(v.staging_key);
+  if (!h) throw new AppError(409, "object_missing", "The file bytes were not found in storage. Retry the upload.");
+  const c = config();
+  if (h.size !== Number(v.expected_size) || h.size > c.MAX_UPLOAD_BYTES) { await rejectVersion(p, v, "size_mismatch", "Uploaded size did not match."); throw new AppError(422, "size_mismatch", "Uploaded size did not match what was declared."); }
+  const bytes = await store.getBytes(v.staging_key);
+  if (sha256hex(bytes) !== v.expected_sha256) { await rejectVersion(p, v, "checksum_mismatch", "Checksum mismatch."); throw new AppError(422, "checksum_mismatch", "Uploaded bytes did not match the declared checksum."); }
+  if (!sniffKind(bytes, v.original_filename)) { await rejectVersion(p, v, "bad_magic", "Content does not match file type."); throw new AppError(415, "content_mismatch", "The file content does not match its type (or is not valid text)."); }
+
+  const final = store.objectKey(p.workspaceId, documentId, versionId);
+  await store.putBytes(final, bytes, v.mime);               // frozen copy: later reuse of the presigned URL cannot alter it
+  const out = await withTenantTx(p.workspaceId, async (tx) => {
+    const d = (await tx.query("SELECT id, generation, current_version_id, deleted_at FROM documents WHERE id=$1 FOR UPDATE", [documentId])).rows[0];
+    const cur = (await tx.query("SELECT status FROM document_versions WHERE id=$1 FOR UPDATE", [versionId])).rows[0];
+    if (!d || d.deleted_at) throw new AppError(404, "not_found", "Document was deleted.");
+    if (cur.status !== "uploading") return { status: cur.status, versionNo: v.version_no, idempotent: true };
+    const gen = d.generation + 1;
+    if (d.current_version_id) await tx.query("UPDATE document_versions SET status='superseded' WHERE id=$1 AND status NOT IN ('rejected')", [d.current_version_id]);
+    await tx.query("UPDATE document_versions SET status='stored', object_key=$2, size_bytes=$3, sha256=$4, generation=$5, finalized_at=now() WHERE id=$1", [versionId, final, h.size, v.expected_sha256, gen]);
+    await tx.query("UPDATE documents SET current_version_id=$2, generation=$3, status='processing', display_name=$4 WHERE id=$1", [documentId, versionId, gen, v.original_filename]);
+    await tx.query("SELECT queue_enqueue('ingest',$1,$2,$3,$4)", [p.workspaceId, documentId, versionId, gen]);
+    await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'upload',1,$2)", [p.workspaceId, JSON.stringify({ bytes: h.size })]);
+    return { status: "stored", versionNo: v.version_no, idempotent: false };
+  });
+  store.purgeKey(v.staging_key).catch(() => {});
+  return { documentId, versionId, ...out };
+}
+async function rejectVersion(p: Principal, v: any, code: string, msg: string) {
+  await withTenantTx(p.workspaceId, async (tx) => {
+    await tx.query("UPDATE document_versions SET status='rejected', error_code=$2, error_message=$3 WHERE id=$1", [v.id, code, msg]);
+    const d = (await tx.query("SELECT current_version_id FROM documents WHERE id=$1", [v.document_id])).rows[0];
+    if (d && !d.current_version_id) await tx.query("DELETE FROM documents WHERE id=$1", [v.document_id]); // shell never had content
+  });
+  store.purgeKey(v.staging_key).catch(() => {});
+}
+
+export async function listDocuments(p: Principal) {
+  return withTenantTx(p.workspaceId, async (tx) => (await tx.query(
+    `SELECT d.id, d.display_name, d.status, d.generation, d.collection_id, d.created_at, d.purge_state, d.current_version_id,
+            v.version_no, v.page_count, v.size_bytes, v.error_code, v.error_message, v.diagnostics,
+            (SELECT count(*) FROM document_versions x WHERE x.document_id=d.id AND x.status <> 'rejected') AS version_count
+       FROM documents d LEFT JOIN document_versions v ON v.id = d.current_version_id
+      WHERE d.deleted_at IS NULL AND (d.current_version_id IS NOT NULL) ORDER BY d.created_at DESC`)).rows);
+}
+export async function getDocument(p: Principal, id: string) {
+  return withTenantTx(p.workspaceId, async (tx) => {
+    const d = (await tx.query("SELECT id, display_name, status, generation, collection_id, created_at, current_version_id FROM documents WHERE id=$1 AND deleted_at IS NULL", [id])).rows[0];
+    if (!d) throw new AppError(404, "not_found", "Document not found.");
+    const versions = (await tx.query("SELECT id, version_no, status, size_bytes, page_count, error_code, error_message, created_at, ready_at, diagnostics, generation, original_filename FROM document_versions WHERE document_id=$1 AND status <> 'rejected' ORDER BY version_no DESC", [id])).rows;
+    const pages = (await tx.query("SELECT page_no, mode, error_code, flags, char_length(text) AS chars FROM document_pages WHERE version_id=$1 ORDER BY page_no", [d.current_version_id])).rows;
+    const tables = (await tx.query("SELECT id, page_start, page_end, caption, header, rows, confidence FROM document_tables WHERE version_id=$1 ORDER BY position", [d.current_version_id])).rows;
+    return { ...d, versions, pages, tables };
+  });
+}
+export async function sourceUrl(p: Principal, documentId: string, versionId?: string) {
+  const r = await withTenantTx(p.workspaceId, async (tx) => (await tx.query(
+    `SELECT v.object_key, v.mime, v.status, v.original_filename FROM documents d JOIN document_versions v ON v.document_id=d.id
+      WHERE d.id=$1 AND d.deleted_at IS NULL AND v.id = coalesce($2::uuid, d.current_version_id)`, [documentId, versionId ?? null])).rows[0]);
+  if (!r?.object_key) throw new AppError(404, "not_found", "Source not available.");
+  return { url: await store.presignGet(r.object_key, 60), mime: r.mime, name: r.original_filename, expiresInSeconds: 60 };
+}
+export async function getPageText(p: Principal, documentId: string, versionId: string, pageNo: number) {
+  return withTenantTx(p.workspaceId, async (tx) => (await tx.query(
+    `SELECT pg.page_no, pg.mode, pg.text, pg.width, pg.height, pg.flags FROM document_pages pg JOIN document_versions v ON v.id=pg.version_id JOIN documents d ON d.id=v.document_id
+      WHERE d.id=$1 AND d.deleted_at IS NULL AND v.id=$2 AND pg.page_no=$3`, [documentId, versionId, pageNo])).rows[0]);
+}
+/** Step 1–4 of deletion: authorize + tombstone + fence + enqueue purge, all in one commit. After it, nothing can read the document. */
+export async function deleteDocument(p: Principal, id: string) {
+  return withTenantTx(p.workspaceId, async (tx) => {
+    const d = (await tx.query("SELECT id, generation, deleted_at FROM documents WHERE id=$1 FOR UPDATE", [id])).rows[0];
+    if (!d) throw new AppError(404, "not_found", "Document not found.");
+    if (d.deleted_at) return { status: "already_deleted" };
+    await tx.query("UPDATE documents SET deleted_at=now(), status='deleting', purge_state='pending', generation=generation+1 WHERE id=$1", [id]);
+    await tx.query("SELECT queue_enqueue('purge',$1,$2,NULL,0)", [p.workspaceId, id]);
+    await tx.query("INSERT INTO audit_events(workspace_id,kind,meta) VALUES ($1,'document.deleted',$2)", [p.workspaceId, JSON.stringify({ document_id: id })]);
+    return { status: "access_revoked", purge: "pending" };
+  });
+}
