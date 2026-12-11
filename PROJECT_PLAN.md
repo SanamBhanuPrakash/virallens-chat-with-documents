@@ -1,16 +1,14 @@
 # Plan and status
 
-| # | Milestone | Status |
-|---|---|---|
-| 1 | Monorepo, compose, schema + FORCE RLS, queue fns | done |
-| 2 | Auth, presigned upload → finalize (immutable copy), worker, PDF/TXT/MD extraction, tables, chunking | done |
-| 3 | Hybrid retrieval (dense/FTS/trigram, RRF, doc cap), condenser, SSE tickets, streamed draft, verified citations | done (verified with mock LLM only) |
-| 4 | Versions (replace prompt + button, fencing), deletion + purge | done |
-| 5 | UI: auth, library, uploads, collision dialog, chat, evidence page highlight, diagnostics, tables, versions, settings, usage | done (desktop + mobile inspected; tablet not) |
-| 6 | Tests: unit, real-Postgres RLS/queue, extraction fixtures, proxy, SSE; smoke + eval scripts | done (37 tests) |
-| 7 | **Real provider run** (answers, embeddings, OCR) | **blocked: needs an API key** |
-| 8 | **Deploy**: GitHub push, Vercel (web), Render (api+worker+Postgres), R2/S3 | **blocked: needs accounts/credentials + owner go-ahead** |
-| 9 | Demo video | not started (needs deployed or local real-provider run) |
-| 10 | P1: deterministic table math, collections UI (create/scope), version diff/rollback, export, email verification | not started |
-
-Next exact steps: (a) set `GEMINI_API_KEY` or `OPENAI_API_KEY`, rerun `scripts/smoke.mjs` + `scripts/eval.mjs`, upload a scanned PDF to exercise OCR; (b) create the GitHub repo and push; (c) provision Render Postgres/API/worker (see `render.yaml`) and a bucket; (d) Vercel project for `apps/web` with `API_ORIGIN`, `PROXY_SECRET`, `APP_ORIGIN`, `NEXT_PUBLIC_API_DIRECT_ORIGIN`, `NEXT_PUBLIC_S3_ORIGIN`; (e) verify Render ingress hop count, bucket CORS, SSE through the deployed path.
+| Milestone | Status |
+|---|---|
+| Schema, FORCE RLS, queue functions, migrations 001–004 | done |
+| Auth (scrypt N=2^17), direct upload → finalize, worker, PDF/TXT/MD extraction, OCR, tables, chunking | done |
+| Hybrid retrieval, condenser, SSE tickets, streamed draft, verified citations, repair pass | done, verified with real Groq + Gemini |
+| Versions, fencing, deletion and purge | done, tested incl. races |
+| UI: landing, library with real thumbnails and progress, chat, evidence desk with Lens, palette, dialogs, themes, toasts, cold-start banner, tablet layout | done |
+| Real-model evaluation, index benchmark, 58 tests | done |
+| Public-repo privacy scrub (history rewritten locally, nothing pushed) | done |
+| **Deploy** (GitHub, R2, Render, Vercel) | **pending: needs accounts and your go-ahead** |
+| Demo video | pending (script ready) |
+| Next features: deterministic table arithmetic with cell citations, version diff and rollback, account export/deletion, email verification, reranking, accessibility audit | not started |

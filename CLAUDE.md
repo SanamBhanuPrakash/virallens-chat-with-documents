@@ -16,5 +16,8 @@ Product: private "chat with your documents". A wrong answer is worse than no ans
 5. Deletion = tombstone transaction (access revoked) → purge job (objects, chunks, redact answers that cited it) → audit.
 6. No secrets in the repo. Never log document text, prompts, cookies, tickets or presigned URLs.
 
+## AI providers
+Generation: Groq (`openai/gpt-oss-120b`) with Gemini `gemini-3.5-flash-lite` as fallback; embeddings: `gemini-embedding-2` (768-d, normalised); OCR: Gemini. Model ids come from each provider's live /models endpoint, never from memory. Retrieval only compares vectors from the active embedding model. Keys live in .env / provider dashboards only; never in the web app.
+
 ## Commands
-`docker compose up -d` · `pnpm install` · `pnpm migrate` · `pnpm init:storage` · `pnpm dev:api` · `pnpm dev:worker` · `pnpm dev:web` · `pnpm test` · `node scripts/smoke.mjs`
+`docker compose up -d` · `pnpm install` · `pnpm setup` · `pnpm dev` · `pnpm test` · `pnpm reindex` · `node scripts/smoke.mjs` · `node scripts/eval.mjs`

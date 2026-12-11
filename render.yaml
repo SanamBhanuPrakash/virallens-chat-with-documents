@@ -17,7 +17,7 @@ services:
       - { key: NODE_VERSION, value: "22" }
       - { key: NODE_ENV, value: production }
       - { key: COOKIE_SECURE, value: "true" }
-      - { key: DATABASE_OWNER_URL, fromDatabase: { name: virallens-db, property: connectionString } }
+      - { key: DATABASE_ADMIN_URL, fromDatabase: { name: virallens-db, property: connectionString } }   # migrations only (see docs/DEPLOYMENT.md)
       - { key: DATABASE_APP_URL, sync: false }     # postgres://vl_app:<APP_DB_PASSWORD>@<internal-host>/virallens
       - { key: APP_DB_PASSWORD, sync: false }
       - { key: S3_INTERNAL_ENDPOINT, sync: false }
@@ -29,11 +29,11 @@ services:
       - { key: S3_FORCE_PATH_STYLE, value: "false" }
       - { key: WEB_ORIGIN, sync: false }           # exact Vercel origin, e.g. https://virallens.vercel.app
       - { key: PROXY_SECRET, sync: false }         # same value as on Vercel
-      - { key: LLM_PROVIDER, sync: false }
-      - { key: LLM_MODEL, sync: false }
-      - { key: EMBEDDING_PROVIDER, sync: false }
-      - { key: ANTHROPIC_API_KEY, sync: false }
-      - { key: OPENAI_API_KEY, sync: false }
+      - { key: LLM_PROVIDER, value: groq }
+      - { key: LLM_FALLBACK, value: gemini }
+      - { key: EMBEDDING_PROVIDER, value: gemini }
+      - { key: OCR_PROVIDER, value: gemini }
+      - { key: GROQ_API_KEY, sync: false }   # backend only; never set on Vercel
       - { key: GEMINI_API_KEY, sync: false }
       - { key: ENABLE_EMBEDDED_WORKER, value: "false" }
   - type: worker

@@ -1,0 +1,37 @@
+pgvector 1.0.0; seeding 6000 chunks in 12 documents…
+
+[EXACT filtered kNN, 3 versions (1500 eligible chunks): MATERIALIZED CTE]
+  execution 27.6 ms · planning 0.5 ms · shared hit 8492 read 2226
+  plan: Limit → Seq Scan → Sort → CTE Scan
+
+[HNSW kNN, all 12 versions (6000 chunks) with hnsw.iterative_scan=strict_order]
+  execution 47.6 ms · planning 0.4 ms · shared hit 35483 read 2232
+  plan: Limit → Sort → Seq Scan
+
+[HNSW kNN, SELECTIVE filter (1 of 12 versions) with iterative scan: must still return 40 rows]
+  execution 2.1 ms · planning 0.2 ms · shared hit 1538 read 4
+  plan: Limit → Sort → Bitmap Heap Scan → Bitmap Index Scan:chunks_version_idx
+  WITHOUT iterative scan, selective filter returns 40/40 rows (the under-return the exact path and iterative scan exist to avoid)
+
+[pg_trgm identifier lookup, planner default (small table: seq scan is cheaper)]
+  execution 14.1 ms · planning 0.2 ms · shared hit 1110 read 605
+  plan: Limit → Seq Scan
+
+[pg_trgm identifier lookup, enable_seqscan=off (proves the GIN trigram index applies)]
+  execution 7.9 ms · planning 0.1 ms · shared hit 432 read 4
+  plan: Limit → Index Scan:chunks_ws_idx
+
+[full-text, enable_seqscan=off (proves the GIN tsvector index applies)]
+  execution 0.1 ms · planning 0.1 ms · shared hit 18 read 0
+  plan: Limit → Index Scan:chunks_ws_idx
+
+[full-text (OR query), planner default]
+  execution 6.9 ms · planning 0.1 ms · shared hit 1718 read 0
+  plan: Limit → Sort → Seq Scan
+HNSW ef_search=40: recall@10 vs exact 22.5%  ·  avg 54.8 
+HNSW ef_search=100: recall@10 vs exact 42.0%  ·  avg 58.1 
+HNSW ef_search=200: recall@10 vs exact 59.5%  ·  avg 59.2 
+HNSW ef_search=400: recall@10 vs exact 82.0%  ·  avg 67.8 
+(planner forced onto the HNSW index so this measures HNSW itself, not a plan flip to exact sort; random 768-d vectors have no cluster structure, so this is a worst case for ANN; real embeddings recall better, which is why exact search is the default below the threshold)
+
+benchmark workspace removed

@@ -1,55 +1,75 @@
 # ViralLens
 
-Upload your own documents, ask questions in plain language, and **check every answer against the original page**. A wrong answer is worse than no answer, so the product's job is as much to refuse and to show its evidence as it is to answer.
+Ask questions of your own documents and **check every answer against the original page**. A wrong answer is worse than no answer, so the product's job is as much to refuse and to show its evidence as it is to answer.
 
-> **Status (read this first).** The full pipeline is built and verified locally (signup → direct-to-storage upload → TypeScript PDF extraction → hybrid retrieval → streamed answer → server-verified citations → version replacement → hard delete). Real-LLM answer quality, vision OCR, and the Vercel/Render deployment are **not yet verified**: they need provider keys and hosting accounts. Exact status per item: [docs/VERIFICATION_STATUS.md](docs/VERIFICATION_STATUS.md). Without keys the app runs a clearly labelled **development mode** (built-in extractive test model + hashed-keyword embeddings); the UI says so.
+![ViralLens landing page](docs/screenshots/landing.png)
 
-## Run it (one command for infra, three for the apps)
+> **Status.** Built and verified locally against real providers (Groq for answers, Gemini for embeddings and scanned-page OCR). **Not yet deployed** (needs hosting accounts and your go-ahead); deployment steps are in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Exactly what was and wasn't verified: [docs/VERIFICATION_STATUS.md](docs/VERIFICATION_STATUS.md).
+
+| Measured on a real model (26 questions, 8 documents) | |
+|---|---|
+| Correct answers (incl. paraphrase, follow-ups, conflicting sources, tables, a scanned page, two unseen real PDFs) | **21 / 21** |
+| Questions the documents can't answer → refused | **5 / 5** |
+| Valid, verified citations on answered questions | **21 / 21** |
+| Chunks from a superseded version after replacing it · chunks seen by another user | **0 · 0** |
+| Answer latency p50 / p95 (Groq `gpt-oss-120b`, end to end) | **2.5 s / 5.6 s** |
+
+Read [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md) before trusting these: the corpus is small, the author wrote the questions, and the first run scored 17/21; its failures were two real bugs (fixed and logged), after which it reached 21/21.
+
+## Run it
 
 Requirements: Node 22+, pnpm 10, Docker.
 ```bash
-cp .env.example .env            # local dev defaults only; no real secrets in the repo
-docker compose up -d            # Postgres 17 + pgvector, and S3-compatible storage (RustFS)
-pnpm install && pnpm migrate && pnpm init:storage
-pnpm dev:api & pnpm dev:worker & pnpm dev:web      # http://localhost:3000
+cp .env.example .env                 # local defaults; add GROQ_API_KEY / GEMINI_API_KEY for real answers (never commit .env)
+docker compose up -d                 # Postgres 17 + pgvector, S3-compatible storage
+pnpm install && pnpm setup           # migrations + bucket/CORS
+pnpm dev                             # API + worker + web → http://localhost:3000
 ```
-Real answers need a provider. Set in `.env`: `LLM_PROVIDER=anthropic|openai|gemini` + its key, and `EMBEDDING_PROVIDER=openai|gemini`. Gemini alone (one key) covers generation, embeddings and OCR. **Changing the embedding model requires re-indexing**; vectors from different models are never mixed in one index.
+Without keys the app runs a clearly labelled development mode (an extractive test model and keyword-hash embeddings; the UI says so). In the app, **“Load sample documents”** gives you a contract, a report and a policy to try immediately, plus a revised contract (same name → the version prompt) and a hidden-text test document from the command palette (`Ctrl/⌘ K`).
 
-Tests: `pnpm test` (unit + real-Postgres RLS/queue tests + web). End-to-end: `node scripts/smoke.mjs` and `node scripts/eval.mjs` against a running stack. Synthetic fixtures are in `fixtures/` (`pnpm --filter @virallens/core exec tsx src/scripts/make-fixtures.ts` regenerates them).
+Providers (`.env`): `LLM_PROVIDER=groq|gemini|anthropic|openai`, `LLM_FALLBACK` (answers if the primary fails before producing text), `EMBEDDING_PROVIDER=gemini|openai`, `OCR_PROVIDER=gemini|anthropic|openai`. Model ids were checked against each provider's live `/models` endpoint; `gemini-3.8-flash` exists but measured 74 s to first token, so the defaults are Groq `openai/gpt-oss-120b` (0.8 s) and Gemini `gemini-3.5-flash-lite` (1.2 s). Changing the embedding model never mixes vector spaces: retrieval only compares vectors from the current model, and `pnpm reindex` migrates the rest.
+
+Tests: `pnpm test` (58: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, extraction fixtures, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
 
 ## How it works
 
 ```
 Browser ──JSON──▶ Next.js /api/v1/* proxy (Vercel) ──X-Proxy-Secret──▶ Express API (Render) ──▶ Postgres + pgvector (RLS)
-   │                                                                        ▲  └─ queue fns ─▶ Worker (TS) ─▶ pdf.js, OCR, embeddings
-   ├──PUT file bytes (presigned)───────────────────────────────▶ private S3/R2 bucket ◀── API/worker (immutable copy)
+   │                                                                        ▲  └─ queue fns ─▶ Worker (TS) ─▶ pdf.js · OCR · embeddings
+   ├──PUT file bytes (presigned, checksum-bound)───────────────▶ private S3/R2 bucket ◀── API/worker (immutable copy)
    └──fetch() SSE + one-time ticket (Authorization header)──────▶ Express API (never through Vercel)
 ```
-1. **Upload.** The browser asks for an *upload intent*, hashes the file (SHA-256), PUTs the bytes straight to the private bucket (the checksum, length and type are part of the signed request), then calls *finalize*. Finalize re-reads the object, re-checks size/hash/magic bytes, and copies it to a **server-owned immutable key**; the worker only ever reads that copy, because a presigned URL can be replayed until it expires.
-2. **Read.** The worker (a separate TypeScript process, Postgres-backed queue with leases, backoff and dead-lettering) extracts each PDF page with pdf.js: coordinate-based reading order with column detection, geometric table reconstruction (header repeated on every table chunk, multi-page tables merged), and detection of invisible (`Tr=3`) text, off-page text and white text. Scanned pages (<30 characters plus a page-sized image) go to a bounded vision-OCR adapter (max 15 pages per document, disclosed per page). Every page is labelled `digital`, `vision_ocr` or `unreadable`, and shown in the document's diagnostics. TXT and Markdown are supported; DOCX/CSV/XLSX are deliberately not.
-3. **Retrieve.** Dense (pgvector, exact filtered search below 5,000 chunks, HNSW above), full-text, and trigram/identifier matching are fused with Reciprocal Rank Fusion, with a per-document cap so one long PDF can't crowd out another. A query condenser resolves "what about that one?" follow-ups.
-4. **Answer + verify.** The model sees opaque evidence tags (`[E1]`…). Its draft streams to the browser labelled *Draft, not yet verified*. When it finishes, the server checks every tag against the exact retrieval snapshot, that each number appears in the cited text, that most content words do, and re-checks (under row locks) that each cited document is still current and not deleted. Unsupported sentences are removed; a fabricated tag withholds the whole answer. Only then is the answer saved and `citations_verified` sent. These checks prove *provenance and grounding*, not semantic entailment, so the UI always lets you open the highlighted page.
-5. **Versions.** "Upload new version" on any document, plus a prompt when you upload a same-named file. The old version stops being eligible at the moment the new bytes are accepted (not when the intent is created), and an old worker cannot publish over a newer generation.
-6. **Delete.** One transaction tombstones the document (access is revoked at commit), then a job deletes the objects, text, vectors and tables, and removes any saved answer that quoted it; the purge is verified against storage before it is marked complete.
+1. **Upload.** Intent → direct PUT to private storage (checksum, length and type are in the signed request) → finalize. Finalize re-hashes, checks magic bytes and copies to a **server-owned immutable key**; the worker reads only that copy, because a presigned URL can be replayed until it expires.
+2. **Read.** A separate TypeScript worker (Postgres queue: leases, heartbeats, backoff, dead-letter) extracts each page with pdf.js: column-aware reading order, geometric tables with a precision gate (header repeated on every table chunk, multi-page tables merged), and detection of invisible `Tr=3`, off-page and white text. Scanned pages go to bounded vision OCR (max 15 per document), and every page is labelled `digital`, `vision_ocr` or `unreadable`. A thumbnail and three starter questions are generated per document. Progress shown in the library is the worker's real stage and count.
+3. **Retrieve.** Dense (pgvector; exact filtered search below 5,000 chunks, HNSW above), full-text and trigram/identifier matching, fused with RRF, with a per-document cap so one long PDF can't crowd out another. A condenser resolves follow-ups like “and what about flights?”.
+4. **Answer and verify.** The model sees opaque evidence tags. Its draft streams labelled *Draft, not yet verified*. The server then checks every tag against the exact retrieval snapshot, that each number's **value** appears in the cited text (`$1.2M` = `1,200,000`, “thirty” = `30`, “forty” ≠ `30`), and uses semantic similarity to rescue correct paraphrases; unsupported sentences are removed and a fabricated tag withholds the answer. If the first draft fails, it is regenerated **once**; only then is the answer withheld. Finally a locked, live re-check confirms every cited document is still current and not deleted, and the answer and its citations commit atomically.
+5. **See the evidence.** One click opens the original page with the cited line highlighted and a magnified “Lens” crop, on a dark reading desk.
+6. **Versions and deletion.** “Upload new version” plus a same-name prompt; the old version stops being used the moment the new bytes are accepted, and a stale worker cannot publish over a newer generation. Delete revokes access in one transaction, then purges objects, text, vectors and any saved answer that quoted it, and verifies it.
+
+Design rationale and the motion system: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Decisions and trade-offs
-
-- **Postgres does everything** (vectors, full-text, trigram, queue, rate limits): one system to run and secure, row-level security on every tenant table (`ENABLE` + `FORCE`, non-owner `NOBYPASSRLS` app role). Trade-off: no dedicated vector DB; fine to the low millions of chunks.
-- **No streaming-then-trust.** Streaming raw model output as the final answer would let unverified text look verified; the draft is visibly provisional.
-- **Same-origin proxy + direct SSE.** Cookies stay host-only on the app origin; the long-lived stream bypasses Vercel with a single-use 30-second ticket in a header (never a URL).
-- **Honest degradation.** Unreadable pages, hidden text and dev mode are surfaced in the UI, and an answer cannot claim "not in the document" when pages were unreadable.
+- **Postgres does everything** (vectors, full-text, trigram, queue, rate limits). One system to secure; `ENABLE`+`FORCE` row-level security on every tenant table with a non-owner `NOBYPASSRLS` role. Trade-off: no dedicated vector database; fine to the low millions of chunks.
+- **Provenance, not entailment.** The checks prove that a claim cites a real, current passage and that its numbers match; they cannot prove a paraphrase means the same thing. So the UI makes the source one click away and flags paraphrased sentences.
+- **Honest free-tier engineering.** Gemini's free embedding quota is about 100 inputs a minute (measured), so ingestion is paced with retry-after handling and shows real progress instead of hanging.
+- **Fallback over failure.** If Groq fails before producing text, Gemini answers.
 
 ## Not built, and why
-DOCX/CSV/XLSX (no reliable page provenance in the time), collaboration/sharing and SSO (single-user workspaces keep the privacy model simple), **deterministic table arithmetic** (the model is told not to calculate; a decimal-safe calculator with a cell-level trace is the first P1 item), reranking, email verification and password reset (needs an email provider), version diff, account export/deletion, malware scanning (not claimed).
+DOCX/CSV/XLSX (no reliable page provenance in the time), sharing and SSO, **deterministic table arithmetic** (the model is told not to calculate; a decimal-safe calculator with a cell-level trace is the next item), reranking, email verification and password reset (needs an email provider), version diff, account export, malware scanning (not claimed).
 
 ## Biggest risks
-1. **Semantic support is unproven.** The deterministic checks catch fabricated sources and wrong numbers, not a subtly wrong paraphrase. Measured answer correctness needs a real model and a labelled set.
-2. **White or tiny text** can't always be told from a legitimate design; it is flagged, not removed.
-3. **Vision OCR sends page images to a third party** (disclosed in Account → privacy); OCR output is probabilistic.
-4. **Cost abuse on a public URL**: per-user daily limits, OCR/page caps and an `AI_KILL_SWITCH` exist; provider-side budgets must also be set.
-5. **Backups/provider retention** outlast deletion; stated, not hidden.
+1. **Semantic support is unproven**: a subtly wrong paraphrase with a correct citation can pass.
+2. **Table recall on real PDFs is imperfect**: on the Transformer paper the detector finds 2 tables and misses the multi-row-header BLEU table (its text is still searchable as prose). Precision was fixed after a real-PDF run showed 14 false tables.
+3. **White or tiny text** can't always be told from design; it is flagged, not removed.
+4. **Third-party processing.** Passages go to Groq and Gemini; scanned pages go to Gemini as images. Free-tier terms may allow provider use of data, so don't upload sensitive documents to a free-tier demo; a paid tier is required for real confidentiality.
+5. **Cost abuse on a public URL**: per-user daily limits, OCR/page caps and an `AI_KILL_SWITCH` exist; set provider-side budgets too.
 
 ## Demo limits
-25 MB and 300 pages per file, 50 documents / 500 MB per workspace, 40 uploads and 200 questions per day per user (all configurable).
+25 MB and 300 pages per file, 50 documents / 500 MB per workspace, 40 uploads and 200 questions per day per user (configurable).
 
-More: [CLAUDE.md](CLAUDE.md) (AI setup) · [docs/AI_MISTAKES_LOG.md](docs/AI_MISTAKES_LOG.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY_AND_DATA_LIFECYCLE.md](docs/SECURITY_AND_DATA_LIFECYCLE.md) · [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md)
+More: [CLAUDE.md](CLAUDE.md) · [docs/AI_MISTAKES_LOG.md](docs/AI_MISTAKES_LOG.md) · [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/SECURITY_AND_DATA_LIFECYCLE.md](docs/SECURITY_AND_DATA_LIFECYCLE.md) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) · [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md)
+
+| | |
+|---|---|
+| ![Evidence desk, light](docs/screenshots/evidence-light.png) | ![Evidence desk, dark](docs/screenshots/evidence-dark.png) |
+| ![Same-name version prompt](docs/screenshots/version-prompt.png) | ![Mobile](docs/screenshots/mobile.png) |

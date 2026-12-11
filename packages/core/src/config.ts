@@ -38,6 +38,7 @@ const schema = z.object({
   AI_KILL_SWITCH: bool,
   SIGNUP_PER_HOUR_PER_IP: z.coerce.number().default(8),
   CHAT_PER_MINUTE: z.coerce.number().default(12),
+  HNSW_EF_SEARCH: z.coerce.number().default(200),
 });
 export type Config = z.infer<typeof schema>;
 let cached: Config | undefined;

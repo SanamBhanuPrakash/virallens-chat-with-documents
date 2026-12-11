@@ -57,7 +57,7 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
   } else {
     const caps = await dbCaps();
     if (caps.iterativeScan) await tx.query("SET LOCAL hnsw.iterative_scan = strict_order");
-    await tx.query("SET LOCAL hnsw.ef_search = 100");
+    await tx.query(`SET LOCAL hnsw.ef_search = ${Math.max(10, Math.min(1000, Math.floor(config().HNSW_EF_SEARCH)))}`);
     dense = await tx.query("SELECT id, 1 - (embedding <=> $2::vector) AS sim FROM document_chunks WHERE version_id = ANY($1::uuid[])" + mclause + " ORDER BY embedding <=> $2::vector LIMIT 40", [vids, vec, ...mp]);
   }
   const ts = terms(question);

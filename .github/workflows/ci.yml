@@ -11,7 +11,7 @@ jobs:
         options: --health-cmd "pg_isready -U virallens" --health-interval 3s --health-retries 20
     env:
       NODE_ENV: test
-      DATABASE_OWNER_URL: postgres://virallens:ci_owner@localhost:5432/virallens
+      DATABASE_ADMIN_URL: postgres://virallens:ci_owner@localhost:5432/virallens
       DATABASE_APP_URL: postgres://vl_app:ci_app@localhost:5432/virallens
       APP_DB_PASSWORD: ci_app
       S3_INTERNAL_ENDPOINT: http://localhost:9000
