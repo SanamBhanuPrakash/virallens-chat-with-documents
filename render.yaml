@@ -9,7 +9,7 @@ services:
     name: virallens-api
     runtime: node
     plan: starter              # a plan that does not sleep; free web services spin down and break SSE/worker timing
-    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false   # tsx runs the server; NODE_ENV=production would otherwise skip it
     preDeployCommand: pnpm --filter @virallens/core migrate:prod   # exactly one migrator per release (advisory-locked)
     startCommand: pnpm --filter @virallens/api start
     healthCheckPath: /healthz
@@ -42,6 +42,6 @@ services:
     name: virallens-worker
     runtime: node
     plan: starter
-    buildCommand: corepack enable && pnpm install --frozen-lockfile
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false   # tsx runs the server; NODE_ENV=production would otherwise skip it
     startCommand: pnpm --filter @virallens/worker start
     envVars: *shared
