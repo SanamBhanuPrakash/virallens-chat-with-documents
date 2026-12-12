@@ -27,3 +27,6 @@ docs/DESIGN_REFERENCE_AUDIT.md
 review/
 fixtures/holdout/
 *.tsbuildinfo
+
+# generated screenshots of the design templates
+design-lab/v4/shots/
