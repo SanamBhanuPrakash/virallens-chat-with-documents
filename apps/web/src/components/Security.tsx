@@ -48,7 +48,7 @@ export function SecurityPanel({ onSignedOut }: { onSignedOut: () => void }) {
   return <section aria-labelledby="sec-h"><h3 id="sec-h" className="font-semibold text-base">Security</h3>
     <div className="divide-y divide-rule border-y border-rule mt-1">
       <Row title="Files are encrypted at rest" hint={s?.encryptionAtRest ? "Each file is sealed with its own key (AES-256-GCM). Deleting a document destroys that key, so even a stray copy of the file is unreadable." : "This server has no master key configured, so files are stored without application-level encryption."}>
-        <span className={`text-xs font-medium px-2 py-1 rounded-full ${s?.encryptionAtRest ? "bg-verdigris text-white" : "bg-danger/10 text-danger"}`}>{s?.encryptionAtRest ? "On" : "Off"}</span></Row>
+        <span className={`text-xs font-medium px-2 py-1 rounded-full ${s?.encryptionAtRest ? "bg-verdigris text-verdigris-ink" : "bg-danger/10 text-danger"}`}>{s?.encryptionAtRest ? "On" : "Off"}</span></Row>
       <Row title="Two-factor sign-in" hint={s?.twoFactor.enabled ? `On. ${s.twoFactor.recoveryCodesLeft} recovery code${s.twoFactor.recoveryCodesLeft === 1 ? "" : "s"} left.` : s?.twoFactor.available === false ? "Needs the server master key to be set." : "Ask for a code from an authenticator app when you sign in."}>
         {s?.twoFactor.enabled ? <button className="btn btn-sm" onClick={() => setView(view === "off" ? "" : "off")}>Turn off</button> : s?.twoFactor.available !== false && <button className="btn btn-sm" disabled={busy} onClick={begin}>Set up</button>}</Row>
       {view === "2fa" && setup && <div className="py-3 grid gap-3 sm:grid-cols-[auto_1fr] items-start">
@@ -79,7 +79,7 @@ export function SecurityPanel({ onSignedOut }: { onSignedOut: () => void }) {
       {view === "delete" && <div className="py-3 grid gap-2 max-w-sm"><PasswordField value={pw} onChange={setPw} mode="login" />
         {s?.twoFactor.enabled && <label className="block"><span className="text-[13px] font-medium">Authenticator or recovery code</span><input className="field mt-1" value={c2} onChange={(e) => setC2(e.target.value)} autoComplete="one-time-code" /></label>}
         <label className="block"><span className="text-[13px] font-medium">Type DELETE to confirm</span><input className="field mt-1" value={word} onChange={(e) => setWord(e.target.value)} /></label>
-        <button className="btn btn-sm w-fit !bg-danger !text-white" disabled={busy || !pw || word !== "DELETE" || (s?.twoFactor.enabled && !c2)} onClick={del}>Delete everything</button></div>}
+        <button className="btn btn-sm w-fit !bg-danger !text-paper" disabled={busy || !pw || word !== "DELETE" || (s?.twoFactor.enabled && !c2)} onClick={del}>Delete everything</button></div>}
     </div>
     <div role="status" aria-live="polite" className="min-h-5 mt-2 text-sm">{err ? <span className="text-danger">{err}</span> : note ? <span className="text-verdigris-ink">{note}</span> : null}</div>
   </section>;

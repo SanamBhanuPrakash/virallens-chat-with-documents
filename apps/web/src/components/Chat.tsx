@@ -119,11 +119,11 @@ export function Chat(p: Props) {
       <form className="rule-t px-4 sm:px-8 py-3 pane" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <div className="max-w-[46rem] mx-auto">
           <div className="rounded-[22px] p-1.5 bg-ink/[0.045] ring-1 ring-ink/10 focus-within:ring-verdigris/60 transition-shadow duration-300">
-            <div className="rounded-[17px] bg-[var(--page-white)] flex items-end gap-2 pl-4 pr-2 py-2 ring-1 ring-ink/5">
+            <div className="rounded-[17px] bg-[var(--c-field)] flex items-end gap-2 pl-4 pr-2 py-2 ring-1 ring-ink/5">
               <label className="flex-1"><span className="sr-only">Your question</span>
                 <textarea ref={p.composerRef} rows={1} value={q} onChange={(e) => { setQ(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 150) + "px"; }}
                   onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} maxLength={2000}
-                  placeholder={p.readyCount ? "Ask about your documents…" : "Upload a document first"} disabled={!p.readyCount} className="w-full resize-none bg-transparent outline-none py-1.5 leading-snug placeholder:text-ink-3 text-[#14201a]" /></label>
+                  placeholder={p.readyCount ? "Ask about your documents…" : "Upload a document first"} disabled={!p.readyCount} className="w-full resize-none bg-transparent outline-none py-1.5 leading-snug placeholder:text-ink-3 text-ink caret-verdigris" /></label>
               {p.busy ? <button type="button" className="btn btn-sm !rounded-full" onClick={p.onStop}>Stop</button>
                 : <button className="btn btn-primary btn-icon !rounded-full !w-9 !h-9 !min-h-9 group" disabled={!q.trim() || !p.readyCount} aria-label="Ask"><span className="transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-px group-hover:translate-x-px" aria-hidden>↑</span></button>}
             </div>
