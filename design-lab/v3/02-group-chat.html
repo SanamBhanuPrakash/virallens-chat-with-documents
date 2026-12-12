@@ -1,0 +1,34 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViralLens · Group Chat</title>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{font:17px/1.5 Urbanist,sans-serif;background:#cdeee0;color:#10261d;display:grid;place-items:center;padding:14px}
+.app{width:min(1080px,100%);height:100%;background:#fff;border-radius:34px;display:grid;grid-template-columns:270px minmax(0,1fr);overflow:hidden;box-shadow:0 40px 80px rgba(16,38,29,.22)}
+aside{background:#f2fbf6;padding:20px;overflow:auto}aside a{color:inherit;text-decoration:none;font-weight:600}h1{font-size:22px;margin:14px 0 2px}
+.mem{display:flex;gap:10px;align-items:center;padding:9px 0}.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:800;flex:none}
+.mem small{display:block;color:#5d7a6d;font-size:13px}.mem button{all:unset;cursor:pointer;margin-left:auto;font-size:13px;color:#b3261e;font-weight:600}.mem.gone{opacity:.35;text-decoration:line-through}
+main{display:flex;flex-direction:column;min-height:0}#log{flex:1;overflow:auto;padding:22px;display:flex;flex-direction:column;gap:12px}
+.msg{display:flex;gap:10px;max-width:82%;animation:pop .45s cubic-bezier(.32,.72,0,1)}@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}}
+.b{background:#f1f4f3;border-radius:6px 20px 20px 20px;padding:11px 16px}.b b{display:block;font-size:13px}.quote{font-size:16px}
+.me{align-self:flex-end}.me .b{background:#10261d;color:#fff;border-radius:20px 6px 20px 20px}
+.lens .b{background:#d9ff5b;font-weight:600;font-size:20px}.lens sup{background:#10261d;color:#d9ff5b;border-radius:6px;padding:1px 6px;font-size:11px;cursor:pointer;margin:0 3px}
+.msg.flash .b{outline:3px solid #10261d}.typing{color:#5d7a6d;font-style:italic}
+#chips{display:flex;gap:8px;overflow-x:auto;padding:8px 18px}#chips button{all:unset;cursor:pointer;white-space:nowrap;border:1.5px solid #bfe3d2;border-radius:99px;padding:5px 14px;font-weight:600;font-size:14px}#chips button:hover{background:#d9ff5b}
+form{display:flex;gap:10px;padding:12px 18px 18px}input{flex:1;min-width:0;border:0;background:#f1f4f3;border-radius:99px;padding:15px 22px;font:600 17px Urbanist;outline:0}input:focus{box-shadow:0 0 0 3px #2bbf7f}
+form button{all:unset;cursor:pointer;width:52px;height:52px;border-radius:50%;background:#10261d;color:#d9ff5b;display:grid;place-items:center;font-size:22px}
+@media(max-width:800px){body{padding:0}.app{grid-template-columns:minmax(0,1fr);border-radius:0}aside{display:none}.msg{max-width:96%}}
+</style></head><body><div class="app"><aside><a href="./">← Themes</a><h1>Your documents</h1><small>They only say what's written in them.</small><div id="mem"></div></aside>
+<main><div id="log" aria-live="polite"><div class="msg lens"><div class="av" style="background:#10261d">VL</div><div class="b">Ask the group. I only post what your files can back up.</div></div></div>
+<div id="chips"></div><form id="f"><input id="q" aria-label="Message your documents" placeholder="Message your documents…"><button aria-label="Send">↑</button></form></main></div>
+<script src="engine.js"></script><script>
+const log=document.getElementById('log'),mem=document.getElementById('mem');
+VL.docs.forEach(d=>{const r=document.createElement('div');r.className='mem';r.innerHTML=`<div class="av" style="background:${d.color}">${d.short[0]}</div><div>${d.short}<small>${d.name.split('.').pop()}</small></div><button>Delete</button>`;r.querySelector('button').onclick=()=>{VL.remove(d.id);r.classList.add('gone');r.querySelector('button').remove();add('',`<em>${d.short} was removed. Its file and everything it said here are gone.</em>`);log.querySelectorAll(`[data-d="${d.id}"]`).forEach(x=>x.remove());VL.redrawChips()};mem.append(r)});
+function add(cls,html,doc){const e=document.createElement('div');e.className='msg '+cls;if(doc)e.dataset.d=doc.id;const av=cls.includes('me')?'':`<div class="av" style="background:${doc?doc.color:'#10261d'}">${doc?doc.short[0]:'VL'}</div>`;e.innerHTML=av+`<div class="b">${html}</div>`;log.append(e);log.scrollTop=log.scrollHeight;return e}
+let ans,quotes;
+VL.chat(document.getElementById('f'),document.getElementById('q'),{
+start(q){add('me',VL.esc(q));quotes={};ans=null},
+passages(cs){cs.forEach((c,i)=>setTimeout(()=>{quotes[c.n]=add('',`<b style="color:${c.doc.color}">${c.doc.short} · page ${c.page}</b><span class="quote">“${VL.esc(c.source)}”</span>`,c.doc)},i*180))},
+claim(c){if(!ans){ans=add('lens','<span></span>',c.doc);ans.querySelector('.av').style.background='#10261d';ans.querySelector('.av').textContent='VL'}ans.cur=document.createElement('span');ans.querySelector('.b span').append(ans.cur)},
+word(c,w){ans.cur.textContent+=w;log.scrollTop=log.scrollHeight},
+checked(c){const s=document.createElement('sup');s.textContent='✓'+c.n;s.tabIndex=0;s.onclick=()=>{const t=quotes[c.n];t?.scrollIntoView({block:'center',behavior:'smooth'});t?.classList.add('flash');setTimeout(()=>t?.classList.remove('flash'),1600)};ans.cur.after(s,' ')},
+refuse(t){add('lens',t)}},document.getElementById('chips'));
+</script></body></html>

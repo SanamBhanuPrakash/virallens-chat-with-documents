@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViralLens · Marginalia</title>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,700;1,400&family=Shantell+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#d9dde3;color:#1a1d24;font:17px/1.6 Spectral,serif;min-height:100vh;overflow-x:hidden}
+a.back{position:fixed;left:16px;top:12px;color:inherit;text-decoration:none;font-weight:700;z-index:3}
+.desk{display:grid;grid-template-columns:minmax(0,640px) minmax(0,360px);gap:28px;justify-content:center;padding:52px 18px 190px}
+.sheet{background:#fff;box-shadow:0 24px 60px rgba(26,29,36,.2);padding:60px 64px;min-height:640px}
+.sheet h1{font-size:14px;color:#6c7280;margin:0 0 30px;font-weight:400}.sheet .ln{margin:0 0 18px;font-size:21px;padding:2px 6px;border-radius:3px;transition:background .5s}.sheet .hl{background:linear-gradient(transparent 12%,#ffe36b 12% 88%,transparent 88%)}
+.margin{font-family:"Shantell Sans";color:#1f3fd1;display:flex;flex-direction:column;gap:18px;padding-top:40px}
+.qn{font-weight:600;font-size:22px;color:#1a1d24;line-height:1.35}
+.note{cursor:pointer;position:relative;padding-left:18px;border-left:3px solid #1f3fd1;font-size:19px;animation:in .5s cubic-bezier(.32,.72,0,1)}@keyframes in{from{opacity:0;transform:translateX(24px)}}
+.note small{display:block;font-size:13px;color:#6c7280}.note.on{background:#eef1ff}.note .ok{color:#0c8a55}
+.note:before{content:"";position:absolute;right:100%;margin-right:3px;top:15px;width:34px;border-top:2px dashed #1f3fd1}
+.no{font-size:21px;color:#b3261e}
+.bar{position:fixed;left:50%;translate:-50% 0;bottom:14px;width:min(1020px,calc(100% - 24px))}
+#chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px}#chips button{all:unset;cursor:pointer;white-space:nowrap;background:#fff;border-radius:99px;padding:5px 14px;font:400 14px Spectral;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+form{display:flex;background:#fff;border-radius:16px;box-shadow:0 16px 40px rgba(26,29,36,.28);padding:8px;gap:8px}input{flex:1;border:0;outline:0;font:italic 20px Spectral;padding:10px 14px;background:none;min-width:0}form:focus-within{outline:3px solid #1f3fd1}
+form button{all:unset;cursor:pointer;background:#1f3fd1;color:#fff;border-radius:10px;padding:10px 22px;font:600 16px "Shantell Sans"}
+@media(max-width:900px){.desk{grid-template-columns:minmax(0,1fr)}.sheet{padding:30px 22px;min-height:0}.note:before{display:none}}
+</style></head><body><a class="back" href="./">← Themes</a>
+<div class="desk"><article class="sheet"><h1 id="title">Employee Handbook.docx · page 4</h1><div id="page"></div></article>
+<div class="margin" id="m" aria-live="polite"><div class="qn">Ask below. I answer in the margin, next to the line I used.</div></div></div>
+<div class="bar"><div id="chips"></div><form id="f"><input id="q" aria-label="Ask your documents" placeholder="Write your question in pencil…"><button>Ask</button></form></div>
+<script src="engine.js"></script><script>
+const m=document.getElementById('m'),page=document.getElementById('page'),title=document.getElementById('title');
+const show=(c)=>{title.textContent=`${c.doc.name} · page ${c.page}`;page.innerHTML=VL.page(c.doc.id,c.page,c.line);document.querySelectorAll('.note').forEach(n=>n.classList.toggle('on',+n.dataset.n===c.n))};
+page.innerHTML=VL.page('hb',4,-1);let cur;
+VL.chat(document.getElementById('f'),document.getElementById('q'),{
+start(q){m.innerHTML=`<div class="qn">${VL.esc(q)}</div>`},
+claim(c){cur=document.createElement('div');cur.className='note';cur.dataset.n=c.n;cur.tabIndex=0;cur.innerHTML=`<span></span><small>${c.doc.short}, p.${c.page}</small>`;cur.onclick=cur.onfocus=()=>show(c);m.append(cur);show(c)},
+word(c,w){cur.firstChild.textContent+=w},checked(c){cur.lastChild.innerHTML+=' <span class="ok">✓ checked</span>'},
+refuse(t){m.insertAdjacentHTML('beforeend',`<div class="no">${t}</div>`)}},document.getElementById('chips'));
+</script></body></html>

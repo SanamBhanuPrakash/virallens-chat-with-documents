@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViralLens themes, round three</title>
+<link href="https://fonts.googleapis.com/css2?family=Albert+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101012;color:#f6f5f2;font:16px/1.5 "Albert Sans",system-ui,sans-serif}
+header{padding:44px 4vw 10px}h1{font-size:clamp(36px,6vw,84px);line-height:.95;letter-spacing:-.04em;margin:0}header p{color:#b5b2aa;max-width:62ch}header a{color:#fff}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(430px,1fr));gap:26px;padding:20px 4vw 70px}
+a.t{color:inherit;text-decoration:none;display:block;border-radius:16px;overflow:hidden;background:#1b1b1f;transition:transform .45s cubic-bezier(.32,.72,0,1),box-shadow .45s}a.t:hover,a.t:focus-visible{transform:translateY(-6px);box-shadow:0 0 0 2px #fff;outline:0}
+.s{height:270px;overflow:hidden;position:relative;background:#222}.s iframe{width:1280px;height:800px;border:0;transform:scale(.3375);transform-origin:0 0;pointer-events:none}
+.m{padding:14px 18px 18px}.m b{font-size:20px;display:block}.m span{color:#b5b2aa;font-size:14px}
+@media(max-width:520px){.g{grid-template-columns:1fr}}
+</style></head><body><header><h1>Ten chat screens.</h1><p>Round three. Every one has a working chat box: ask a suggested question or your own, watch the answer arrive with its sources, and ask something your files don't contain to see it refuse. Earlier rounds: <a href="../v2/">two</a>, <a href="../">one</a>.</p></header>
+<main class="g" id="g"></main>
+<script>
+const T=[["01-marginalia","Marginalia","Answers are pencilled in the margin beside the exact line."],["02-group-chat","Group Chat","Your documents are the other people in the chat and quote themselves."],["03-screening-room","Screening Room","The source page is on screen; the answer runs as subtitles."],["04-ticket-office","Ticket Office","Each answer prints as a ticket; tear off a stub to see its page."],["05-metro","Metro","The conversation is a transit line, one station per claim."],["06-desk-os","Desk OS","Windows you can move; drag a file into the bin and it is gone."],["07-monumental","Monumental","One huge answer at a time. A refusal flips the whole screen."],["08-trust-console","Trust Console","Chat on the left, the checks ticking live on the right."],["09-orbit","Orbit","Documents orbit the chat; the ones used are pulled forward."],["10-proof-split","Proof Split","Half answer, half source. Every underline has a twin."]];
+document.getElementById('g').innerHTML=T.map(([u,n,d],i)=>`<a class="t" href="${u}.html"><div class="s"><iframe src="${u}.html" title="${n} preview" tabindex="-1" loading="${i<4?'eager':'lazy'}"></iframe></div><div class="m"><b>${String(i+1).padStart(2,'0')} · ${n}</b><span>${d}</span></div></a>`).join('');
+</script></body></html>

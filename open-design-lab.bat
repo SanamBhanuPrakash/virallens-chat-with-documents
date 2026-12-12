@@ -1,5 +1,5 @@
 @echo off
-rem ViralLens design lab, round two (ten interaction concepts). Round one is at http://localhost:5177/
+rem ViralLens themes. Newest: http://localhost:5177/v3/  (earlier rounds: /v2/ and /)
 cd /d "%~dp0design-lab"
 where node >nul 2>nul
 if errorlevel 1 (
@@ -7,5 +7,5 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-start "" "http://localhost:5177/v2/"
+start "" "http://localhost:5177/v3/"
 node serve.mjs

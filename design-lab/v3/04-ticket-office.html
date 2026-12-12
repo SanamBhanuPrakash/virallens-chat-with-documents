@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViralLens · Ticket Office</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#0b4f52;color:#14201f;font:17px/1.5 Barlow,sans-serif;overflow-x:hidden}
+a.back{position:fixed;left:16px;top:12px;color:#fff;text-decoration:none;font-weight:600}
+.window{position:sticky;top:0;z-index:4;background:#083c3f;padding:46px 18px 14px;box-shadow:0 10px 24px rgba(0,0,0,.35)}
+form{display:flex;max-width:780px;margin:auto;background:#fdf6e3;border-radius:10px;overflow:hidden}input{flex:1;min-width:0;border:0;background:none;padding:16px 20px;font:600 19px Barlow;outline:0}form:focus-within{box-shadow:0 0 0 4px #ffb000}
+form button{all:unset;cursor:pointer;background:#e4402f;color:#fff;font:700 22px "Barlow Condensed";letter-spacing:.06em;padding:0 30px}
+#chips{display:flex;gap:8px;overflow-x:auto;max-width:780px;margin:10px auto 0}#chips button{all:unset;cursor:pointer;white-space:nowrap;color:#bfe7e4;border:1px dashed #4e9c9a;border-radius:6px;padding:3px 12px;font-size:14px}
+.slot{height:12px;max-width:820px;margin:14px auto 0;background:#041f20;border-radius:8px}
+#roll{max-width:780px;margin:0 auto;padding:0 18px 60px;display:flex;flex-direction:column;gap:22px}
+.ticket{background:#fdf6e3;display:grid;grid-template-columns:minmax(0,1fr) 190px;border-radius:14px;animation:print 1s cubic-bezier(.32,.72,0,1);transform-origin:top;box-shadow:0 18px 30px rgba(0,0,0,.3)}
+@keyframes print{from{clip-path:inset(0 0 100% 0);transform:translateY(-30px)}to{clip-path:inset(0 0 -20% 0)}}
+.body{padding:18px 24px}.head{font:700 15px "Barlow Condensed";letter-spacing:.14em;color:#0b4f52}.q{font:700 30px/1.1 "Barlow Condensed";margin:4px 0 10px}
+.stubs{border-left:3px dashed #0b4f52;display:flex;flex-direction:column;position:relative}.stubs:before,.stubs:after{content:"";position:absolute;left:-13px;width:23px;height:23px;border-radius:50%;background:#0b4f52}.stubs:before{top:-12px}.stubs:after{bottom:-12px}
+.stubs button{all:unset;cursor:pointer;flex:1;padding:10px 16px;border-bottom:1px solid #e3d9bd;font:700 17px "Barlow Condensed";transition:transform .4s cubic-bezier(.32,.72,0,1),background .3s}.stubs button small{display:block;font:400 13px Barlow}
+.stubs button:hover{background:#fff}.stubs button.torn{transform:translateX(16px) rotate(3deg);background:#ffd45c}
+.proof{grid-column:1/-1;border-top:2px dashed #cbbf9c;padding:10px 24px 16px;display:none}.proof.on{display:block}.ln{margin:4px 0;padding:1px 6px}.hl{background:#ffd45c;font-weight:600}
+.stamp{display:inline-block;border:3px solid #1c8a4a;color:#1c8a4a;border-radius:6px;padding:0 10px;font:700 17px "Barlow Condensed";transform:rotate(-6deg);margin-top:8px}.no .stamp{border-color:#e4402f;color:#e4402f}
+@media(max-width:640px){.ticket{grid-template-columns:minmax(0,1fr)}.stubs{border-left:0;border-top:3px dashed #0b4f52}.stubs:before,.stubs:after{display:none}}
+</style></head><body><a class="back" href="./">← Themes</a>
+<div class="window"><form id="f"><input id="q" aria-label="Ask a question" placeholder="Where would you like to go? Ask a question"><button>ISSUE</button></form><div id="chips"></div><div class="slot"></div></div>
+<div id="roll" aria-live="polite"></div>
+<script src="engine.js"></script><script>
+const roll=document.getElementById('roll');let t,n=0;
+VL.chat(document.getElementById('f'),document.getElementById('q'),{
+start(q){t=document.createElement('article');t.className='ticket';t.innerHTML=`<div class="body"><div class="head">ANSWER NO. ${String(++n).padStart(4,'0')}</div><div class="q">${VL.esc(q)}</div><div class="a"></div></div><div class="stubs"></div><div class="proof"></div>`;roll.prepend(t)},
+word(c,w){t.querySelector('.a').append(w)},
+checked(c){const tk=t,b=document.createElement('button');b.innerHTML=`SOURCE ${c.n} · PAGE ${c.page}<small>${c.doc.name}</small>`;b.onclick=()=>{const p=tk.querySelector('.proof'),on=!b.classList.contains('torn');tk.querySelectorAll('.stubs button').forEach(x=>x.classList.remove('torn'));b.classList.toggle('torn',on);p.classList.toggle('on',on);p.innerHTML=VL.page(c.doc.id,c.page,c.line)};tk.querySelector('.stubs').append(b)},
+done(){t.querySelector('.body').insertAdjacentHTML('beforeend','<div class="stamp">VERIFIED</div>')},
+refuse(msg){t.classList.add('no');t.querySelector('.a').textContent=msg;t.querySelector('.body').insertAdjacentHTML('beforeend','<div class="stamp">NO TICKET</div>')}},document.getElementById('chips'));
+</script></body></html>
