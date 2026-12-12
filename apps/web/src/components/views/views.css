@@ -1,0 +1,93 @@
+/* Additions on top of app/focus.css for the Documents, Uploads and Security screens. */
+
+/* The Tailwind `grid` utility shares its name with the prototype's table class. */
+table.grid { display: table; }
+.v-work { container-type: inline-size; }
+
+/* ---- inspector column / drawer ---- */
+@media (min-width: 1241px) {
+  .app:has(> .panel.v-insp):not(:has(> .panel:not(.v-insp))) { grid-template-columns: 276px minmax(0, 1fr) 348px; }
+}
+/* If the shell opens its own panel (a source page), it takes the column; the inspector steps aside. */
+.app:has(> .panel:not(.v-insp)) > .panel.v-insp { display: none; }
+.v-insp.is-drawer { animation: v-slide .24s cubic-bezier(.32, .72, 0, 1); }
+.v-scrim { position: fixed; inset: 0; z-index: 39; border: 0; padding: 0; background: rgba(12, 14, 18, .4); animation: v-fade .2s ease-out; cursor: default; }
+@keyframes v-slide { from { transform: translateX(24px); opacity: 0; } }
+@keyframes v-fade { from { opacity: 0; } }
+.v-insp .facts dd { min-width: 0; overflow-wrap: anywhere; }
+.v-insp .notice { margin-top: 14px; }
+.v-bad { color: var(--danger); }
+.v-warns { display: grid; gap: 8px; margin-top: 0; }
+.v-warns li { display: flex; gap: 8px; font-size: 14px; }
+.v-warns svg { margin-top: 3px; color: var(--warn); }
+.v-tables li { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+.v-tables strong { min-width: 0; overflow-wrap: anywhere; }
+.v-tables .link { white-space: nowrap; min-height: 28px; }
+select.field.v-mini { height: 40px; width: 100%; min-width: 0; font-size: 14px; padding: 0 32px 0 14px; background-position: calc(100% - 18px) 17px, calc(100% - 12px) 17px; }
+
+/* ---- documents ---- */
+/* The bulk bar takes the place of the column headings, so selecting a row never moves the rows. */
+.v-table { position: relative; }
+.v-table thead th { height: 50px; vertical-align: middle; padding-top: 0; padding-bottom: 0; }
+.v-table thead input { display: block; }
+.bulk.v-bulk { position: absolute; top: 10px; left: 50px; right: 0; height: 50px; margin: 0; padding: 0 4px 0 18px; z-index: 2; gap: 8px; font-size: 15px; animation: v-fade .16s ease-out; }
+.v-bulk span { white-space: nowrap; }
+.v-bulk em { font-style: normal; }
+.v-bulk select.field.v-mini { width: auto; max-width: 190px; }
+.v-bulk .btn-sm:disabled { opacity: .5; }
+.v-snip { display: block; border: 0; background: none; padding: 2px 0; text-align: left; overflow-wrap: anywhere; border-radius: 4px; }
+.v-snip:hover { text-decoration: underline; }
+.v-grow { flex: 1; display: grid; gap: 8px; }
+.grid tbody tr[aria-hidden] { cursor: default; }
+@media (max-width: 760px) {
+  .work .toolbar select.field { flex: 1 1 140px; min-width: 0; }
+}
+@container (max-width: 620px) {
+  .grid .c-ver, .grid .c-len { display: none; }
+  .grid th.c-ver, .grid th.c-len { display: none; }
+}
+@container (max-width: 560px) {
+  .v-bulk em { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .bulk.v-bulk { padding-left: 12px; gap: 6px; }
+  .v-bulk .btn-sm { padding: 0; width: 40px; }
+  .v-bulk select.field.v-mini { max-width: 112px; padding-right: 26px; background-position: calc(100% - 14px) 17px, calc(100% - 8px) 17px; }
+  .v-bulk .icon-btn { width: 40px; height: 40px; }
+}
+/* With the column headings hidden on phones the name cell closes the card. */
+@media (max-width: 760px) { .v-table thead th.c-name { color: var(--text-3); } }
+
+/* ---- uploads ---- */
+.strip.v-over { border-color: var(--accent); background: var(--accent-soft); }
+.qrow > div { min-width: 0; }
+.qrow .rowbtn { font-size: 16px; }
+.qrow .u-meta { overflow-wrap: anywhere; }
+.bar i { width: 100%; transition: transform .4s cubic-bezier(.32, .72, 0, 1); }
+.bar.v-wait i { width: 35%; animation: v-wait 1.4s ease-in-out infinite; }
+@keyframes v-wait { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+.q-side .badge { min-width: 0; }
+
+/* ---- security ---- */
+.row.v-row { min-height: 96px; }
+.v-sub { border-top: 1px solid var(--border); animation: v-fade .18s ease-out; }
+.v-codes { max-width: 480px; }
+.v-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.v-secret { user-select: all; overflow-wrap: anywhere; }
+.subpanel.twofa .qr { background: #fff; }
+.row-text h3 { flex-wrap: wrap; }
+.sec .banner { margin: 0 0 16px; justify-content: space-between; }
+
+/* ---- skeleton blocks ---- */
+.v-sk { display: block; width: 100%; height: 13px; border-radius: 999px; background: var(--hover-strong); animation: breathe 1.4s ease-in-out infinite; }
+.v-sk-s { width: 64px; }
+.v-sk-l { width: min(280px, 100%); }
+.tag.v-sk { height: 42px; width: 42px; border-radius: 14px; flex: none; }
+.row-text p .v-sk, .devices .row-text .v-sk { margin-top: 8px; }
+
+.v-work [aria-disabled="true"], .modal [aria-disabled="true"] { opacity: .55; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+  .v-insp.is-drawer, .v-scrim, .v-sk, .bar.v-wait i { animation: none; }
+  .bar.v-wait i { transform: translateX(90%); }
+}
+
+/* Sort is a third select the prototype did not have: tighten the pills so the search placeholder still fits. */
+.v-work .toolbar select.field { padding: 0 36px 0 16px; background-position: calc(100% - 20px) 23px, calc(100% - 14px) 23px; }

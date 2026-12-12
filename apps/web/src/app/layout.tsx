@@ -1,17 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Caveat, Onest } from "next/font/google";
+import { Atkinson_Hyperlegible_Next, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-bricolage", display: "swap", axes: ["opsz", "wdth"] });
-const sans = Onest({ subsets: ["latin"], variable: "--font-onest", display: "swap" });
-const hand = Caveat({ subsets: ["latin"], variable: "--font-caveat", display: "swap", weight: ["500", "700"] });
+const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], variable: "--font-jakarta", display: "swap" });
+const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--font-atkinson", display: "swap", weight: ["400", "600", "700"], adjustFontFallback: false });   // Next has no fallback metrics for this face
 export const metadata: Metadata = { title: "ViralLens: ask your documents, check the page", description: "Ask questions of your own documents. Every answer links to the exact line on the original page, or tells you it can't find one." };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
-// Applies the saved theme before first paint (no flash).
-const themeScript = `try{var t=localStorage.getItem('vl-theme');document.documentElement.dataset.theme=(t==='light'||t==='dark')?t:'auto'}catch(e){}`;
+// Resolves the saved choice (auto, light or dark) to light or dark before first paint, so there is no flash.
+const themeScript = `(function(){var t;try{t=localStorage.getItem('vl-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t})()`;
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" data-theme="auto" className={`${display.variable} ${sans.variable} ${hand.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${jakarta.variable} ${atkinson.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body><a href="#main" className="skip">Skip to content</a>{children}</body>
     </html>

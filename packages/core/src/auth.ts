@@ -53,14 +53,14 @@ export const sha256 = (s: string | Buffer) => createHash("sha256").update(s).dig
 export type Principal = { userId: string; workspaceId: string; sessionId: string; email: string };
 const SESSION_DAYS = 14;
 
-export async function signup(email: string, password: string): Promise<{ token: string; principal: Principal } | "exists"> {
+export async function signup(email: string, password: string, ua?: string): Promise<{ token: string; principal: Principal } | "exists"> {
   const e = email.trim().toLowerCase();
   const hash = await hashPassword(password);
   try {
     return await withControlTx(async (tx) => {
       const ws = await tx.query("INSERT INTO workspaces DEFAULT VALUES RETURNING id");
       const u = await tx.query("INSERT INTO users(workspace_id,email,password_hash) VALUES ($1,$2,$3) RETURNING id", [ws.rows[0].id, e, hash]);
-      const { token, sessionId } = await createSession(tx, u.rows[0].id);
+      const { token, sessionId } = await createSession(tx, u.rows[0].id, ua);
       return { token, principal: { userId: u.rows[0].id, workspaceId: ws.rows[0].id, sessionId, email: e } };
     });
   } catch (err: any) {

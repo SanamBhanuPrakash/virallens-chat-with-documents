@@ -1,20 +1,26 @@
+"use client";
+import { useState } from "react";
 import { Modal } from "./Dialogs";
+
+/** Single-key shortcuts can be switched off (WCAG 2.1.4). "/" , "?" and the arrows always work. */
+export const singleKeysOn = () => { try { return localStorage.getItem("vl-single-keys") !== "off"; } catch { return true; } };
 
 /* Only shortcuts that exist. Change a key handler, change this list. */
 const GROUPS: [string, [string[], string][]][] = [
-  ["Anywhere", [[["Ctrl/⌘", "K"], "Open the command palette"], [["/"], "Go to the question box"], [["?"], "Show this list"], [["Ctrl/⌘", "V"], "Paste a file or image to upload it"], [["Esc"], "Close a dialog, the palette or the evidence page"]]],
-  ["Question box", [[["Enter"], "Send the question"], [["Shift", "Enter"], "New line"], [["↑"], "In an empty box: bring back your last question"]]],
-  ["Evidence page open", [[["←"], "Previous page (also [ )"], [["→"], "Next page (also ] )"]]],
-  ["Lists, tabs and renaming", [[["←", "→"], "Move between tabs"], [["↑", "↓"], "Move in the command palette, Enter to choose"], [["Enter"], "Save a new conversation name"], [["Esc"], "Cancel renaming, or clear the document search"]]],
+  ["Ask", [[["/"], "Go to the question box"], [["Enter"], "Send the question"], [["Shift", "Enter"], "New line"], [["↑"], "Empty box: your last question"], [["N"], "New chat"], [["1", "–", "9"], "Open that source"], [["W"], "Why this answer"]]],
+  ["Go to", [[["G", "C"], "Chat"], [["G", "D"], "Documents"], [["G", "U"], "Uploads"], [["G", "S"], "Security"]]],
+  ["Source page open", [[["←", "["], "Previous page"], [["→", "]"], "Next page"]]],
+  ["Anywhere", [[["Ctrl/⌘", "K"], "Command palette"], [["U"], "Choose files to upload"], [["Ctrl/⌘", "V"], "Upload a copied file"], [["Esc"], "Close a panel or dialog"], [["?"], "Show this list"]]],
 ];
-export function Shortcuts({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function Shortcuts({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [single, setSingle] = useState(singleKeysOn);
+  const group = ([name, rows]: (typeof GROUPS)[number]) => <div key={name}><h3>{name}</h3><ul>{rows.map(([keys, what]) => <li key={what}><span>{what}</span><span>{keys.map((k) => <kbd key={k}>{k}</kbd>)}</span></li>)}</ul></div>;
   return (
-    <Modal open={open} onClose={onClose} title="Keyboard shortcuts">
-      <div className="space-y-4 text-sm">{GROUPS.map(([name, rows]) => (
-        <section key={name}><h3 className="font-semibold">{name}</h3>
-          <dl className="mt-1 divide-y divide-rule border-y border-rule">{rows.map(([keys, what]) => (
-            <div key={what} className="flex items-center gap-3 py-1.5"><dt className="w-32 shrink-0 flex flex-wrap gap-1">{keys.map((k) => <kbd key={k} className="font-sans text-xs min-w-6 text-center rounded-md border border-rule bg-paper px-1.5 py-0.5">{k}</kbd>)}</dt><dd className="min-w-0 text-ink-2">{what}</dd></div>))}</dl>
-        </section>))}</div>
+    <Modal open={open} onClose={onClose} title="Keyboard shortcuts" wide>
+      <div className="modal-body">
+        <div className="keys keys-cols"><div>{group(GROUPS[0]!)}{group(GROUPS[2]!)}</div><div>{group(GROUPS[1]!)}{group(GROUPS[3]!)}</div></div>
+        <label className="switch"><input type="checkbox" checked={single} onChange={(e) => { setSingle(e.target.checked); try { localStorage.setItem("vl-single-keys", e.target.checked ? "on" : "off"); } catch { /* private mode */ } }} /> Single-key shortcuts</label>
+      </div>
     </Modal>
   );
 }

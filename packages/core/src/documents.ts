@@ -4,6 +4,8 @@ import { config } from "./config.js";
 import { getPool, withTenantTx, type Tx } from "./db/index.js";
 import { rateHit, type Principal } from "./auth.js";
 import * as store from "./storage.js";
+import { thumbCache } from "./thumbs.js";
+import type { DocumentProgress } from "@virallens/shared";
 import { sha256hex, sniffKind, redactAnswersCiting } from "./ingest.js";
 import { ALLOWED_EXT, LEGACY_HINT, extOf, kindFromExt, mimeForKind } from "./extract/office.js";
 
@@ -136,6 +138,7 @@ export async function finalizeVersion(p: Principal, documentId: string, versionI
     }
     throw e;
   }
+  thumbCache.dropDocument(documentId);   // the version this one replaced
   store.purgeKey(v.staging_key).catch(() => {});
   return { documentId, versionId, ...out };
 }
@@ -174,32 +177,55 @@ export async function retryDocument(p: Principal, documentId: string): Promise<{
   });
 }
 
+/** What ingestion last recorded. Only meaningful while the document is processing: a failed attempt leaves its last step behind. */
+const progressOf = (status: string, diagnostics: any): DocumentProgress | null => (status === "processing" ? diagnostics?.progress ?? null : null);
+
+async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length); let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => { while (next < items.length) { const i = next++; out[i] = await fn(items[i]!); } }));
+  return out;
+}
+
 export async function listDocuments(p: Principal) {
+  return (await listDocumentsTagged(p)).documents!;
+}
+/** The library plus a validator for polling. When `ifNoneMatch` still describes the rows, `documents` is null and storage is not touched.
+ *  `etag` is null when a thumbnail could not be loaded, so that the incomplete answer is never treated as current. */
+export async function listDocumentsTagged(p: Principal, ifNoneMatch = "") {
   const rows = await withTenantTx(p.workspaceId, async (tx) => (await tx.query(
     `SELECT d.id, d.display_name, d.status, d.generation, d.collection_id, d.created_at, d.purge_state, d.current_version_id, v.wrapped_key,
             v.version_no, v.page_count, v.size_bytes, v.error_code, v.error_message, v.diagnostics,
             (SELECT count(*) FROM document_versions x WHERE x.document_id=d.id AND x.status <> 'rejected') AS version_count
        FROM documents d LEFT JOIN document_versions v ON v.id = d.current_version_id
       WHERE d.deleted_at IS NULL AND (d.current_version_id IS NOT NULL) ORDER BY d.created_at DESC`)).rows);
-  return Promise.all(rows.map(async (r) => {
+  thumbCache.prune(p.workspaceId, new Set(rows.map((r) => r.current_version_id as string)));
+  // Unsealed thumbnails are presigned for 300 s, so a validator covering one must change before the link dies.
+  const window = rows.some((r) => r.diagnostics?.thumb && !r.wrapped_key) ? Math.floor(Date.now() / 150_000) : 0;
+  const etag = `W/"d1-${sha256hex(Buffer.from(JSON.stringify([p.workspaceId, window, rows.map(({ wrapped_key, ...row }) => row)]))).slice(0, 32)}"`;
+  if (ifNoneMatch.split(",").some((t) => t.trim() === etag)) return { etag, documents: null };
+  let incomplete = false;
+  const documents = await mapLimit(rows, 8, async (r) => {
     const { wrapped_key, ...row } = r;
     const tkey = `${store.objectKey(p.workspaceId, r.id, r.current_version_id)}.thumb.png`;
     let thumb: string | null = null;
     if (r.diagnostics?.thumb) {
       // Sealed thumbnails are opened server-side and returned as a small data URL, so the storage bucket never exposes readable page images.
-      try { thumb = wrapped_key ? `data:image/png;base64,${openObject(unwrapDek(wrapped_key), tkey, await store.getBytes(tkey)).toString("base64")}` : await store.presignGet(tkey, 300); } catch { thumb = null; }
+      try { thumb = wrapped_key ? await thumbCache.fetch(p.workspaceId, r.id, r.current_version_id, async () => `data:image/png;base64,${openObject(unwrapDek(wrapped_key), tkey, await store.getBytes(tkey)).toString("base64")}`) : await store.presignGet(tkey, 300); } catch { incomplete = true; }
     }
-    return { ...row, thumb_url: thumb };
-  }));
+    return { ...row, thumb_url: thumb, progress: progressOf(r.status, r.diagnostics) };
+  });
+  return { etag: incomplete ? null : etag, documents };
 }
 export async function getDocument(p: Principal, id: string) {
   return withTenantTx(p.workspaceId, async (tx) => {
     const d = (await tx.query("SELECT id, display_name, status, generation, collection_id, created_at, current_version_id FROM documents WHERE id=$1 AND deleted_at IS NULL", [id])).rows[0];
     if (!d) throw new AppError(404, "not_found", "Document not found.");
-    const versions = (await tx.query("SELECT id, version_no, status, size_bytes, page_count, error_code, error_message, created_at, ready_at, diagnostics, generation, original_filename FROM document_versions WHERE document_id=$1 AND status <> 'rejected' ORDER BY version_no DESC", [id])).rows;
+    const versions = (await tx.query(`SELECT v.id, v.version_no, v.status, v.size_bytes, v.page_count, v.error_code, v.error_message, v.created_at, v.ready_at, v.diagnostics, v.generation, v.original_filename,
+        v.wrapped_key IS NOT NULL AS encrypted, (SELECT count(*) FROM document_tables t WHERE t.version_id=v.id)::int AS tables_count
+      FROM document_versions v WHERE v.document_id=$1 AND v.status <> 'rejected' ORDER BY v.version_no DESC`, [id])).rows;
     const pages = (await tx.query("SELECT page_no, mode, error_code, flags, char_length(text) AS chars FROM document_pages WHERE version_id=$1 ORDER BY page_no", [d.current_version_id])).rows;
     const tables = (await tx.query("SELECT id, page_start, page_end, caption, header, rows, confidence FROM document_tables WHERE version_id=$1 ORDER BY position", [d.current_version_id])).rows;
-    return { ...d, versions, pages, tables };
+    return { ...d, progress: progressOf(d.status, versions.find((v) => v.id === d.current_version_id)?.diagnostics), versions, pages, tables };
   });
 }
 export async function sourceUrl(p: Principal, documentId: string, versionId?: string) {
@@ -236,7 +262,7 @@ export async function getPageText(p: Principal, documentId: string, versionId: s
 }
 /** Step 1–4 of deletion: authorize + tombstone + fence + enqueue purge, all in one commit. After it, nothing can read the document. */
 export async function deleteDocument(p: Principal, id: string) {
-  return withTenantTx(p.workspaceId, async (tx) => {
+  const out = await withTenantTx(p.workspaceId, async (tx) => {
     const d = (await tx.query("SELECT id, generation, deleted_at FROM documents WHERE id=$1 FOR UPDATE", [id])).rows[0];
     if (!d) throw new AppError(404, "not_found", "Document not found.");
     if (d.deleted_at) return { status: "already_deleted" };
@@ -246,4 +272,6 @@ export async function deleteDocument(p: Principal, id: string) {
     await tx.query("INSERT INTO audit_events(workspace_id,kind,meta) VALUES ($1,'document.deleted',$2)", [p.workspaceId, JSON.stringify({ document_id: id })]);
     return { status: "access_revoked", purge: "pending" };
   });
+  thumbCache.dropDocument(id);
+  return out;
 }

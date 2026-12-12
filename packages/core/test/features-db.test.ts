@@ -84,6 +84,7 @@ describe("verification report and follow-ups", () => {
       kept: [NOTICE, "Quarterly revenue for the first and second quarter was 22.5 (10.9 + 11.6) together."],
       removed: [{ reason: "A statement did not point to any source." }],
       calculations: [{ op: "sum", operands: [10.9, 11.6], result: 22.5 }],
+      elapsedMs: expect.any(Number),
     });
     expect(final.followups).toEqual(["Who may end the agreement early?"]);
     expect(JSON.stringify(final.report)).not.toMatch(/penalty|nine hundred/i);
@@ -123,7 +124,7 @@ describe("verification report and follow-ups", () => {
   it("are present, with nothing kept, on an abstention", async () => {
     const p = await user(); const conv = await conversation(p);
     const abstained = (await ask(p, conv, QUESTION))("abstained");
-    expect(abstained.report).toEqual({ checkedBy: "rules", documentsSearched: 0, passagesConsidered: 0, kept: [], removed: [], calculations: [] });
+    expect(abstained.report).toEqual({ checkedBy: "rules", documentsSearched: 0, passagesConsidered: 0, kept: [], removed: [], calculations: [], elapsedMs: expect.any(Number) });
     expect((await stored(p, conv)).report).toEqual(abstained.report);
   });
   it("are erased together with the answer when a cited document is deleted", async () => {

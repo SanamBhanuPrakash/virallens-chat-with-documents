@@ -1,4 +1,3 @@
-import pgvector from "pgvector/pg";
 import { config } from "../config.js";
 import { dbCaps, type Tx } from "../db/index.js";
 
@@ -40,6 +39,10 @@ export function diversify<T extends { documentId: string }>(ranked: T[], limit: 
   return out;
 }
 
+/** pgvector stores float32, so 15 significant digits per value are wasted bytes, and they doubled the query parameter to ~15 KB (measured:
+ *  a ~40 ms stall per query once the request passes ~16 KB on a Docker-forwarded connection). Six decimals move a cosine by under 1e-5. */
+export const compactVector = (v: number[]): string => `[${v.map((x) => +x.toFixed(6)).join(",")}]`;
+
 export async function retrieve(tx: Tx, question: string, queryVec: number[], scope: Scope, limit = 10, model?: string): Promise<Snapshot> {
   const params: unknown[] = [];
   let scopeSql = "";
@@ -60,13 +63,14 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
   const total = Number((await tx.query("SELECT count(*) n FROM document_chunks WHERE version_id = ANY($1::uuid[])" + (model ? " AND embedding_model = $2" : ""), [vids, ...mp])).rows[0].n);
   if (!total) return empty;
 
-  const vec = pgvector.toSql(queryVec);
+  const vec = compactVector(queryVec);
   const exact = total < config().EXACT_SEARCH_CHUNK_THRESHOLD;
   let dense;
   if (exact) {
     // MATERIALIZED CTE forbids index use for the ordering → exact, filtered kNN (HNSW cannot under-return under filters)
-    dense = await tx.query(`WITH cand AS MATERIALIZED (SELECT id, embedding FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND embedding IS NOT NULL${mclause})
-                            SELECT id, 1 - (embedding <=> $2::vector) AS sim FROM cand ORDER BY embedding <=> $2::vector LIMIT 40`, [vids, vec, ...mp]);
+    // the distance is computed once per row, inside the CTE: each use of a stored vector reads it back out of TOAST
+    dense = await tx.query(`WITH cand AS MATERIALIZED (SELECT id, embedding <=> $2::vector AS dist FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND embedding IS NOT NULL${mclause})
+                            SELECT id, 1 - dist AS sim FROM cand ORDER BY dist LIMIT 40`, [vids, vec, ...mp]);
   } else {
     const caps = await dbCaps();
     if (caps.iterativeScan) await tx.query("SET LOCAL hnsw.iterative_scan = strict_order");

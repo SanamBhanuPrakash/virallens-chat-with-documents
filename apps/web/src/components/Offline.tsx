@@ -10,7 +10,3 @@ export function useOnline() {
   }, []);
   return online;
 }
-/** The live region stays mounted while empty, so screen readers announce the text when it appears. */
-export function OfflineBanner({ online, children }: { online: boolean; children: React.ReactNode }) {
-  return <div role="status" aria-live="polite" className="relative z-20">{!online && <p className="bg-ink text-paper text-sm text-center py-1.5 px-3">{children}</p>}</div>;
-}

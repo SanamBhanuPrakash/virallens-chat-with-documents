@@ -1,3 +1,4 @@
+import { thumbCache } from "./thumbs.js";
 import { getPool, withTenantTx, withControlTx } from "./db/index.js";
 import { hashPassword, verifyPassword, rateHit, type Principal } from "./auth.js";
 import { AppError } from "./documents.js";
@@ -128,5 +129,6 @@ export async function deleteAccount(p: Principal, password: string, code?: strin
     await tx.query("UPDATE workspaces SET deleted_at=now() WHERE id=$1", [p.workspaceId]);
     await tx.query("DELETE FROM users WHERE id=$1", [p.userId]);       // cascades sessions, tickets, 2FA
   });
+  thumbCache.dropWorkspace(p.workspaceId);
   return { ok: true, documentsQueuedForPurge: docs };
 }

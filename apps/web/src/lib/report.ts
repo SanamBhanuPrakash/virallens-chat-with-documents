@@ -1,6 +1,6 @@
 /* How the server says it checked an answer. Every field is treated as optional: older answers have none. */
 import type { Calculation, VerificationReport } from "@virallens/shared";
-export type Report = Partial<VerificationReport>;
+export type Report = Partial<VerificationReport> & { elapsedMs?: number };
 
 /** Reasons arrive as fixed sentences (they never quote what was removed): say each once, with how often. */
 export function removedByReason(removed: { reason: string }[]): { reason: string; count: number }[] {

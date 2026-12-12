@@ -20,11 +20,12 @@ export function buildReport(x: {
   keptText: string;                       // the verified answer body: only its tagged lines are claims
   removedReasons: string[];
   calcs: { op: string; operands: number[]; result: number }[]; derived: { shown: string }[];
+  elapsedMs?: number;                     // question received to verdict
 }): VerificationReport {
   const kept = x.keptText.split("\n").filter((l) => /\[E\d+\]/.test(l)).map((l) => l.replace(/\s*\[E\d+\]/g, "").trim()).filter(Boolean);
   // A calculation is listed only if its working is still in the answer: the operands of a removed sentence stay removed.
   const calculations = x.calcs.filter((_, i) => { const shown = x.derived[i]?.shown; return !!shown && x.keptText.includes(shown); }) as Calculation[];
-  return { checkedBy: x.checkedByModel ? "rules+model" : "rules", documentsSearched: x.documentsSearched, passagesConsidered: x.passagesConsidered, kept, removed: x.removedReasons.map((r) => ({ reason: removalReason(r) })), calculations };
+  return { checkedBy: x.checkedByModel ? "rules+model" : "rules", documentsSearched: x.documentsSearched, passagesConsidered: x.passagesConsidered, kept, removed: x.removedReasons.map((r) => ({ reason: removalReason(r) })), calculations, ...(x.elapsedMs !== undefined ? { elapsedMs: Math.round(x.elapsedMs) } : {}) };
 }
 
 /** Follow-up questions are model output shaped by untrusted files, and the user sends them back with one click. Keep only short, plain
@@ -47,4 +48,11 @@ export function safeFollowups(suggested: string[], question: string, evidence: s
     if (out.length === 3) break;
   }
   return out;
+}
+
+/** Evidence ids are retrieval ranks, so a one-source answer could read "[2]". Number sources 1, 2, 3 in the order the reader meets them. */
+export function renumberCitations(text: string): { text: string; map: Map<string, string> } {
+  const map = new Map<string, string>();
+  const out = text.replace(/\[(E\d+)\]/g, (_m, id: string) => { if (!map.has(id)) map.set(id, `E${map.size + 1}`); return `[${map.get(id)}]`; });
+  return { text: out, map };
 }

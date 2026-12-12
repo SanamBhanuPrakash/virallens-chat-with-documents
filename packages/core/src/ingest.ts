@@ -276,20 +276,41 @@ export async function runJob(job: Job, worker: string, leaseSeconds = 60) {
     await getPool().query("SELECT queue_complete($1,$2)", [job.id, worker]);
   } catch (e: any) {
     const permanent = e instanceof PermanentError || (e instanceof LlmError && e.code === "provider_quota_exhausted");
-    const retryableLlm = e instanceof LlmError && e.retryable;
     console.error(JSON.stringify({ level: "warn", msg: "job failed", job: job.id, kind: job.kind, attempt: job.attempts, code: e.code ?? e.name, permanent }));
-    if (permanent) await markFailed(job, e.code, e.message).catch(() => {});
-    const res = (await getPool().query("SELECT queue_fail($1,$2,$3,$4) r", [job.id, worker, `${e.code ?? e.name}: ${e.message}`, permanent])).rows[0].r;
-    if (res === "dead" && !permanent) await markFailed(job, "retries_exhausted", "Processing failed repeatedly. Use Retry to try again.").catch(() => {});
-    // A deletion must never be abandoned: a storage outage longer than the backoff would otherwise keep the files forever.
-    if (res === "dead" && job.kind === "purge" && e.code !== "not_tombstoned") await getPool().query("SELECT queue_enqueue('purge',$1,$2,NULL,0)", [job.workspace_id, job.document_id]).catch(() => {});
-    void retryableLlm;
+    // The outcome is recorded BEFORE the queue gives the job up. If that write fails this throws, the job stays leased, and when the lease
+    // runs out it is either retried or dead-lettered and settled by settleDeadJobs(). Nothing is left "processing" with no job behind it.
+    if (permanent || job.attempts >= job.max_attempts) {
+      if (job.kind === "ingest") await markFailed(job, permanent ? e.code : "retries_exhausted", permanent ? e.message : "Processing failed repeatedly. Use Retry to try again.");
+      // A deletion must never be abandoned: a storage outage longer than the backoff would otherwise keep the files forever.
+      else if (e.code !== "not_tombstoned") await enqueuePurge(job);
+    }
+    await getPool().query("SELECT queue_fail($1,$2,$3,$4)", [job.id, worker, `${e.code ?? e.name}: ${e.message}`, permanent]);
   } finally { clearInterval(timer); }
+}
+
+const enqueuePurge = (job: Job) => getPool().query("SELECT queue_enqueue('purge',$1,$2,NULL,0)", [job.workspace_id, job.document_id]);
+
+/** Jobs whose lease ran out with no attempts left are dead-lettered inside the queue, where no worker sees it happen. Record what that
+ *  means: the version failed (so Retry works), or the deletion is queued again. Safe to repeat: markFailed is fenced on generation and
+ *  status, and purging twice finds nothing left. A job stays flagged until its outcome is written. */
+export async function settleDeadJobs(): Promise<number> {
+  const jobs = (await getPool().query("SELECT * FROM queue_unsettled()")).rows as Job[];
+  let settled = 0;
+  for (const job of jobs) {
+    try {
+      if (job.kind === "ingest") await markFailed(job, "retries_exhausted", "Processing was interrupted and could not be resumed. Use Retry to try again.");
+      else await enqueuePurge(job);
+      await getPool().query("SELECT queue_settle($1)", [job.id]);
+      settled++;
+    } catch (e: any) { console.error(JSON.stringify({ level: "warn", msg: "dead job not settled yet", job: job.id, code: e?.code ?? e?.name })); }
+  }
+  return settled;
 }
 
 export async function runWorkerLoop(worker: string, stop: AbortSignal, opts: { idleMs?: number } = {}) {
   while (!stop.aborted) {
     const job = await claimJob(worker).catch((e) => { console.error("claim failed", e.message); return null; });
+    await settleDeadJobs().catch((e) => console.error(JSON.stringify({ level: "warn", msg: "dead job check failed", code: e?.code ?? e?.name })));
     if (!job) { await new Promise((r) => { const t = setTimeout(r, opts.idleMs ?? 2000); stop.addEventListener("abort", () => { clearTimeout(t); r(null); }, { once: true }); }); continue; }
     // A database blip while recording the result must not end the loop; the lease expires and the job is picked up again.
     await runJob(job, worker).catch((e) => console.error(JSON.stringify({ level: "error", msg: "job bookkeeping failed", job: job.id, code: e?.code ?? e?.name })));

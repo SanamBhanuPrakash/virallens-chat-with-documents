@@ -111,3 +111,12 @@ describe("follow-ups must open something new", () => {
     expect(safeFollowups(["What cure period applies to termination for cause?"], "What is the monthly platform fee?", evidence, answered)).toEqual(["What cure period applies to termination for cause?"]);
   });
 });
+
+import { renumberCitations } from "../src/rag/report.js";
+describe("sources are numbered in reading order", () => {
+  it("renumbers by first appearance and keeps repeats consistent", () => {
+    const r = renumberCitations("Fee is 5. [E4]\nNotice is 30 days. [E2][E4]");
+    expect(r.text).toBe("Fee is 5. [E1]\nNotice is 30 days. [E2][E1]");
+    expect([...r.map]).toEqual([["E4", "E1"], ["E2", "E2"]]);
+  });
+});

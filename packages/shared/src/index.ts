@@ -47,9 +47,17 @@ export const VerificationReport = z.object({
   kept: z.array(z.string()),
   removed: z.array(z.object({ reason: z.string() })),
   calculations: z.array(Calculation),
+  /** Milliseconds from the question arriving to the verified (or withheld) answer. Absent on answers saved before it was recorded. */
+  elapsedMs: z.number().int().nonnegative().optional(),
 });
 export type Calculation = z.infer<typeof Calculation>;
 export type VerificationReport = z.infer<typeof VerificationReport>;
+
+/** `progress` on GET /v1/documents items and on GET /v1/documents/:id: the last step ingestion recorded, null unless the document is
+ *  processing (and until the first step is recorded). `done`/`total` count pages (reading), scanned pages (ocr) or passages (indexing). */
+export type DocumentProgress = { stage: "reading" | "ocr" | "indexing"; done: number; total: number };
+/** Added to each entry of `versions` on GET /v1/documents/:id. */
+export type VersionExtras = { encrypted: boolean; tables_count: number };
 
 export type DuplicateUpload = { duplicate: { documentId: string; name: string } };
 export type RetryResult = { status: "queued" };

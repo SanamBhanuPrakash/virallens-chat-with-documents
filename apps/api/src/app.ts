@@ -91,7 +91,7 @@ const idParam = (v: unknown) => uuid.parse(v);
 app.post("/v1/auth/signup", wrap(async (req, res) => {
   const body = SignupBody.parse(req.body);
   if ((await core.rateHit(`auth:ip:${getIp(req)}`, 900)) > 30 || (await core.rateHit(`signup:ip:${getIp(req)}`, 3600)) > c.SIGNUP_PER_HOUR_PER_IP) throw new AppError(429, "rate_limited", "Too many attempts. Try again later.");
-  const r = await core.signup(body.email, body.password);
+  const r = await core.signup(body.email, body.password, String(req.headers["user-agent"] ?? ""));
   if (r === "exists") throw new AppError(409, "email_in_use", "An account with this email already exists.");
   res.setHeader("Set-Cookie", COOKIE(r.token, 14 * 86400));
   res.status(201).json({ user: { email: r.principal.email } });
@@ -125,7 +125,13 @@ app.get("/v1/auth/sessions", auth, wrap(async (req, res) => res.json({ sessions:
 app.delete("/v1/auth/sessions/:id", auth, wrap(async (req, res) => { await core.revokeSession(idParam(req.params.id), P(req).userId); res.json({ ok: true }); }));
 
 // Documents
-app.get("/v1/documents", auth, wrap(async (req, res) => res.json({ documents: await core.listDocuments(P(req)) })));
+// Polling: send the last ETag back in If-None-Match and an unchanged library is a bodiless 304.
+app.get("/v1/documents", auth, wrap(async (req, res) => {
+  const r = await core.listDocumentsTagged(P(req), String(req.headers["if-none-match"] ?? ""));
+  if (r.etag) res.setHeader("ETag", r.etag);
+  if (!r.documents) return void res.status(304).end();
+  res.json({ documents: r.documents });
+}));
 app.post("/v1/documents/upload-intent", auth, wrap(async (req, res) => res.json(await core.createUploadIntent(P(req), UploadIntentBody.parse(req.body)))));
 app.post("/v1/documents/:id/versions/:vid/finalize", auth, wrap(async (req, res) => res.json(await core.finalizeVersion(P(req), idParam(req.params.id), idParam(req.params.vid)))));
 app.post("/v1/documents/:id/retry", auth, wrap(async (req, res) => res.json(await core.retryDocument(P(req), idParam(req.params.id)))));

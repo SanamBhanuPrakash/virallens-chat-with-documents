@@ -26,6 +26,10 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   if (body !== undefined) h.set("content-type", "application/json");
   const m = /(?:^|;\s*)(vl_session=[A-Za-z0-9_-]+)/.exec(req.headers.get("cookie") ?? "");   // forward ONLY our session cookie
   if (m) h.set("cookie", m[1]!);
+  const ua = req.headers.get("user-agent"); if (ua) h.set("user-agent", ua.slice(0, 200));   // so "Signed-in devices" can name the browser
+  // conditional polling of the library only: the browser keeps nothing (no-store), the app passes back the ETag it holds in memory
+  const inm = path === "documents" && !mutating ? req.headers.get("if-none-match") : null;
+  if (inm) h.set("if-none-match", inm.slice(0, 200));
   // x-forwarded-for / x-real-ip are set by the Vercel edge (client-supplied values are overwritten there)
   const ip = (req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown").trim();
   h.set("x-proxy-client-ip", ip.slice(0, 64));
@@ -35,8 +39,10 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   let up: Response;
   try { up = await fetch(new URL(`/v1/${path}${qs}`, UPSTREAM()), { method: req.method, headers: h, body, redirect: "manual", signal: AbortSignal.timeout(25_000) }); }
   catch { return err(502, "upstream_unreachable"); }
-  const out = new NextResponse(await up.text(), { status: up.status });
+  const out = new NextResponse(up.status === 304 ? null : await up.text(), { status: up.status });
   out.headers.set("content-type", up.headers.get("content-type") ?? "application/json");
+  const etag = path === "documents" ? up.headers.get("etag") : null;
+  if (etag) out.headers.set("etag", etag);
   out.headers.set("cache-control", "no-store");
   for (const c of up.headers.getSetCookie()) out.headers.append("set-cookie", c);   // each cookie separately — never comma-joined
   return out;

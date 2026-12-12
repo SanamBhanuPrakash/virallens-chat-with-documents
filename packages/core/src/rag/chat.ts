@@ -7,7 +7,7 @@ import { retrieve, type Scope, type Snapshot } from "./retrieve.js";
 import { analyzeAnswer, citedSentences, normalizeBrackets, pickLines } from "./verify.js";
 import { resolveCalcs } from "./calc.js";
 import { judgeAnswer } from "./judge.js";
-import { buildReport, safeFollowups } from "./report.js";
+import { buildReport, safeFollowups, renumberCitations } from "./report.js";
 import type { VerificationReport } from "@virallens/shared";
 import { AppError } from "../documents.js";
 
@@ -47,6 +47,7 @@ async function condense(history: { role: "user" | "assistant"; content: string }
 
 export async function runChat(p: Principal, input: { conversationId: string; question: string; scope?: Scope }, emit: Emit, signal: AbortSignal) {
   const c = config();
+  const received = performance.now();
   const question = input.question.trim();
   if (!question || question.length > 2000) throw new AppError(400, "bad_question", "Questions must be 1–2000 characters.");
   if ((await rateHit(`chat:${p.userId}`, 86400)) > c.DAILY_CHAT_LIMIT) throw new AppError(429, "daily_chat_limit", "Daily question limit reached.");
@@ -91,6 +92,7 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   const reportFor = (keptText: string, removed: (string | { reason: string })[]) => buildReport({
     documentsSearched: snap.versions.length, passagesConsidered: snap.evidence.length, checkedByModel, keptText,
     removedReasons: removed.map((r) => (typeof r === "string" ? r : r.reason)), calcs: calc.calcs, derived: calc.derived,
+    elapsedMs: performance.now() - received,   // reports are built once the verdict is known
   });
   const coverageNote = (snap.versions.some((v) => v.unreadablePages > 0)
     ? " Note: some pages in your documents could not be read, so this does not rule out that the answer appears there." : "")
@@ -191,6 +193,9 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   const report = reportFor(verdict.text, verdict.dropped);
   // Follow-ups were written from everything the judge read. If any of that came from a document this answer does not end up citing,
   // deleting that document would not redact them, so none are offered.
+  const numbered = renumberCitations(verdict.text);
+  for (const e of cited) e.eid = numbered.map.get(e.eid) ?? e.eid;
+  cited.sort((a, b) => Number(a.eid.slice(1)) - Number(b.eid.slice(1)));
   const citedDocs = new Set(cited.map((e) => e.documentId));
   const followups = [...judgedDocs].every((d) => citedDocs.has(d)) ? safeFollowups(suggested, standalone, snap.evidence.filter((e) => citedDocs.has(e.documentId)).map((e) => e.content), verdict.claims.map((k) => k.sentence)) : [];
   const result = await withTenantTx(p.workspaceId, async (tx) => {
@@ -202,7 +207,7 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     if (!ok) return null;
     const chunks = (await tx.query("SELECT id FROM document_chunks WHERE id = ANY($1::uuid[])", [cited.map((e) => e.chunkId)])).rows;
     if (chunks.length !== cited.length) return null;
-    const text = verdict.text + (verdict.dropped.length ? `\n\n_${verdict.dropped.length} statement(s) were removed because they could not be verified against your documents._` : "") + note + coverageNote;
+    const text = numbered.text + (verdict.dropped.length ? `\n\n_${verdict.dropped.length} statement(s) were removed because they could not be verified against your documents._` : "") + note + coverageNote;
     const m = await tx.query("INSERT INTO messages(workspace_id,conversation_id,role,content,outcome,snapshot,report,followups) VALUES ($1,$2,'assistant',$3,$4,$5,$6,$7) RETURNING id",
       [p.workspaceId, input.conversationId, text, verdict.outcome, JSON.stringify(snap.evidence.map((e) => ({ eid: e.eid, chunk_id: e.chunkId, version_id: e.versionId }))), JSON.stringify(report), JSON.stringify(followups)]);
     for (const e of cited) await tx.query(
