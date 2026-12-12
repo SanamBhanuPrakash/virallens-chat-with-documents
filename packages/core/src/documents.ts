@@ -13,6 +13,8 @@ export function sanitizeFilename(raw: string): string {
   const base = raw.normalize("NFC").split(/[\\/]/).pop() ?? "";
   return base.replace(/[\u0000-\u001f\u007f<>:"|?*]/g, "").replace(/\s+/g, " ").trim().slice(0, 200);
 }
+/** Absolute origin for download links. An EMPTY setting (as shipped in .env.example) must fall back, so `||`, never `??`. */
+export const apiOrigin = (configured: string | undefined, platform: string | undefined, port: number) => (configured || platform || `http://localhost:${port}`).replace(/\/$/, "");
 export const nameKey = (display: string) => display.normalize("NFC").toLowerCase();
 
 export type IntentInput = { filename: string; size: number; sha256: string; mode: "auto" | "new" | "replace"; targetDocumentId?: string; expectedGeneration?: number };
@@ -154,7 +156,7 @@ export async function sourceUrl(p: Principal, documentId: string, versionId?: st
     const token = randomBytes(32).toString("base64url");
     await getPool().query("INSERT INTO file_tickets(token_hash,user_id,session_id,workspace_id,document_id,version_id,origin,expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7, now() + interval '60 seconds')",
       [createHash("sha256").update(token).digest(), p.userId, p.sessionId, p.workspaceId, documentId, r.version_id, config().WEB_ORIGIN]);
-    return { url: `${config().API_PUBLIC_ORIGIN ?? `http://localhost:${config().PORT}`}/v1/files/${token}`, mime: r.mime, name: r.original_filename, expiresInSeconds: 60 };
+    return { url: `${apiOrigin(config().API_PUBLIC_ORIGIN, process.env.RENDER_EXTERNAL_URL, config().PORT)}/v1/files/${token}`, mime: r.mime, name: r.original_filename, expiresInSeconds: 60 };
   }
   return { url: await store.presignGet(r.object_key, 60), mime: r.mime, name: r.original_filename, expiresInSeconds: 60 };
 }

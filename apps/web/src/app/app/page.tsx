@@ -134,9 +134,9 @@ function Workspace() {
         {dev && <span className="text-xs text-warn items-center gap-1.5 hidden md:flex ml-2"><span className="dot dot-warn" />{dev}</span>}
         <div className="ml-auto flex items-center gap-1.5">
           <button className="btn btn-sm max-sm:btn-icon" onClick={() => setPalette(true)} aria-label="Open command palette"><span className="max-sm:hidden text-ink-2">Search or run…</span><kbd className="font-sans text-xs text-ink-3 max-sm:hidden">Ctrl K</kbd><span className="sm:hidden" aria-hidden>⌘</span></button>
-          <button className="btn btn-ghost btn-sm" onClick={cycle} aria-label={`Theme: ${theme}. Switch theme`}>{theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto"}</button>
+          <button className="btn btn-ghost btn-sm max-sm:hidden" onClick={cycle} aria-label={`Theme: ${theme}. Switch theme`}>{theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto"}</button>
           <button className="btn btn-ghost btn-sm" onClick={() => setManage(true)}>Documents</button>
-          <button className="btn btn-ghost btn-sm" onClick={newChat}>New</button>
+          <button className="btn btn-ghost btn-sm max-sm:hidden" onClick={newChat}>New</button>
           <button className="btn btn-sm" onClick={() => setSettings(true)}>Account</button>
         </div>
       </header>

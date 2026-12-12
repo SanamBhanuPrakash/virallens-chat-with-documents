@@ -35,3 +35,6 @@ Sign up â†’ upload a >5 MB PDF (proves bytes bypass Vercel and R2 CORS works) â†
 
 ## Privacy note for the live demo
 Free-tier Groq/Gemini keys may permit provider use of prompts and images. Use synthetic documents on a free-tier demo, say so in the README, and use paid, no-training tiers for any real data.
+
+## Encryption settings (required)
+Set `APP_MASTER_KEY` (32 random bytes, base64) on every backend service before the first upload, keep a copy in a password manager, and never change it without moving the old value to `APP_MASTER_KEY_PREV`. `API_PUBLIC_ORIGIN` is the URL browsers use for downloads; on Render it defaults to the service URL.

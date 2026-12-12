@@ -14,7 +14,7 @@ function PageView({ f, page, onReady, onFallback }: { f: Focus; page: number; on
   const wrap = useRef<HTMLDivElement>(null); const canvas = useRef<HTMLCanvasElement>(null); const lens = useRef<HTMLCanvasElement>(null); const sheet = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   useEffect(() => { const el = wrap.current; if (!el) return; const ro = new ResizeObserver(() => setWidth(Math.round(el.clientWidth / 24) * 24)); ro.observe(el); return () => ro.disconnect(); }, []);
-  const [state, setState] = useState<"loading" | "ok" | "unavailable">("loading"); const [dims, setDims] = useState<{ scale: number } | null>(null); const [hasLens, setHasLens] = useState(false);
+  const [state, setState] = useState<"loading" | "ok" | "unavailable" | "error">("loading"); const [retry, setRetry] = useState(0); const [dims, setDims] = useState<{ scale: number } | null>(null); const [hasLens, setHasLens] = useState(false);
   const rects: Rect[] = Array.isArray(f.bbox) ? f.bbox.filter((r: any) => r.page === page) : [];
   useEffect(() => {
     if (width < 120) return;   // pane not visible yet
@@ -38,13 +38,14 @@ function PageView({ f, page, onReady, onFallback }: { f: Focus; page: number; on
           setHasLens(true);
         }
         requestAnimationFrame(() => onReady(sheet.current));
-      } catch (e) { console.warn("page render failed", (e as Error).message); if (!cancelled) setState("unavailable"); }
+      } catch (e) { console.warn("page render failed", (e as Error).message); if (!cancelled) setState((e as Error).message === "not-pdf" ? "unavailable" : "error"); }
     })();
     return () => { cancelled = true; };
-  }, [f.documentId, f.versionId, page, f.eid, width]);
+  }, [f.documentId, f.versionId, page, f.eid, width, retry]);
   return (
     <div ref={wrap} className="w-full">
       {state === "loading" && <div className="py-24 text-center text-sm text-paper/80"><div className="mx-auto w-10 h-14 rounded-[3px] relative overflow-hidden bg-[var(--page-white)] mb-3"><div className="scan-line" /></div>Opening page {page}…</div>}
+      {state === "error" && <div role="alert" className="py-12 text-center text-sm text-paper/85">The original page could not be loaded. The passage this answer used is below.<br /><button className="underline mt-2" onClick={() => setRetry((n) => n + 1)}>Try again</button></div>}
       {state === "unavailable" && <div className="py-12 text-center text-sm text-paper/85">This file type has no page image, so the extracted text is shown instead.<br /><button className="underline mt-2" onClick={() => onFallback()}>Show the text</button></div>}
       <div className={state === "ok" ? "" : "hidden"}>
         <motion.div ref={sheet} initial={{ opacity: 0, y: 18, rotate: -0.8 }} animate={{ opacity: 1, y: 0, rotate: 0 }} transition={{ duration: 0.6, ease: [0.32, 0.72, 0, 1] }} className="relative inline-block paper-shadow rounded-[2px]" style={{ lineHeight: 0 }}>
