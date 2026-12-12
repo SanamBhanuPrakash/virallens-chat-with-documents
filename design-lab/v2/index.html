@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViralLens Design Lab, round two</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#101010;font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:hidden}
+header{padding:48px 4vw 18px}h1{font:800 clamp(40px,7.5vw,112px)/.92 "Hanken Grotesk";letter-spacing:-.045em;margin:0;max-width:12ch}header p{max-width:60ch;color:#555}
+ul{list-style:none;margin:30px 0 0;padding:0}
+li a{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) auto;gap:24px;align-items:center;padding:26px 4vw;border-top:1px solid #101010;color:inherit;text-decoration:none;transition:background .35s,color .35s}
+li a:hover,li a:focus-visible{background:#101010;color:#fff;outline:0}
+li b{font:800 clamp(24px,3.4vw,46px)/1 "Hanken Grotesk";letter-spacing:-.03em}li span{color:inherit;opacity:.75}li em{font-style:normal;font-weight:600;border:1px solid currentColor;border-radius:99px;padding:4px 12px;font-size:13px;white-space:nowrap}
+#peek{position:fixed;width:420px;height:290px;overflow:hidden;border-radius:14px;box-shadow:0 30px 70px rgba(0,0,0,.35);pointer-events:none;opacity:0;transform:scale(.9);transition:opacity .3s,transform .4s cubic-bezier(.32,.72,0,1);z-index:5;background:#eee}#peek.on{opacity:1;transform:none}
+#peek iframe{width:1280px;height:884px;border:0;transform:scale(.328);transform-origin:0 0}
+footer{padding:26px 4vw 60px;border-top:1px solid #101010;color:#555;font-size:14px;max-width:none}
+@media(max-width:800px){li a{grid-template-columns:1fr}li em{justify-self:start}#peek{display:none}}
+</style></head><body><header><h1>Ten ways to prove an answer.</h1><p>Round two. Each one is a different interaction, not a repaint. Hover a row to peek; open it and play.</p></header>
+<ul id="l"></ul><div id="peek" aria-hidden="true"><iframe title="preview" tabindex="-1"></iframe></div>
+<footer>Concept prototypes with sample data. Some show things the app does not do yet (UV reveal, version reel, cell arithmetic, delete animation). Type loads from Google Fonts. Round one is still at <a href="../">/</a>.</footer>
+<script>
+const T=[["01-word-flight","Word Flight","The answer is assembled by words flying off your page. Grey words are the model's own.","Verifiable"],
+["02-uv-lamp","UV Lamp","Sweep a lamp over a contract: cited lines glow, a hidden instruction glows red.","Untrusted files"],
+["03-deep-stack","Deep Stack","A 240-page report in 3D. Ask, and the camera flies to the page.","Long PDFs"],
+["04-magnet-field","Magnet Field","Fifteen hundred passages drift; your question pulls the right ones out.","Retrieval"],
+["05-version-reel","Version Reel","Scrub through versions. Numbers roll, struck words fall, only current answers.","New versions"],
+["06-gone","Gone","Drag a file into the slot. It shreds, the key burns, the answer is blacked out.","Deletion"],
+["07-cipher","Cipher","Everything is ciphertext until you hold the lock. It reseals itself.","Privacy"],
+["08-thread-desk","Thread Desk","An infinite desk. Threads tie each claim to a line and stretch as you move pages.","Many documents"],
+["09-the-sieve","The Sieve","Scroll, and watch false claims fall through the net.","Story / landing"],
+["10-cell-tracer","Cell Tracer","Wires run from table cells into the calculation, so a total can be checked.","Tables"]];
+const l=document.getElementById('l'),peek=document.getElementById('peek'),f=peek.firstChild;
+l.innerHTML=T.map(([u,n,d,k],i)=>`<li><a href="${u}.html" data-u="${u}.html"><b>${n}</b><span>${d}</span><em>${k}</em></a></li>`).join('');
+l.querySelectorAll('a').forEach(a=>{a.onpointerenter=e=>{if(f.getAttribute('src')!==a.dataset.u)f.src=a.dataset.u;peek.classList.add('on')};a.onpointermove=e=>{peek.style.left=Math.min(innerWidth-440,e.clientX+28)+'px';peek.style.top=Math.min(innerHeight-310,Math.max(10,e.clientY-145))+'px'};a.onpointerleave=()=>peek.classList.remove('on')});
+</script></body></html>

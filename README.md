@@ -18,13 +18,13 @@ An **independent holdout** on two documents I had never used (BERT paper, NIST C
 
 ## Run it
 
-Requirements: Node 22+, pnpm 10, Docker.
+Requirements: Node 22+ and Docker running. One command starts everything:
 ```bash
-cp .env.example .env                 # local defaults; add GROQ_API_KEY / GEMINI_API_KEY for real answers (never commit .env)
-docker compose up -d                 # Postgres 17 + pgvector, S3-compatible storage
-pnpm install && pnpm setup           # migrations + bucket/CORS
-pnpm dev                             # API + worker + web → http://localhost:3000
+node scripts/start.mjs               # Windows: double-click start.bat
 ```
+Then open http://localhost:3000. It creates `.env` with fresh local secrets on first run, installs, starts Postgres + storage, migrates and runs API, worker and web. With no AI keys it runs a clearly labelled development mode; add `GROQ_API_KEY` / `GEMINI_API_KEY` to `.env` (never commit it) for real answers.
+
+By hand: `cp .env.example .env` · `docker compose up -d` · `pnpm install` · `pnpm run setup` (note `run`: `pnpm setup` is a pnpm built-in) · `pnpm dev`.
 Encryption at rest and 2FA need a master key: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` into `APP_MASTER_KEY` (see `.env.example`). Without it files are stored unencrypted and 2FA is off; the UI says so.
 
 Design explorations: `open-design-lab.bat` serves ten complete alternative art directions of the workspace at http://localhost:5177 (or open `design-lab/index.html` directly).

@@ -12,4 +12,4 @@ createServer(async (req, res) => {
     const file = normalize(join(root, p)); if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
     const body = await readFile(file); res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" }).end(body);
   } catch { res.writeHead(404, { "content-type": "text/plain" }).end("Not found"); }
-}).listen(port, "127.0.0.1", () => console.log(`ViralLens design lab: http://localhost:${port}/  (Ctrl+C to stop)`));
+}).listen(port, "127.0.0.1", () => console.log(`ViralLens design lab: http://localhost:${port}/v2/  (round one: /)  Ctrl+C to stop`));

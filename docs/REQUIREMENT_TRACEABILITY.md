@@ -12,6 +12,6 @@
 | "When I delete something, it's gone" | tombstone, purge, answer redaction | smoke, thumbnails purged with the object | PASS locally; provider/backup retention documented |
 | Direct upload, proxy, SSE ticket, extraction, OCR, RLS, rate limiting (production overrides) | `storage.ts`, `route.ts`, `auth.ts`, `pdf.ts`, `001_init.sql` | tests above | PASS locally; PENDING DEPLOY for R2 CORS, Render hop count, SSE through Render |
 | Same-name version UX | `CollisionDialog`, `createUploadIntent`, finalize guard | smoke, `concurrency.test.ts`, screenshot | PASS |
-| Deployed URL or one command | `pnpm dev` after `docker compose up -d` and `pnpm setup` | run locally | one command PASS; deployed URL PENDING |
+| Deployed URL or one command | `node scripts/start.mjs` (`start.bat`) | run locally | one command PASS; deployed URL PENDING |
 | README, AI setup, one AI mistake | `README.md`, `CLAUDE.md`, `docs/AI_MISTAKES_LOG.md` | files | DONE |
 | Demo video | `docs/DEMO_SCRIPT.md` | script only | NOT RECORDED |

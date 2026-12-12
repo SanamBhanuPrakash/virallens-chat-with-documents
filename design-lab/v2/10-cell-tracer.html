@@ -1,0 +1,42 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViralLens · Cell Tracer</title>
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@400;600;700&family=Spline+Sans+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#fff;color:#141414;font:16px/1.5 "Familjen Grotesk",sans-serif;overflow-x:hidden}
+header{display:flex;justify-content:space-between;padding:16px 26px;gap:12px;flex-wrap:wrap}a.back{color:inherit;text-decoration:none;font-weight:700}
+.qs{display:flex;gap:8px;flex-wrap:wrap;padding:0 26px;justify-content:center}button{all:unset;cursor:pointer;border:2px solid #141414;border-radius:8px;padding:8px 16px;font-weight:600;transition:.3s cubic-bezier(.32,.72,0,1)}button:hover{transform:translateY(-2px)}button.on{background:#141414;color:#fff}button:focus-visible{outline:3px solid #1f3bff;outline-offset:3px}
+.board{display:flex;flex-direction:column;padding:26px;max-width:980px;margin:0 auto}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font:400 17px "Spline Sans Mono";font-variant-numeric:tabular-nums}
+th,td{border:1px solid #e2e2e2;padding:14px 16px;text-align:right;transition:background .35s,box-shadow .35s}th{font-weight:600;background:#f6f6f6}td:first-child,th:first-child{text-align:left}
+td.use{background:#ffd9c2;box-shadow:inset 0 0 0 2px #ff6a1a}td.hot{background:#ff6a1a;color:#fff}
+.calc{min-height:300px;display:flex;flex-direction:column;align-items:center;text-align:center}.calc .ops{margin:96px 0 18px;justify-content:center;order:-1}.calc .note{margin-top:18px;text-align:left}.big{font:700 clamp(54px,8vw,116px)/1 "Familjen Grotesk";letter-spacing:-.04em}
+.ops{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;font:600 15px "Spline Sans Mono";align-items:center}
+.op{border-radius:8px;background:#f1f1f1;padding:6px 10px;cursor:default;animation:in .5s cubic-bezier(.32,.72,0,1) backwards}.op:hover,.op:focus-visible{background:#ff6a1a;color:#fff}.op small{display:block;font-weight:400;font-size:11px}
+@keyframes in{from{transform:translateY(14px);opacity:0}}
+.note{border-left:4px solid #1f3bff;padding-left:14px;max-width:40ch}
+svg{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}path{fill:none;stroke:#1f3bff;stroke-width:1.8;opacity:.75}
+@media(max-width:900px){.calc .ops{margin-top:24px}svg{display:none}th,td{padding:8px}table{font-size:14px}}
+</style></head><body>
+<header><a class="back" href="./">← Designs</a><strong>Regional revenue 2025 · page 87, table 4 · EUR millions</strong></header>
+<div class="qs"><button data-q="0">What did EMEA make in 2025?</button><button data-q="1">How much did APAC grow, Q1 to Q4?</button><button data-q="2">Which region was biggest in Q3?</button></div>
+<main class="board"><div class="tw"><table id="t"></table></div><div class="calc" aria-live="polite"><div class="big" id="res">—</div><div id="unit">Pick a question.</div><div class="ops" id="ops"></div><p class="note" id="note">The model picks the cells. Code does the arithmetic. Every number points back to its cell.</p></div></main>
+<svg id="w" aria-hidden="true"></svg>
+<script>
+const head=['Region','Q1','Q2','Q3','Q4'],rows=[['Americas',15.4,16.8,17.9,18.8],['EMEA',10.9,11.6,12.4,13.3],['APAC',5.8,6.4,7.0,7.9],['Africa',1.1,1.3,1.2,1.6]];
+const t=document.getElementById('t');t.innerHTML='<tr>'+head.map((h,i)=>`<th>${h}</th>`).join('')+'</tr>'+rows.map((r,ri)=>'<tr>'+r.map((v,ci)=>`<td id="c${ri}_${ci}">${ci?v.toFixed(1):v}</td>`).join('')+'</tr>').join('');
+const Q=[{cells:[[1,1],[1,2],[1,3],[1,4]],sym:'+',val:v=>v.reduce((a,b)=>a+b,0),fmt:n=>n.toFixed(1),unit:'million euros: the sum of four quarters'},
+{cells:[[2,4],[2,1]],sym:'−',val:v=>(v[0]-v[1])/v[1]*100,fmt:n=>n.toFixed(1)+'%',unit:'(Q4 − Q1) ÷ Q1'},
+{cells:[[0,3],[1,3],[2,3],[3,3]],sym:'vs',val:v=>Math.max(...v),fmt:n=>n.toFixed(1),unit:'million euros: Americas, the largest of four'}];
+const w=document.getElementById('w'),ops=document.getElementById('ops'),res=document.getElementById('res');let cur=null,raf;
+const ref=(r,c)=>'BCDE'[c-1]+(r+2);
+function wires(){w.innerHTML='';if(!cur)return;cur.cells.forEach(([r,c],i)=>{const a=document.getElementById(`c${r}_${c}`).getBoundingClientRect(),b=ops.querySelectorAll('.op')[i].getBoundingClientRect(),x1=a.left+a.width/2,y1=a.bottom-3,x2=b.left+b.width/2,y2=b.top;
+const p=document.createElementNS('http://www.w3.org/2000/svg','path');p.setAttribute('d',`M${x1} ${y1} C ${x1} ${y1+80}, ${x2} ${y2-80}, ${x2} ${y2}`);w.append(p);const n=p.getTotalLength();p.animate([{strokeDasharray:n,strokeDashoffset:n},{strokeDasharray:n,strokeDashoffset:0}],{duration:700,delay:i*150,easing:'cubic-bezier(.32,.72,0,1)',fill:'backwards'})})}
+document.querySelectorAll('button[data-q]').forEach(b=>b.onclick=()=>{document.querySelectorAll('button[data-q]').forEach(x=>x.classList.toggle('on',x===b));cur=Q[+b.dataset.q];
+document.querySelectorAll('td').forEach(d=>d.classList.remove('use','hot'));const vals=cur.cells.map(([r,c])=>rows[r][c]);
+ops.innerHTML=cur.cells.map(([r,c],i)=>`${i?`<span>${cur.sym}</span>`:''}<span class="op" tabindex="0" style="animation-delay:${i*.15}s"><small>cell ${ref(r,c)}</small>${rows[r][c].toFixed(1)}</span>`).join('');
+cur.cells.forEach(([r,c],i)=>{const td=document.getElementById(`c${r}_${c}`),op=ops.querySelectorAll('.op')[i];setTimeout(()=>td.classList.add('use'),i*150);
+op.onpointerenter=op.onfocus=()=>td.classList.add('hot');op.onpointerleave=op.onblur=()=>td.classList.remove('hot')});
+document.getElementById('unit').textContent=cur.unit;const end=cur.val(vals),t0=performance.now();cancelAnimationFrame(raf);
+(function f(n){const k=Math.min(1,(n-t0)/1100),e=1-Math.pow(1-k,3);res.textContent=cur.fmt(end*e);if(k<1)raf=requestAnimationFrame(f)})(t0);setTimeout(wires,520)});
+addEventListener('resize',wires);addEventListener('scroll',wires,{passive:true});
+setTimeout(()=>document.querySelector('button[data-q]').click(),400);
+</script></body></html>

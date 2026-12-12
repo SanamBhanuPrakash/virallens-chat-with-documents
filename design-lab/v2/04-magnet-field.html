@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViralLens · Magnet Field</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@600;800&family=Figtree:wght@400;600&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#fbfaf7;color:#111;font:16px/1.55 Figtree,sans-serif;overflow-x:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+.ui{position:relative;min-height:100vh;display:flex;flex-direction:column;justify-content:space-between;padding:22px;pointer-events:none}.ui>*{pointer-events:auto}
+header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}a.back{color:inherit;text-decoration:none;font-weight:600}
+h1{font:800 clamp(28px,4vw,52px)/1 Syne;margin:6px 0 0;letter-spacing:-.02em}
+.keys{display:flex;gap:14px;flex-wrap:wrap;font-size:13px}.keys i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+.cards{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.card{background:#fff;border-radius:18px;box-shadow:0 14px 40px rgba(17,17,17,.12);padding:14px 18px;width:290px;border-top:6px solid;opacity:0;transform:translateY(30px) scale(.94);transition:.7s cubic-bezier(.32,.72,0,1)}.card.in{opacity:1;transform:none}.card small{font-weight:600;color:#666}
+.dock{display:flex;flex-direction:column;align-items:center;gap:12px}
+#ans{font:600 clamp(20px,2.4vw,30px)/1.3 Syne;text-align:center;max-width:780px;min-height:1.4em;background:rgba(251,250,247,.85);border-radius:14px;padding:4px 14px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}button{all:unset;cursor:pointer;background:#111;color:#fff;border-radius:99px;padding:11px 20px;font-weight:600;transition:transform .35s cubic-bezier(.32,.72,0,1)}button:hover{transform:translateY(-3px)}button:focus-visible{outline:3px solid #2b59ff;outline-offset:3px}button.ghost{background:#fff;color:#111;box-shadow:0 0 0 1px #ddd}
+</style></head><body><canvas id="c" aria-hidden="true"></canvas>
+<div class="ui"><header><div><a class="back" href="./">← Designs</a><h1>Every dot is a passage.</h1></div><div class="keys" id="keys"></div></header>
+<div class="cards" id="cards" aria-live="polite"></div>
+<div class="dock"><div id="ans" aria-live="polite">Ask, and watch the right passages pull themselves out.</div><div class="chips">
+<button data-q="0">How long is probation?</button><button data-q="1">What did we earn in Berlin?</button><button data-q="2">How much notice to leave?</button><button class="ghost" data-q="-1">Release</button></div></div></div>
+<script>
+const docs=[["Employee Handbook","#2b59ff"],["Sales workbook","#ff6a00"],["Vendor agreement","#0a9d6a"],["Security framework","#c2299b"],["Roadmap","#8a8a8a"]];
+document.getElementById('keys').innerHTML=docs.map(d=>`<span><i style="background:${d[1]}"></i>${d[0]}</span>`).join('');
+const Q=[{d:[0],a:"Six months, extendable once by up to three.",c:[[0,"p.4 §3.2","Probation lasts six months from the start date."],[0,"p.4 §3.4","It may be extended once, by no more than three months."]]},
+{d:[1],a:"48,200 euros in Berlin this quarter.",c:[[1,"Sales · row 3","Berlin | Q3 | 48,200 EUR"],[4,"slide 2","Berlin expansion is planned for March."]]},
+{d:[0,2],a:"One week during probation; the vendor contract needs sixty days.",c:[[0,"p.4 §3.3","One week of notice during probation."],[2,"p.7 §7.1","Sixty days of written notice."]]}];
+const c=document.getElementById('c'),x=c.getContext('2d');let W,H,D=devicePixelRatio||1,pts=[],active=null,mx=-999,my=-999;
+function size(){W=innerWidth;H=innerHeight;c.width=W*D;c.height=H*D;x.setTransform(D,0,0,D,0,0)}size();addEventListener('resize',size);
+const N=innerWidth<700?600:1500;
+for(let i=0;i<N;i++){const d=i%5,ax=(.14+.18*d)*W+(Math.random()-.5)*W*.22,ay=H*.45+(Math.random()-.5)*H*.55;pts.push({d,hx:ax,hy:ay,x:Math.random()*W,y:Math.random()*H,vx:0,vy:0,r:Math.random()*2+1.2,pick:false,a:Math.random()*7,o:60+Math.random()*130})}
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function step(t){x.clearRect(0,0,W,H);for(const p of pts){let tx=p.hx+Math.sin(t/1600+p.a)*14,ty=p.hy+Math.cos(t/1900+p.a)*14;
+if(p.pick){const ang=p.a+t/1800*(p.d%2?1:-1);tx=W/2+Math.cos(ang)*p.o*1.7;ty=H*.47+Math.sin(ang)*p.o*.75}
+p.vx+=(tx-p.x)*(p.pick?.012:.004);p.vy+=(ty-p.y)*(p.pick?.012:.004);
+const dx=p.x-mx,dy=p.y-my,dd=dx*dx+dy*dy;if(dd<9000){const f=(9000-dd)/9000*1.6/Math.sqrt(dd+1);p.vx+=dx*f;p.vy+=dy*f}
+p.vx*=.86;p.vy*=.86;p.x+=p.vx;p.y+=p.vy;x.globalAlpha=active===null?.75:p.pick?1:.1;x.fillStyle=docs[p.d][1];x.beginPath();x.arc(p.x,p.y,p.pick?p.r*1.7:p.r,0,7);x.fill()}
+x.globalAlpha=1;requestAnimationFrame(step)}step(0);
+addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY});
+const cards=document.getElementById('cards'),ans=document.getElementById('ans');let tm=[];
+document.querySelectorAll('button[data-q]').forEach(b=>b.onclick=()=>{tm.forEach(clearTimeout);tm=[];cards.innerHTML='';const q=Q[+b.dataset.q];
+if(!q){active=null;pts.forEach(p=>p.pick=false);ans.textContent='Ask, and watch the right passages pull themselves out.';return}
+active=q;let n=0;pts.forEach(p=>p.pick=q.d.includes(p.d)&&n++%5===0);ans.textContent='Pulling candidates…';
+q.c.forEach((k,i)=>{const el=document.createElement('div');el.className='card';el.style.borderColor=docs[k[0]][1];el.innerHTML=`<small>${docs[k[0]][0]} · ${k[1]}</small><div>${k[2]}</div>`;cards.append(el);tm.push(setTimeout(()=>el.classList.add('in'),reduce?0:700+i*220))});
+tm.push(setTimeout(()=>ans.textContent=q.a,reduce?0:1500))});
+</script></body></html>
