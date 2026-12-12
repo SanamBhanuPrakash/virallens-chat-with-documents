@@ -337,11 +337,28 @@ export async function settleDeadJobs(): Promise<number> {
   return settled;
 }
 
-export async function runWorkerLoop(worker: string, stop: AbortSignal, opts: { idleMs?: number } = {}) {
+/** Lets the process that enqueued work wake an idle worker at once, so an idle worker can afford to poll rarely. */
+let wake: (() => void) | undefined, woken = false;
+export function wakeWorker() { woken = true; wake?.(); }
+
+/** `maxIdleMs` above `idleMs` makes the wait double while there is nothing to do (and reset on work or a wake). A serverless
+ *  database can then sleep between jobs instead of being polled every two seconds, all month. */
+export async function runWorkerLoop(worker: string, stop: AbortSignal, opts: { idleMs?: number; maxIdleMs?: number } = {}) {
+  const base = opts.idleMs ?? 2000, max = Math.max(base, opts.maxIdleMs ?? base);
+  let idle = base;
   while (!stop.aborted) {
+    woken = false;
     const job = await claimJob(worker).catch((e) => { console.error("claim failed", e.message); return null; });
     await settleDeadJobs().catch((e) => console.error(JSON.stringify({ level: "warn", msg: "dead job check failed", code: e?.code ?? e?.name })));
-    if (!job) { await new Promise((r) => { const t = setTimeout(r, opts.idleMs ?? 2000); stop.addEventListener("abort", () => { clearTimeout(t); r(null); }, { once: true }); }); continue; }
+    if (!job) {
+      if (!woken) await new Promise<void>((resolve) => {
+        const done = () => { clearTimeout(t); stop.removeEventListener("abort", done); wake = undefined; resolve(); };
+        const t = setTimeout(done, idle); wake = done; stop.addEventListener("abort", done, { once: true });
+      });
+      idle = woken ? base : Math.min(max, idle * 2);
+      continue;
+    }
+    idle = base;
     // A database blip while recording the result must not end the loop; the lease expires and the job is picked up again.
     await runJob(job, worker).catch((e) => console.error(JSON.stringify({ level: "error", msg: "job bookkeeping failed", job: job.id, code: e?.code ?? e?.name })));
   }

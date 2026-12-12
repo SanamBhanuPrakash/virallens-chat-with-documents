@@ -6,12 +6,14 @@ const schema = z.object({
   DATABASE_APP_URL: z.string().min(1),
   DATABASE_OWNER_URL: z.string().optional(),
   APP_DB_PASSWORD: z.string().optional(),
-  S3_INTERNAL_ENDPOINT: z.string().min(1),
-  S3_PUBLIC_ENDPOINT: z.string().min(1),
+  // "database" keeps file objects in Postgres (no object-storage account needed); the S3_* settings are then unused.
+  STORAGE_DRIVER: z.enum(["s3", "database"]).default("s3"),
+  S3_INTERNAL_ENDPOINT: z.string().default(""),
+  S3_PUBLIC_ENDPOINT: z.string().default(""),
   S3_REGION: z.string().default("auto"),
-  S3_BUCKET: z.string().min(1),
-  S3_ACCESS_KEY_ID: z.string().min(1),
-  S3_SECRET_ACCESS_KEY: z.string().min(1),
+  S3_BUCKET: z.string().default(""),
+  S3_ACCESS_KEY_ID: z.string().default(""),
+  S3_SECRET_ACCESS_KEY: z.string().default(""),
   S3_FORCE_PATH_STYLE: bool,
   PORT: z.coerce.number().default(4000),
   WEB_ORIGIN: z.string().default("http://localhost:3000"),
@@ -41,6 +43,10 @@ const schema = z.object({
   SIGNUP_PER_HOUR_PER_IP: z.coerce.number().default(8),
   CHAT_PER_MINUTE: z.coerce.number().default(12),
   HNSW_EF_SEARCH: z.coerce.number().default(200),
+}).superRefine((c, ctx) => {
+  if (c.STORAGE_DRIVER === "s3") for (const k of ["S3_INTERNAL_ENDPOINT", "S3_PUBLIC_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) if (!c[k]) ctx.addIssue({ code: "custom", path: [k], message: "required" });
+  // files in the database must be sealed: the key is not optional there
+  if (c.STORAGE_DRIVER === "database" && !process.env.APP_MASTER_KEY) ctx.addIssue({ code: "custom", path: ["APP_MASTER_KEY"], message: "required" });
 });
 export type Config = z.infer<typeof schema>;
 let cached: Config | undefined;

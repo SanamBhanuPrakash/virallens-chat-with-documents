@@ -65,6 +65,28 @@ app.get("/v1/files/:token", fileCors, wrap(async (req, res) => {
   res.end(f.bytes);
 }));
 
+// ───────── Upload target for STORAGE_DRIVER=database (browser → API, instead of a presigned S3 PUT). The signed token binds one
+// key, one length and one SHA-256, and expires in minutes. File bytes still never pass through the web app. ─────────
+if (c.STORAGE_DRIVER === "database") {
+  const upCors = cors({ origin: (o, cb) => cb(null, o === c.WEB_ORIGIN), methods: ["PUT", "OPTIONS"], allowedHeaders: ["Content-Type", "x-amz-checksum-sha256"], maxAge: 600 });
+  app.options("/v1/uploads/:token", upCors);
+  app.put("/v1/uploads/:token", upCors,
+    wrap(async (req) => {   // refuse before reading any body
+      if (req.headers.origin !== c.WEB_ORIGIN) throw new AppError(403, "forbidden", "Upload not allowed.");
+      if ((await core.rateHit(`blob:ip:${getIp(req)}`, 3600)) > 300) throw new AppError(429, "rate_limited", "Too many uploads. Try again later.");
+    }) as unknown as express.RequestHandler,
+    express.raw({ type: () => true, limit: c.MAX_UPLOAD_BYTES }),
+    wrap(async (req, res) => {
+      const r = await core.store.acceptUpload(String(req.params.token), Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+      if (r === "denied") throw new AppError(403, "forbidden", "This upload link is invalid or has expired.");
+      if (r === "mismatch") throw new AppError(422, "checksum_mismatch", "Uploaded bytes did not match what was declared.");
+      res.status(200).end();
+    }));
+}
+
+// The embedded worker sleeps while idle: wake it after any change that may have queued work (upload, retry, delete).
+if (c.ENABLE_EMBEDDED_WORKER) app.use("/v1", (req, res, next) => { if (req.method !== "GET" && req.method !== "OPTIONS") res.on("finish", () => core.wakeWorker()); next(); });
+
 // ───────── JSON control plane: only via the Next.js proxy ─────────
 const secret = Buffer.from(c.PROXY_SECRET);
 app.use("/v1", (req, res, next) => {

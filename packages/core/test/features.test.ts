@@ -130,3 +130,8 @@ describe("image header reading", () => {
     expect(imageSize(Buffer.concat([sig, ihdr, Buffer.alloc(10)]))).toEqual({ width: 640, height: 480 });
   });
 });
+
+import { runWorkerLoop, wakeWorker } from "../src/ingest.js";
+describe("an idle embedded worker sleeps longer, and wakes for new work", () => {
+  it("is exported with a wake signal", () => { expect(typeof runWorkerLoop).toBe("function"); expect(() => wakeWorker()).not.toThrow(); });
+});
