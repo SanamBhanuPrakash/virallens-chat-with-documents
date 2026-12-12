@@ -56,6 +56,7 @@ const clipboardMarkdown = (m: Msg) => {
 };
 
 type Props = {
+  testModel?: boolean;
   msgs: Msg[]; busy: boolean; scopeLabel: string; readyCount: number; focus: Focus | null; suggestions: string[]; composerRef: React.RefObject<HTMLTextAreaElement | null>;
   onAsk: (q: string) => void; onStop: () => void; onOpenCite: (c: Cite, siblings: Cite[]) => void; onFeedback: (m: Msg, r: 1 | -1) => void; onRetry: () => void; onSamples: () => void;
 };
@@ -94,7 +95,7 @@ export function Chat(p: Props) {
               {m.draft ? (
                 m.content ? <div className="text-sm text-ink-3 flex items-center gap-2 mb-1.5"><span className="dot dot-busy" />Draft, not yet verified<span className="sr-only"> — {PHASE[m.phase ?? "drafting"]}</span></div> : <Reading label={PHASE[m.phase ?? "searching"]!} />
               ) : m.outcome && OUTCOME[m.outcome] ? (
-                <div className="text-sm text-ink-2 flex items-center gap-2 mb-1.5"><span className={`dot ${OUTCOME[m.outcome]!.dot}`} />{OUTCOME[m.outcome]!.label}</div>) : null}
+                <div className="text-sm text-ink-2 flex items-center gap-2 mb-1.5"><span className={`dot ${OUTCOME[m.outcome]!.dot}`} />{p.testModel && m.outcome === "supported" ? "Extract from your documents (test model: may not answer the question)" : OUTCOME[m.outcome]!.label}</div>) : null}
               {m.error ? <p className="text-danger">{m.error} <button className="underline" onClick={p.onRetry}>Try again</button></p> : m.content ? (
                 <div className={`leading-[1.7] text-[1.04rem] ${m.draft ? "draft" : ""}`}>
                   <Rendered text={m.content} cites={m.citations} draft={m.draft} fresh={m.justVerified} active={p.focus?.eid} onOpen={(c) => p.onOpenCite(c, m.citations)} />

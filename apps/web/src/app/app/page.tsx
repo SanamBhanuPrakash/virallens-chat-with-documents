@@ -133,7 +133,7 @@ function Workspace() {
         <Wordmark />
         {dev && <span className="text-xs text-warn items-center gap-1.5 hidden md:flex ml-2"><span className="dot dot-warn" />{dev}</span>}
         <div className="ml-auto flex items-center gap-1.5">
-          <button className="btn btn-sm max-sm:btn-icon" onClick={() => setPalette(true)} aria-label="Open command palette"><span className="max-sm:hidden text-ink-2">Search or run…</span><kbd className="font-sans text-xs text-ink-3 max-sm:hidden">Ctrl K</kbd><span className="sm:hidden" aria-hidden>⌘</span></button>
+          <button className="btn btn-sm max-sm:btn-icon" onClick={() => setPalette(true)} aria-label="Open command palette"><span className="max-lg:hidden text-ink-2 whitespace-nowrap">Search or run…</span><kbd className="font-sans text-xs text-ink-3 max-sm:hidden">Ctrl K</kbd><span className="sm:hidden" aria-hidden>⌘</span></button>
           <button className="btn btn-ghost btn-sm max-sm:!hidden" onClick={cycle} aria-label={`Theme: ${theme}. Switch theme`}>{theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto"}</button>
           <button className="btn btn-ghost btn-sm" onClick={() => setManage(true)}>Documents</button>
           <button className="btn btn-ghost btn-sm max-sm:!hidden" onClick={newChat}>New</button>
@@ -145,7 +145,7 @@ function Workspace() {
           <Library docs={docs} convs={convs} activeConv={conv} uploads={uploads.items} selected={selected} loading={loading} collections={collections} collection={collection} onCollection={setCollection} onCreateCollection={createCollection}
             onSelect={toggle} onOpenDoc={setOpenDoc} onFiles={(f) => uploads.start(f)} onCancelUpload={uploads.cancel} onDismissUpload={uploads.dismiss} onNewChat={newChat} onOpenConv={openConv} onDeleteConv={delConv} onSamples={loadSamples} onSearchHit={openSearchHit} onOpenName={openByName} /></section>
         <section aria-label="Conversation" className={`min-h-0 ${show("chat")}`}>
-          <Chat msgs={msgs} busy={busy} scopeLabel={scopeLabel} readyCount={ready.length} focus={focus} suggestions={suggestions} composerRef={composer} onAsk={ask} onStop={() => abort.current?.abort()} onOpenCite={openCite} onFeedback={feedback} onRetry={() => ask(lastQ.current)} onSamples={loadSamples} /></section>
+          <Chat testModel={dev?.startsWith("Development") ?? false} msgs={msgs} busy={busy} scopeLabel={scopeLabel} readyCount={ready.length} focus={focus} suggestions={suggestions} composerRef={composer} onAsk={ask} onStop={() => abort.current?.abort()} onOpenCite={openCite} onFeedback={feedback} onRetry={() => ask(lastQ.current)} onSamples={loadSamples} /></section>
         <section aria-label="Evidence" className={`min-h-0 ${show("evidence")}`}>
           <Evidence f={focus} onClose={() => { setFocus(null); setPane("chat"); }} onOpenDoc={() => { const d = docs.find((x) => x.id === focus?.documentId); if (d) setOpenDoc(d); }} onPick={(c) => openCite(c, focus?.siblings ?? [])} /></section>
       </main>
