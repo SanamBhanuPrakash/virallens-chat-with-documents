@@ -21,10 +21,13 @@ export function PasswordField({ value, onChange, mode, label = "Password" }: { v
     <div>
       <label htmlFor={id} className="text-[13px] font-medium">{label}</label>
       <div className="relative mt-1">
-        <input id={id} className="field !pr-[4.6rem]" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 10 : 1} maxLength={200}
+        <input id={id} className="field !pr-11" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 10 : 1} maxLength={200}
           value={value} onChange={(e) => onChange(e.target.value)} onKeyUp={(e) => setCaps(e.getModifierState?.("CapsLock") ?? false)} onKeyDown={(e) => setCaps(e.getModifierState?.("CapsLock") ?? false)} onBlur={() => setCaps(false)}
           aria-describedby={`${id}-hint`} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
-        <button type="button" onClick={() => setShow((s) => !s)} aria-pressed={show} aria-controls={id} className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full px-3 py-1 text-xs font-semibold text-ink-2 hover:bg-sunk hover:text-ink">{show ? "Hide" : "Show"}</button>
+        <button type="button" onClick={() => setShow((v) => !v)} aria-pressed={show} aria-controls={id} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}
+          className="absolute right-1 top-1/2 -translate-y-1/2 grid place-items-center w-9 h-9 rounded-full text-ink-2 hover:bg-sunk hover:text-ink">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" />{show && <path d="M4 4l16 16" />}</svg>
+        </button>
       </div>
       <div id={`${id}-hint`} aria-live="polite" className="mt-1.5 min-h-[1.25rem] text-xs text-ink-3">
         {caps && <p className="text-warn font-medium">Caps Lock is on.</p>}

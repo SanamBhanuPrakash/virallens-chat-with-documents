@@ -63,9 +63,12 @@ export default function Home() {
             <motion.form id="auth" onSubmit={submit} className="mt-8 max-w-[440px]" aria-label={mode === "signup" ? "Create account" : "Sign in"} {...line(3)}>
               <div className="rounded-[22px] p-1.5 bg-ink/[0.045] ring-1 ring-ink/10">
                 <div className="rounded-[17px] bg-surface p-5 ring-1 ring-ink/5">
-                  <div className="flex items-baseline justify-between"><h2 className="text-lg font-bold">{mode === "signup" ? "Start a private workspace" : "Welcome back"}</h2>
-                    <button type="button" className="text-sm underline text-ink-2 hover:text-ink" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setErr(null); }}>{mode === "signup" ? "I have an account" : "Create one"}</button></div>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                  <div role="tablist" aria-label="Sign in or create an account" className="grid grid-cols-2 gap-1 rounded-full bg-sunk p-1">
+                    {(["login", "signup"] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setErr(null); setNeed2fa(false); }}
+                      className={`rounded-full py-2 text-sm font-semibold transition-colors duration-300 ${mode === m ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink"}`}>{m === "login" ? "Sign in" : "Sign up"}</button>)}
+                  </div>
+                  <h2 className="mt-4 text-lg font-bold">{mode === "signup" ? "Create your private workspace" : "Welcome back"}</h2>
+                  <div className="mt-3 grid gap-3">
                     <label className="block"><span className="text-[13px] font-medium">Email</span><input className="field mt-1" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
                     <PasswordField value={password} onChange={setPassword} mode={mode} />
                   </div>
