@@ -37,6 +37,7 @@ const schema = z.object({
   DAILY_UPLOAD_LIMIT: z.coerce.number().default(40),
   EXACT_SEARCH_CHUNK_THRESHOLD: z.coerce.number().default(5000),
   AI_KILL_SWITCH: bool,
+  ANSWER_JUDGE: z.string().default("true").transform((v) => v !== "false"),   // second-pass entailment + relevance check
   SIGNUP_PER_HOUR_PER_IP: z.coerce.number().default(8),
   CHAT_PER_MINUTE: z.coerce.number().default(12),
   HNSW_EF_SEARCH: z.coerce.number().default(200),

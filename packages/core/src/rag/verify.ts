@@ -49,7 +49,7 @@ export function citedSentences(raw: string): { sentence: string; eids: string[] 
 }
 /** Deterministic provenance + grounding checks. These establish that each kept claim cites real, eligible evidence that
  *  contains its numbers and most of its content words. They do NOT prove semantic entailment. */
-export function analyzeAnswer(rawIn: string, evidence: EvidenceText[], sim?: Map<string, number>): Analysis {
+export function analyzeAnswer(rawIn: string, evidence: EvidenceText[], sim?: Map<string, number>, derived: number[] = []): Analysis {
   const raw = normalizeBrackets(rawIn);
   const byId = new Map(evidence.map((e) => [e.eid, norm(e.content)]));
   const hm = raw.match(/^\s*<<STATUS:\s*(supported|partial|conflicting|insufficient)\s*>>\s*/i);
@@ -70,7 +70,7 @@ export function analyzeAnswer(rawIn: string, evidence: EvidenceText[], sim?: Map
     if (lead) { kept.push(clean); continue; }
     if (!eids.length) { dropped.push({ text: clean, reason: "uncited" }); continue; }
     const cited = eids.map((e) => byId.get(e)!).join(" ");
-    const citedNums = numbersIn(cited);
+    const citedNums = [...numbersIn(cited), ...derived.map((value) => ({ value, tol: 1e-9 }))];   // derived = computed by calc.ts from cited values
     const claimNums = numbersIn(clean);
     const missing = claimNums.filter((n) => !numberSupported(n, citedNums));
     if (missing.length) { dropped.push({ text: clean, reason: `number_not_in_evidence:${missing[0]!.value}` }); continue; }

@@ -5,6 +5,8 @@ import { rateHit, type Principal } from "../auth.js";
 import { embed, completeText, streamText, llmModel, embeddingModel, queryEmbedInput, LlmError } from "../llm/index.js";
 import { retrieve, type Scope, type Snapshot } from "./retrieve.js";
 import { analyzeAnswer, citedSentences, normalizeBrackets, pickLines } from "./verify.js";
+import { resolveCalcs } from "./calc.js";
+import { judgeAnswer } from "./judge.js";
 import { AppError } from "../documents.js";
 
 export type Emit = (event: string, data: unknown) => void;
@@ -23,7 +25,7 @@ RULES
 - If the question asks you to explain, summarize or describe a document or topic, summarize what the evidence says about it in a few sentences (still tag every sentence); do not refuse merely because the question is broad.
 - If the evidence does not contain the answer, use <<STATUS:insufficient>> and say briefly what is missing. A wrong answer is worse than no answer.
 - If sources disagree (different versions, dates or values), use <<STATUS:conflicting>> and present each side with its tags and dates; do not pick a winner silently.
-- Copy numbers exactly as written. Do not do arithmetic; if a total is needed and not stated, list the values and say it is not stated.
+- Copy numbers exactly as written. NEVER calculate yourself. When a total, difference, average or percentage change is needed and not stated, write it as {{sum: 10.9 | 11.6 | 12.4}}, {{diff: 48.2 | 41.7}} (first minus second), {{avg: 4 | 6}} or {{pct: 41.7 | 48.2}} (old | new), copying each value exactly from the evidence and separating values with |. The system computes it. Tag that sentence with the evidence the values came from.
 ${partial.length ? `- Coverage warning: some pages could not be read (${partial.join("; ")}). Do not claim something is absent from those documents.\n` : ""}
 <<EVIDENCE ${nonce}>>
 ${blocks}
@@ -113,7 +115,8 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     if (signal.aborted) return;
     emit("status", { phase: "verifying" });
     const sim = await semanticSupport(p.workspaceId, raw, snap).catch(() => undefined);
-    verdict = analyzeAnswer(raw, evidenceView, sim);
+    const calc = resolveCalcs(raw, evidenceView);
+    verdict = analyzeAnswer(calc.raw, evidenceView, sim, calc.derived);
     console.log(JSON.stringify({ level: "info", msg: "verdict", attempt, rawChars: raw.length, ok: verdict.ok, reason: verdict.ok ? undefined : verdict.reason, detail: verdict.ok ? undefined : verdict.detail, outcome: verdict.ok ? verdict.outcome : undefined, dropped: verdict.ok ? verdict.dropped.map((d) => d.reason) : undefined, paraphrased: verdict.ok ? verdict.paraphrased : undefined, model: llmModel() }));
     if (process.env.DEBUG_RAW === "1") console.log("RAW>>" + raw.replace(/\n/g, " ⏎ "));
     if (verdict.ok) break;
@@ -129,6 +132,32 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     const id = await persist("insufficient", text);
     emit("abstained", { messageId: id, text, reason: "insufficient_evidence" });
     return emit("done", {});
+  }
+  // Second check: does each cited passage actually support its sentence, and does the answer address the question?
+  let note = "";
+  if (c.ANSWER_JUDGE && c.LLM_PROVIDER !== "mock") {
+    const lines = verdict.text.split("\n"), idx: number[] = [], items: { claim: string; evidence: string }[] = [];
+    lines.forEach((l, i) => { const ids = [...l.matchAll(/\[(E\d+)\]/g)].map((m) => m[1]!); if (ids.length) { idx.push(i); items.push({ claim: l.replace(/\s*\[E\d+\]/g, ""), evidence: ids.map((id) => snap.evidence.find((e) => e.eid === id)?.content ?? "").join("\n") }); } });
+    const j = await judgeAnswer(standalone, items, signal);
+    const bad = new Set(idx.filter((_, k) => !j.supported[k]));
+    console.log(JSON.stringify({ level: "info", msg: "judge", checked: j.checked, claims: items.length, unsupported: bad.size, answers: j.answers }));
+    if (bad.size && bad.size === items.length) {
+      const text = "I drafted an answer, but the sources it pointed to do not actually support it, so I'm withholding it." + coverageNote;
+      const id = await persist("revoked", text);
+      emit("revoked", { messageId: id, reason: "not_entailed", text });
+      return emit("done", {});
+    }
+    if (bad.size) {
+      const removed = [...bad].map((i) => ({ text: lines[i]!.replace(/\s*\[E\d+\]/g, ""), reason: "not_entailed" }));
+      const kept = lines.filter((_, i) => !bad.has(i)).join("\n");
+      const used = new Set([...kept.matchAll(/\[(E\d+)\]/g)].map((m) => m[1]!));
+      verdict = { ...verdict, text: kept, usedEids: [...used], claims: verdict.claims.filter((k) => used.has(k.eid) && kept.includes(k.sentence)), dropped: [...verdict.dropped, ...removed], outcome: verdict.outcome === "supported" ? "partial" : verdict.outcome };
+    }
+    if (j.checked && j.answers !== "yes" && !snap.overview) {
+      verdict = { ...verdict, outcome: verdict.outcome === "conflicting" ? "conflicting" : "partial" };
+      note = j.answers === "no" ? "\n\n_This is related, but it does not answer what you asked._" : "\n\n_This answers only part of your question._";
+    }
+    if (!j.checked) note = "\n\n_The second accuracy check could not run; please confirm against the source._";
   }
   // Final transaction: lock cited documents in a consistent order, re-check live eligibility, persist answer + citations atomically.
   const cited = snap.evidence.filter((e) => verdict.usedEids.includes(e.eid)).map((e) => {
@@ -146,7 +175,7 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     if (!ok) return null;
     const chunks = (await tx.query("SELECT id FROM document_chunks WHERE id = ANY($1::uuid[])", [cited.map((e) => e.chunkId)])).rows;
     if (chunks.length !== cited.length) return null;
-    const text = verdict.text + (verdict.dropped.length ? `\n\n_${verdict.dropped.length} statement(s) were removed because they could not be verified against your documents._` : "") + coverageNote;
+    const text = verdict.text + (verdict.dropped.length ? `\n\n_${verdict.dropped.length} statement(s) were removed because they could not be verified against your documents._` : "") + note + coverageNote;
     const m = await tx.query("INSERT INTO messages(workspace_id,conversation_id,role,content,outcome,snapshot) VALUES ($1,$2,'assistant',$3,$4,$5) RETURNING id",
       [p.workspaceId, input.conversationId, text, verdict.outcome, JSON.stringify(snap.evidence.map((e) => ({ eid: e.eid, chunk_id: e.chunkId, version_id: e.versionId })))]);
     for (const e of cited) await tx.query(

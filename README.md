@@ -35,7 +35,7 @@ Without keys the app runs a clearly labelled development mode (an extractive tes
 
 Providers (`.env`): `LLM_PROVIDER=groq|gemini|anthropic|openai`, `LLM_FALLBACK` (answers if the primary fails before producing text), `EMBEDDING_PROVIDER=gemini|openai`, `OCR_PROVIDER=gemini|anthropic|openai`. Model ids were checked against each provider's live `/models` endpoint; `gemini-3.8-flash` exists but measured 74 s to first token, so the defaults are Groq `openai/gpt-oss-120b` (0.8 s) and Gemini `gemini-3.5-flash-lite` (1.2 s). Changing the embedding model never mixes vector spaces: retrieval only compares vectors from the current model, and `pnpm reindex` migrates the rest.
 
-Tests: `pnpm test` (108: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, stream cancellation, scrypt + semaphore, provider fallback and quota, R2 origin, extraction fixtures, chunking, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
+Tests: `pnpm test` (115: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, stream cancellation, scrypt + semaphore, provider fallback and quota, R2 origin, extraction fixtures, chunking, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
 
 ## How it works
 
@@ -54,6 +54,8 @@ Browser ──JSON──▶ Next.js /api/v1/* proxy (Vercel) ──X-Proxy-Secre
 
 Design rationale and the motion system: [docs/DESIGN.md](docs/DESIGN.md).
 
+**Two checks after drafting.** (1) Deterministic: every sentence cites a real passage and its numbers occur there. (2) A second model pass asks whether that passage actually supports the sentence and whether the answer addresses the question; unsupported sentences are removed and near-misses are labelled. **Table arithmetic is done by code:** the model names the values ({{sum: a | b}}), the server verifies each one is in the cited passage, computes, and prints the working.
+
 ## Decisions and trade-offs
 - **Postgres does everything** (vectors, full-text, trigram, queue, rate limits). One system to secure; `ENABLE`+`FORCE` row-level security on every tenant table with a non-owner `NOBYPASSRLS` role. Trade-off: no dedicated vector database; fine to the low millions of chunks.
 - **Provenance, not entailment.** The checks prove that a claim cites a real, current passage and that its numbers match; they cannot prove a paraphrase means the same thing. So the UI makes the source one click away and flags paraphrased sentences.
@@ -61,7 +63,7 @@ Design rationale and the motion system: [docs/DESIGN.md](docs/DESIGN.md).
 - **Fallback over failure.** If Groq fails before producing text, Gemini answers.
 
 ## Not built, and why
-Sharing and SSO, **deterministic table arithmetic** (the model is told not to calculate; a decimal-safe calculator with a cell-level trace is the next item), reranking, email verification and password reset (needs an email provider), version diff, malware scanning (not claimed), key rotation re-wrap job (rotation works for reads; old files keep the old wrapped key until re-uploaded), observability dashboards and backups/DR runbook.
+Sharing and SSO, reranking, email verification and password reset (needs an email provider), version diff, malware scanning (not claimed), key rotation re-wrap job (rotation works for reads; old files keep the old wrapped key until re-uploaded), observability dashboards and backups/DR runbook.
 
 ## Biggest risks
 1. **Semantic support is unproven**: a subtly wrong paraphrase with a correct citation can pass.

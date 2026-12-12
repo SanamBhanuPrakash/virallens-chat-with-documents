@@ -5,7 +5,9 @@ import { embed, embeddingModel, docEmbedInput } from "../llm/index.js";
 import pgvector from "pgvector/pg";
 
 const model = embeddingModel(); let total = 0;
-const wss = (await getPool().query("SELECT id FROM workspaces")).rows as { id: string }[];
+// REINDEX_EMAIL=someone@example.com limits the run to one account (free embedding tiers have small daily quotas).
+const only = process.env.REINDEX_EMAIL;
+const wss = (only ? await getPool().query("SELECT workspace_id AS id FROM users WHERE email=$1", [only]) : await getPool().query("SELECT id FROM workspaces")).rows as { id: string }[];
 for (const w of wss) {
   for (;;) {
     const rows = await withTenantTx(w.id, async (tx) => (await tx.query(
