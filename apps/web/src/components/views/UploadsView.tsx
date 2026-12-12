@@ -5,12 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { api, ApiError, fmtBytes } from "@/lib/api";
 import { useToast } from "@/lib/toast";
 import type { Doc } from "@/lib/types";
-import { ACCEPT } from "@/lib/upload";
 import type { UpItem, useUploads } from "@/lib/useUploads";
 import { CloseButton, errorText, Icon, isBusy, isReady, Panel, plural, progressOf, Tag, useDetail, useWide } from "./common";
 
 export type UploadsViewProps = {
-  uploads: ReturnType<typeof useUploads>; docs: Doc[];
+  uploads: ReturnType<typeof useUploads>; docs: Doc[]; folders: { id: string; name: string }[];
   onOpenDoc: (doc: Doc) => void; onAsk: (ids: string[]) => void; onChanged: () => void;
 };
 type Group = "active" | "attention" | "done";
@@ -90,7 +89,7 @@ function Inspector({ row, onClose, onOpenDoc }: { row: Row; onClose: () => void;
   </>;
 }
 
-export function UploadsView({ uploads, docs, onOpenDoc, onAsk, onChanged }: UploadsViewProps) {
+export function UploadsView({ uploads, docs, folders, onOpenDoc, onAsk, onChanged }: UploadsViewProps) {
   const toast = useToast(); const wide = useWide();
   const [selKey, setSelKey] = useState<string | null>(null); const [drawer, setDrawer] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set(typeof window === "undefined" ? [] : readDismissed()));
@@ -134,9 +133,16 @@ export function UploadsView({ uploads, docs, onOpenDoc, onAsk, onChanged }: Uplo
     catch { toast("Couldn't open that document. It may have been deleted.", { tone: "bad" }); }
   };
 
+  // uploading into a folder a file that is already in the library: offer to move that one instead
+  const moveHere = async (u: UpItem) => {
+    try { await api("POST", "documents/bulk-collection", { ids: [u.duplicate!.documentId], collectionId: u.collectionId }); toast("Moved into the folder", { tone: "ok" }); uploads.dismiss(u.id); refocus(); }
+    catch { toast("Couldn't move it. Try again.", { tone: "bad" }); }
+    onChanged();
+  };
   const actions = (r: Row) => {
     const u = r.item, d = r.doc;
     if (u?.phase === "duplicate") return <>
+      {folders.some((f) => f.id === u.collectionId) && <button type="button" className="btn btn-sm" onClick={() => moveHere(u)}>Move it to {folders.find((f) => f.id === u.collectionId)!.name}</button>}
       <button type="button" className="btn btn-sm" aria-label={`View document: ${u.duplicate!.name}`} onClick={() => openDuplicate(u)}>View document</button>
       <button type="button" className="btn btn-sm" aria-label={`Upload anyway: ${u.name}, as a separate document`} onClick={() => { uploads.uploadAnyway(u.id); refocus(); }}>Upload anyway</button>
       <button type="button" className="btn btn-sm" aria-label={`Dismiss ${u.name}`} onClick={() => { uploads.dismiss(u.id); refocus(); }}>Dismiss</button></>;
@@ -160,9 +166,9 @@ export function UploadsView({ uploads, docs, onOpenDoc, onAsk, onChanged }: Uplo
       onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOver(false); }}
       onDrop={(e) => { e.preventDefault(); e.stopPropagation(); setOver(false); document.body.classList.remove("dragging"); start([...e.dataTransfer.files]); }}>
       <Icon n="upload" s={22} />
-      <div><strong>Drop or paste files here</strong><p>PDF, Word, Excel, CSV, text or images, up to 25 MB. A file with the same name can replace the old version.</p></div>
+      <div><strong>Drop or paste files here</strong><p>PDF, Office files, images, and text or code files, up to 25 MB. A file with the same name can replace the old version.</p></div>
       <button type="button" className="btn btn-primary" onClick={() => choose(null)}>Choose files</button>
-      <input ref={picker} type="file" multiple hidden accept={ACCEPT} onChange={(e) => { picked([...(e.target.files ?? [])]); e.target.value = ""; }} />
+      <input ref={picker} type="file" multiple hidden onChange={(e) => { picked([...(e.target.files ?? [])]); e.target.value = ""; }} />
     </div>
 
     {grouped.map(({ g, title, list }) => <section key={g} aria-labelledby={`v-g-${g}`}>

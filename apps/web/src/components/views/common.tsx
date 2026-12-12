@@ -35,8 +35,12 @@ export function Icon({ n, s = 18 }: { n: IconName; s?: number }) {
 
 export const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 export const extOf = (name: string) => name.toLowerCase().match(/\.(\w+)$/)?.[1] ?? "";
-const TYPES: Record<string, string> = { pdf: "PDF", docx: "Word", pptx: "Slides", xlsx: "Spreadsheet", csv: "Spreadsheet", tsv: "Spreadsheet", png: "Image", jpg: "Image", jpeg: "Image", webp: "Image", gif: "Image", bmp: "Image", txt: "Text", md: "Text", markdown: "Text", html: "Web page", htm: "Web page" };
-export const typeOf = (name: string) => TYPES[extOf(name)] ?? "Code or data";
+const TYPES: Record<string, string> = Object.fromEntries(Object.entries({
+  PDF: "pdf", Word: "docx doc odt rtf", Slides: "pptx ppt odp", Spreadsheet: "xlsx xls ods csv tsv", Image: "png jpg jpeg webp gif bmp tif tiff heic svg", Email: "eml msg", Ebook: "epub",
+  Text: "txt text md markdown rst tex log", "Web page": "html htm mhtml", Data: "json jsonl ndjson xml yaml yml toml ini cfg conf env properties",
+  Code: "py js mjs cjs ts tsx jsx java kt swift c h cpp hpp cc cs go rs rb php sql sh bash ps1 bat css scss less vue svelte r scala dart lua pl tf proto graphql ipynb",
+}).flatMap(([label, exts]) => exts.split(" ").map((e) => [e, label])));
+export const typeOf = (name: string) => TYPES[extOf(name)] ?? "Other text";
 export const Tag = ({ name }: { name: string }) => <span className="tag" aria-hidden="true">{(extOf(name) || "file").slice(0, 4).toUpperCase()}</span>;
 export function shortDate(iso: string) {
   const d = new Date(iso), now = new Date(), y = new Date(now.getTime() - 86_400_000);

@@ -20,12 +20,14 @@
     "@aws-sdk/s3-request-presigner": "^3.700.0",
     "@napi-rs/canvas": "^0.1.70",
     "@virallens/shared": "workspace:*",
+    "canvas-decoder": "npm:@napi-rs/canvas@^1.2.1",
     "fast-xml-parser": "^5.12.1",
     "fflate": "^0.8.4",
     "pdfjs-dist": "5.4.296",
     "pg": "^8.13.0",
     "pgvector": "^0.2.0",
     "tsx": "^4.20.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zod": "^4.0.0"
   },
   "devDependencies": {

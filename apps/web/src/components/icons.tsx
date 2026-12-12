@@ -36,6 +36,10 @@ const PATHS = {
   keyboard: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M17 14h.01M7 14h.01M10 14h4"/>',
   why: '<path d="M11 6h9M11 12h9M11 18h9M3.5 6l1.5 1.5L7.5 5M3.5 12l1.5 1.5L7.5 11M3.5 18l1.5 1.5L7.5 17"/>',
   edit: '<path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3ZM14.5 7.5l3 3"/>',
+  folder: '<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4.4l2 2.4H19a1.5 1.5 0 0 1 1.5 1.5V17a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 17V7Z"/>',
+  code: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M10.5 12l-2 2.5 2 2.5M13.5 12l2 2.5-2 2.5"/>',
+  image: '<rect x="4" y="5" width="16" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m6 17 4.5-4.5 3 3 2-2L19 17"/>',
+  sparkle: '<path d="m11 4 1.7 4.8 4.8 1.7-4.8 1.7L11 17l-1.7-4.8-4.8-1.7 4.8-1.7L11 4ZM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8L18 15Z"/>',
   follow: '<path d="M5 4v9a2 2 0 0 0 2 2h11M14 11l4 4-4 4"/>',
   offline: '<path d="M4 4l16 16M8.5 16a5 5 0 0 1 6-.6M5 12.5a10 10 0 0 1 3.5-2.2M2 9a15 15 0 0 1 3.5-2.3M12 5a15 15 0 0 1 10 4M15.5 10.5a10 10 0 0 1 3.5 2M12 19.5v.01"/>',
 };
@@ -46,4 +50,8 @@ export function Icon({ name, size = 18 }: { name: IconName; size?: number }) {
 export function Brand() {
   return <span className="brand"><svg className="logo-mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="var(--logo-bg)" /><path d="M7 8h10M7 16h6" stroke="var(--logo-fg)" strokeWidth="1.8" strokeLinecap="round" /><path d="M7 12h10" stroke="var(--logo-hl)" strokeWidth="3" strokeLinecap="round" /></svg><span>ViralLens</span></span>;
 }
-export const fileIcon = (name: string): IconName => (/\.(xlsx|csv|tsv)$/i.test(name) ? "sheet" : /\.(docx|txt|md|markdown|html|htm)$/i.test(name) ? "text" : "file");
+const LOOKS: [IconName, RegExp][] = [
+  ["sheet", /\.(xlsx|xls|ods|csv|tsv)$/i], ["image", /\.(png|jpe?g|webp|gif|bmp|tiff?|heic|svg)$/i], ["text", /\.(docx?|odt|rtf|txt|text|md|markdown|rst|tex|log|html?|eml|msg|epub)$/i],
+  ["code", /\.(jsonl?|ndjson|xml|ya?ml|toml|ini|cfg|conf|env|py|[mc]?js|tsx?|jsx|java|kt|swift|c|h|cpp|hpp|cc|cs|go|rs|rb|php|sql|sh|ps1|bat|s?css|less|vue|svelte|r|scala|dart|lua|pl|tf|proto|graphql|ipynb)$/i],
+];
+export const fileIcon = (name: string): IconName => LOOKS.find(([, re]) => re.test(name))?.[0] ?? "file";

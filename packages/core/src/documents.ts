@@ -7,7 +7,7 @@ import * as store from "./storage.js";
 import { thumbCache } from "./thumbs.js";
 import type { DocumentProgress } from "@virallens/shared";
 import { sha256hex, sniffKind, redactAnswersCiting } from "./ingest.js";
-import { ALLOWED_EXT, LEGACY_HINT, extOf, kindFromExt, mimeForKind } from "./extract/office.js";
+import { extOf, isAcceptableName, unsupportedMessage, kindFromExt, mimeForKind } from "./extract/office.js";
 
 export class AppError extends Error { constructor(public status: number, public code: string, msg: string, public extra?: unknown) { super(msg); } }
 
@@ -19,13 +19,13 @@ export function sanitizeFilename(raw: string): string {
 export const apiOrigin = (configured: string | undefined, platform: string | undefined, port: number) => (configured || platform || `http://localhost:${port}`).replace(/\/$/, "");
 export const nameKey = (display: string) => display.normalize("NFC").toLowerCase();
 
-export type IntentInput = { filename: string; size: number; sha256: string; mode: "auto" | "new" | "replace"; targetDocumentId?: string; expectedGeneration?: number };
+export type IntentInput = { filename: string; size: number; sha256: string; mode: "auto" | "new" | "replace"; targetDocumentId?: string; expectedGeneration?: number; collectionId?: string | null };
 
 export async function createUploadIntent(p: Principal, input: IntentInput) {
   const c = config();
   const filename = sanitizeFilename(input.filename);
   const ext = extOf(filename);
-  if (!filename || !ALLOWED_EXT.has(ext)) throw new AppError(415, "unsupported_type", LEGACY_HINT[ext] ? `.${ext} files are not supported. Save it as ${LEGACY_HINT[ext]} and upload that.` : "This file type is not supported. Supported: PDF, Word (DOCX), PowerPoint (PPTX), Excel (XLSX), CSV, images (PNG, JPG, WebP, GIF, BMP), text, Markdown, HTML and source-code files.");
+  if (!isAcceptableName(filename)) throw new AppError(415, "unsupported_type", unsupportedMessage(filename));
   if (!(input.size > 0) || input.size > c.MAX_UPLOAD_BYTES) throw new AppError(413, "too_large", `Files must be between 1 byte and ${Math.floor(c.MAX_UPLOAD_BYTES / 1048576)} MB.`);
   if (!/^[0-9a-f]{64}$/.test(input.sha256)) throw new AppError(400, "bad_checksum", "sha256 must be 64 hex characters.");
   if ((await rateHit(`upload:${p.userId}`, 86400)) > c.DAILY_UPLOAD_LIMIT) throw new AppError(429, "daily_upload_limit", "Daily upload limit reached.");
@@ -33,6 +33,8 @@ export async function createUploadIntent(p: Principal, input: IntentInput) {
   const key = nameKey(filename);
   const res = await withTenantTx(p.workspaceId, async (tx) => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${p.workspaceId}:${key}`]);
+    // A foreign-key check bypasses row-level security, so the folder must be proven visible to THIS workspace before it is referenced.
+    if (input.collectionId && !(await tx.query("SELECT 1 FROM collections WHERE id=$1", [input.collectionId])).rowCount) throw new AppError(404, "collection_not_found", "That folder does not exist.");
     // The exact same bytes are already a current document: say so instead of storing and indexing them twice. Only 'auto' asks this;
     // 'new' and 'replace' are explicit choices.
     if (input.mode === "auto") {
@@ -62,7 +64,7 @@ export async function createUploadIntent(p: Principal, input: IntentInput) {
              FROM documents d WHERE d.deleted_at IS NULL AND d.name_key=$1 AND d.current_version_id IS NOT NULL ORDER BY d.created_at`, [key]);
         if (dup.rowCount) return { conflict: dup.rows.map((r) => ({ documentId: r.id, name: r.display_name, versionNo: r.version_no, generation: r.generation, status: r.status })) };
       }
-      docId = (await tx.query("INSERT INTO documents(workspace_id, display_name, name_key) VALUES ($1,$2,$3) RETURNING id", [p.workspaceId, filename, key])).rows[0].id;
+      docId = (await tx.query("INSERT INTO documents(workspace_id, display_name, name_key, collection_id) VALUES ($1,$2,$3,$4) RETURNING id", [p.workspaceId, filename, key, input.collectionId ?? null])).rows[0].id;
     }
     const versionId = (await tx.query("SELECT gen_random_uuid() id")).rows[0].id as string;
     const staging = store.stagingKey(p.workspaceId, versionId, randomBytes(12).toString("hex"));
@@ -123,6 +125,7 @@ export async function finalizeVersion(p: Principal, documentId: string, versionI
     }
     const gen = d.generation + 1;
     if (d.current_version_id) await tx.query("UPDATE document_versions SET status='superseded' WHERE id=$1 AND status NOT IN ('rejected')", [d.current_version_id]);
+    await tx.query("DELETE FROM document_summaries WHERE document_id=$1", [documentId]);   // it described the replaced version
     await tx.query("UPDATE document_versions SET status='stored', object_key=$2, size_bytes=$3, sha256=$4, generation=$5, finalized_at=now(), wrapped_key=$6, key_version=$7 WHERE id=$1", [versionId, final, h.size, v.expected_sha256, gen, wrapped?.wrapped ?? null, wrapped?.keyVersion ?? null]);
     await tx.query("UPDATE documents SET current_version_id=$2, generation=$3, status='processing', display_name=$4, name_key=$5 WHERE id=$1", [documentId, versionId, gen, v.original_filename, nameKey(v.original_filename)]);
     await tx.query("SELECT queue_enqueue('ingest',$1,$2,$3,$4)", [p.workspaceId, documentId, versionId, gen]);
@@ -268,6 +271,7 @@ export async function deleteDocument(p: Principal, id: string) {
     if (d.deleted_at) return { status: "already_deleted" };
     await tx.query("UPDATE documents SET deleted_at=now(), status='deleting', purge_state='pending', generation=generation+1 WHERE id=$1", [id]);
     await redactAnswersCiting(tx, id);   // answers and excerpts stop being readable NOW, not when the worker gets to the purge
+    await tx.query("DELETE FROM document_summaries WHERE document_id=$1", [id]);
     await tx.query("SELECT queue_enqueue('purge',$1,$2,NULL,0)", [p.workspaceId, id]);
     await tx.query("INSERT INTO audit_events(workspace_id,kind,meta) VALUES ($1,'document.deleted',$2)", [p.workspaceId, JSON.stringify({ document_id: id })]);
     return { status: "access_revoked", purge: "pending" };

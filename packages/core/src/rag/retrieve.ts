@@ -3,7 +3,7 @@ import { dbCaps, type Tx } from "../db/index.js";
 
 export type Scope = { type: "all" } | { type: "collection"; id: string } | { type: "documents"; ids: string[] };
 export type Evidence = { eid: string; chunkId: string; documentId: string; versionId: string; docName: string; versionNo: number; pageStart: number; pageEnd: number; section: string | null; kind: string; content: string; bbox: unknown; partialCoverage: boolean };
-export type Snapshot = { overview?: boolean; nameMatched?: string[]; fuzzy?: boolean; pending: string[]; versions: { documentId: string; versionId: string; docName: string; versionNo: number; unreadablePages: number }[]; evidence: Evidence[]; mode: "exact" | "hnsw"; eligibleChunks: number; lexicalHits: number; identHits: number; bestSim: number };
+export type Snapshot = { overview?: boolean; nameMatched?: string[]; fuzzy?: boolean; pending: string[]; versions: { documentId: string; versionId: string; docName: string; versionNo: number; unreadablePages: number }[]; evidence: Evidence[]; mode: "exact" | "hnsw"; eligibleChunks: number; lexicalHits: number; identHits: number; bestSim: number; keywordOnly?: number };
 
 const STOP = new Set("the a an and or of to in on for with is are was were be been what which who whom whose when where why how does do did can could should would about this that these those from by at as it its into than then there their they them has have had not no any all each per".split(" "));
 export const terms = (q: string) => [...new Set((q.toLowerCase().normalize("NFKC").match(/[\p{L}\p{N}][\p{L}\p{N}_-]*/gu) ?? []).filter((t) => t.length >= 2 && !STOP.has(t)))].slice(0, 24);
@@ -43,7 +43,9 @@ export function diversify<T extends { documentId: string }>(ranked: T[], limit: 
  *  a ~40 ms stall per query once the request passes ~16 KB on a Docker-forwarded connection). Six decimals move a cosine by under 1e-5. */
 export const compactVector = (v: number[]): string => `[${v.map((x) => +x.toFixed(6)).join(",")}]`;
 
-export async function retrieve(tx: Tx, question: string, queryVec: number[], scope: Scope, limit = 10, model?: string): Promise<Snapshot> {
+/** `queryVec` is null when the question could not be embedded: ranking is then by words alone. Passages without a vector of `model`
+ *  (ingested while embeddings were unavailable, or not yet re-indexed) are never compared to it, but stay eligible by words. */
+export async function retrieve(tx: Tx, question: string, queryVec: number[] | null, scope: Scope, limit = 10, model?: string): Promise<Snapshot> {
   const params: unknown[] = [];
   let scopeSql = "";
   if (scope.type === "collection") { params.push(scope.id); scopeSql = `AND d.collection_id = $${params.length}`; }
@@ -60,18 +62,20 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
   if (!versions.length) return empty;
   const vids = versions.map((v) => v.versionId);
   const mclause = model ? " AND embedding_model = $3" : ""; const mp = model ? [model] : [];
-  const total = Number((await tx.query("SELECT count(*) n FROM document_chunks WHERE version_id = ANY($1::uuid[])" + (model ? " AND embedding_model = $2" : ""), [vids, ...mp])).rows[0].n);
+  // every eligible passage counts, with or without a vector
+  const counted = (await tx.query(`SELECT count(*) n, count(*) FILTER (WHERE embedding IS NULL${model ? " OR embedding_model IS DISTINCT FROM $2" : ""}) u FROM document_chunks WHERE version_id = ANY($1::uuid[])`, [vids, ...mp])).rows[0];
+  const total = Number(counted.n), unembedded = Number(counted.u);
   if (!total) return empty;
 
-  const vec = compactVector(queryVec);
+  const vec = queryVec ? compactVector(queryVec) : null;
   const exact = total < config().EXACT_SEARCH_CHUNK_THRESHOLD;
-  let dense;
-  if (exact) {
+  let dense: { rows: { id: string; sim?: number }[] } = { rows: [] };
+  if (vec && exact) {
     // MATERIALIZED CTE forbids index use for the ordering → exact, filtered kNN (HNSW cannot under-return under filters)
     // the distance is computed once per row, inside the CTE: each use of a stored vector reads it back out of TOAST
     dense = await tx.query(`WITH cand AS MATERIALIZED (SELECT id, embedding <=> $2::vector AS dist FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND embedding IS NOT NULL${mclause})
                             SELECT id, 1 - dist AS sim FROM cand ORDER BY dist LIMIT 40`, [vids, vec, ...mp]);
-  } else {
+  } else if (vec) {
     const caps = await dbCaps();
     if (caps.iterativeScan) await tx.query("SET LOCAL hnsw.iterative_scan = strict_order");
     await tx.query(`SET LOCAL hnsw.ef_search = ${Math.max(10, Math.min(1000, Math.floor(config().HNSW_EF_SEARCH)))}`);
@@ -102,13 +106,25 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
       if (fr.rows.length) { fuzzy = true; fuzzyRows.push(...fr.rows); }
     }
   }
+  // Mixed index: a passage without a vector cannot appear in the dense list, so its word rank stands in for the dense rank it could
+  // not earn. Without this, newly uploaded keyword-only documents are always outranked by embedded ones.
+  let standIn: { rows: { id: string }[] } = { rows: [] };
+  if (vec && unembedded && words.length) standIn = await tx.query(
+    `SELECT id FROM document_chunks WHERE version_id = ANY($1::uuid[]) AND (embedding IS NULL${model ? " OR embedding_model IS DISTINCT FROM $3" : ""}) AND content_tsv_en @@ to_tsquery('english', $2)
+      ORDER BY ts_rank_cd(content_tsv_en, to_tsquery('english', $2)) DESC LIMIT 40`, [vids, words.join(" | "), ...mp]);
   // the question names a document ("the project plan file") or asks for an overview ("explain the project"): bring that document's opening chunks
   const nameMatched = versions.filter((v) => namedIn(question, v.docName));
   const overview = OVERVIEW_RE.test(question) || words.length === 0;
   const opening: { id: string; w: number }[] = [];
   const openFor = overview && !nameMatched.length ? versions.slice(0, 4) : nameMatched.slice(0, 3);
   for (const v of openFor) for (const [k, row] of (await tx.query("SELECT id FROM document_chunks WHERE version_id=$1 ORDER BY ord LIMIT 6", [v.versionId])).rows.entries()) opening.push({ id: row.id, w: k < 3 ? 1.3 : 1 });
-  const fused = rrf([dense.rows.map((r) => ({ id: r.id })), lex.rows.map((r) => ({ id: r.id })), lexEn.rows.map((r) => ({ id: r.id })), fuzzyRows.map((r) => ({ id: r.id })), identRows.map((r) => ({ id: r.id, w: 1.5 })), opening]);
+  const fused = rrf([dense.rows.map((r) => ({ id: r.id })), standIn.rows.map((r) => ({ id: r.id })), lex.rows.map((r) => ({ id: r.id })), lexEn.rows.map((r) => ({ id: r.id })), fuzzyRows.map((r) => ({ id: r.id })), identRows.map((r) => ({ id: r.id, w: 1.5 })), opening]);
+  // Words alone miss paraphrases. With vectors missing and too little matched, offer the opening passages as well (low weight): the model
+  // and the verifier still decide whether they answer anything.
+  if ((!vec || unembedded) && fused.size < limit) {
+    const first = await tx.query("SELECT id FROM document_chunks WHERE version_id = ANY($1::uuid[]) ORDER BY ord, version_id LIMIT $2", [vids, limit]);
+    for (const r of first.rows) if (!fused.has(r.id)) fused.set(r.id, 0.001);
+  }
   const ordered = [...fused.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit * 3).map(([id]) => id);
   if (!ordered.length) return { ...empty, mode: exact ? "exact" : "hnsw", eligibleChunks: total };
   const rows = (await tx.query(
@@ -125,5 +141,5 @@ export async function retrieve(tx: Tx, question: string, queryVec: number[], sco
     const v = versions.find((x) => x.versionId === r.version_id)!;
     evidence.push({ eid: `E${evidence.length + 1}`, chunkId: r.id, documentId: r.document_id, versionId: r.version_id, docName: r.display_name, versionNo: r.version_no, pageStart: r.page_start, pageEnd: r.page_end, section: r.section, kind: r.kind, content: r.content, bbox: r.bbox, partialCoverage: v.unreadablePages > 0 });
   }
-  return { pending, versions, evidence, mode: exact ? "exact" : "hnsw", eligibleChunks: total, overview, nameMatched: nameMatched.map((v) => v.docName), fuzzy, lexicalHits: lex.rows.length + lexEn.rows.length, identHits: identRows.length, bestSim: Number(dense.rows[0]?.sim ?? 0) };
+  return { pending, versions, evidence, mode: exact ? "exact" : "hnsw", eligibleChunks: total, overview, nameMatched: nameMatched.map((v) => v.docName), fuzzy, lexicalHits: lex.rows.length + lexEn.rows.length, identHits: identRows.length, bestSim: Number(dense.rows[0]?.sim ?? 0), keywordOnly: unembedded };
 }

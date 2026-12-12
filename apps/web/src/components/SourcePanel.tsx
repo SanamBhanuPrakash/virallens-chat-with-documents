@@ -74,8 +74,11 @@ function PageText({ f, page, onReady }: { f: Focus; page: number; onReady: (el: 
   if (err) return <p className="notice">This page’s text isn’t available.</p>;
   if (t === null) return <div className="pg-canvas" aria-label="Loading"><Placeholder /></div>;
   const hl = new Set((f.highlight?.length ? f.highlight : f.terms?.length ? [] : (f.excerpt ?? "").split("\n")).map((s) => s.trim()).filter((s) => s.length > 3));
+  // a summary's excerpt is not cut on line boundaries: mark every line that is part of it, or holds it
+  const flat = (s: string) => s.replace(/\s+/g, " ").trim().toLowerCase(); const ex = f.from === "summary" ? flat(f.excerpt ?? "") : "";
+  const inExcerpt = (ln: string) => { const l = flat(ln); return !!ex && l.length > 3 && ((l.length >= 12 && ex.includes(l)) || l.includes(ex)); };
   const hasTerm = (ln: string) => !!f.terms?.length && f.terms.some((x) => ln.toLowerCase().includes(x));
-  return <div ref={el} className="pg text-view">{t.split("\n").map((ln, i) => <div key={i}>{hl.has(ln.trim()) || hasTerm(ln) ? <mark className="hl" data-hl>{ln}</mark> : ln}</div>)}</div>;
+  return <div ref={el} className="pg text-view">{t.split("\n").map((ln, i) => <div key={i}>{hl.has(ln.trim()) || hasTerm(ln) || inExcerpt(ln) ? <mark className="hl" data-hl>{ln}</mark> : ln}</div>)}</div>;
 }
 
 export default function SourcePanel({ f, onClose, onOpenDoc, onPick }: { f: Focus; onClose: () => void; onOpenDoc: () => void; onPick: (c: Cite) => void }) {
@@ -124,10 +127,10 @@ export default function SourcePanel({ f, onClose, onOpenDoc, onPick }: { f: Focu
       <div ref={desk} className="desk" tabIndex={0} role="region" aria-label={`${f.docName}, page ${page}`}>
         {outside && <p className="desk-note">This page is outside the cited passage (pages {f.page}{end > f.page ? `–${end}` : ""}).</p>}
         {tab === "page" ? <PageImage f={f} page={page} onReady={reveal} onFallback={() => setTab("text")} /> : <PageText f={f} page={page} onReady={reveal} />}
-        {f.excerpt && <figure className="paper-card"><figcaption>The passage this answer used, as extracted</figcaption>
+        {f.excerpt && <figure className="paper-card"><figcaption>{f.from === "summary" ? "The passage this summary point came from" : "The passage this answer used, as extracted"}</figcaption>
           <blockquote style={{ margin: 0 }}>{f.excerpt.split("\n").map((ln, i) => <div key={i}>{!f.highlight?.length || f.highlight.includes(ln) ? <mark className="hl">{ln}</mark> : ln}</div>)}</blockquote></figure>}
       </div>
-      <p className="panel-foot">{marked ? <><span className="swatch" aria-hidden /><span>{f.terms?.length ? "Highlighted text matches your search." : "Highlighted text is what the answer rests on."}</span></> : <><Icon name="info" size={16} /><span>Nothing on this page is cited by the answer.</span></>}</p>
+      <p className="panel-foot">{marked ? <><span className="swatch" aria-hidden /><span>{f.terms?.length ? "Highlighted text matches your search." : f.from === "summary" ? "Highlighted text is what the summary point rests on." : "Highlighted text is what the answer rests on."}</span></> : <><Icon name="info" size={16} /><span>{f.from === "summary" ? "The summary point does not cite this page." : "Nothing on this page is cited by the answer."}</span></>}</p>
     </>
   );
 }

@@ -7,6 +7,7 @@ export type View = "chat" | "documents" | "uploads" | "security";
 type Props = {
   view: View; convs: Conv[] | null; activeConv: string | null; docs: Doc[]; loading: boolean; uploading: number; email: string;
   onNewChat: () => void; onView: (v: View) => void; onPrefetch: (v: View) => void; onOpenConv: (id: string) => void; onRename: (id: string, title: string) => void;
+  folders: { id: string; name: string }[]; activeFolder: string; onOpenFolder: (id: string) => void;
   onExport: (id: string) => void; onDelete: (id: string) => void; onOpenDoc: (d: Doc) => void; onSignOut: () => void; onClose: () => void;
 };
 
@@ -79,6 +80,8 @@ export const Sidebar = memo(function Sidebar(p: Props) {
           : !p.convs.length ? <><h2 className="side-label">Chats</h2><p className="side-empty">Your questions will be kept here.</p></>
           : groups.map(([when, list]) => <div key={when}><h2 className="side-label">{when}</h2><ul>{list.map((c) => <ConvRow key={c.id} c={c} active={p.view === "chat" && p.activeConv === c.id}
               onOpen={() => p.onOpenConv(c.id)} onRename={(t) => p.onRename(c.id, t)} onExport={() => p.onExport(c.id)} onDelete={() => p.onDelete(c.id)} />)}</ul></div>)}
+        {p.folders.length > 0 && <><h2 className="side-label">Folders</h2><ul>{p.folders.map((f) => <li key={f.id}><button type="button" className="nav-item" title={f.name} aria-current={p.activeFolder === f.id ? "page" : undefined} onClick={() => p.onOpenFolder(f.id)}>
+          <Icon name="folder" size={16} /><span className="truncate">{f.name}</span><span className="count">{p.docs.filter((d) => d.collection_id === f.id).length}</span></button></li>)}</ul></>}
         {ready.length > 0 && <><h2 className="side-label">Ready files</h2><ul>{ready.slice(0, 6).map((d) => <li key={d.id}><button type="button" className="nav-item" title={d.display_name} onClick={() => p.onOpenDoc(d)}><Icon name={fileIcon(d.display_name)} size={16} /><span className="truncate">{d.display_name}</span></button></li>)}</ul></>}
         {!p.loading && !p.docs.length && <><h2 className="side-label">Files</h2><p className="side-empty">No files yet.</p></>}
       </div>

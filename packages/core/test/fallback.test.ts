@@ -1,11 +1,12 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 process.env.LLM_PROVIDER = "groq"; process.env.LLM_FALLBACK = "gemini"; process.env.GROQ_API_KEY = "test-groq"; process.env.GEMINI_API_KEY = "test-gemini"; process.env.AI_KILL_SWITCH = "false";
-const { completeText } = await import("../src/llm/index.js");
+const { completeText, streamText, resetBreakers } = await import("../src/llm/index.js");
 
 const sse = (frames: object[]) => new Response(new ReadableStream({ start(c) { for (const f of frames) c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(f)}\n\n`)); c.close(); } }), { status: 200 });
 const opts = { system: "s", messages: [{ role: "user" as const, content: "q" }], maxTokens: 50 };
 
 describe("provider fallback", () => {
+  beforeEach(() => resetBreakers());   // a tripped provider is deliberately skipped; each case starts healthy
   it("falls back when the primary returns an EMPTY stream (reasoning only, no content)", async () => {
     const calls: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
@@ -14,14 +15,18 @@ describe("provider fallback", () => {
     }));
     expect(await completeText(opts)).toContain("OK [E1]"); expect(calls).toEqual(["groq", "gemini"]);
   });
-  it("falls back on a 429 before any text, but never after text has started (no mixed answers)", async () => {
+  it("falls back on a 429 before any text, and never splices two models after text has started", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => String(url).includes("groq") ? new Response("{}", { status: 429 }) : sse([{ candidates: [{ content: { parts: [{ text: "from gemini" }] } }] }])));
     expect(await completeText(opts)).toBe("from gemini");
+    resetBreakers();
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (!String(url).includes("groq")) return sse([{ candidates: [{ content: { parts: [{ text: "SHOULD NOT APPEAR" }] } }] }]);
+      if (!String(url).includes("groq")) return sse([{ candidates: [{ content: { parts: [{ text: "whole answer" }] } }] }]);
       return new Response(new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: "partial " } }] })}\n\n`)); setTimeout(() => c.error(new Error("connection reset")), 25); } }), { status: 200 });
     }));
-    await expect(completeText(opts)).rejects.toThrow();     // a half-written answer is never completed by another model
+    const seen: string[] = [];   // the stream stops with a typed error: nothing from a second model is appended
+    await expect((async () => { for await (const t of streamText(opts)) seen.push(t); })()).rejects.toMatchObject({ code: "stream_interrupted", provider: "groq" });
+    expect(seen).toEqual(["partial "]);
+    expect(await completeText(opts)).toBe("whole answer");   // unseen text is discarded and the whole answer comes from one model
   });
 });
 

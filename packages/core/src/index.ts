@@ -12,4 +12,5 @@ export * from "./rag/verify.js";
 export * as store from "./storage.js";
 export { embed, embeddingModel, llmModel } from "./llm/index.js";
 export * from "./rag/search.js";
+export { getSummary, createSummary } from "./rag/summary.js";
 export { encryptionEnabled, generateMasterKey, keyId } from "./crypto.js";

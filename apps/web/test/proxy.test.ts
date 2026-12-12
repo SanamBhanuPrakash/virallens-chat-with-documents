@@ -35,6 +35,18 @@ describe("retry, rename and export routes", () => {
     expect(upstream).toHaveLength(1);
   });
 });
+describe("summary and folder routes", () => {
+  it("allows exactly the new path+method pairs", () => {
+    expect(matchRoute(`documents/${U}/summary`, "GET")).toBe(true); expect(matchRoute(`documents/${U}/summary`, "POST")).toBe(true);
+    expect(matchRoute(`documents/${U}/summary`, "DELETE")).toBe(false); expect(matchRoute("documents/abc/summary", "GET")).toBe(false);
+    expect(matchRoute(`collections/${U}`, "PATCH")).toBe(true); expect(matchRoute("collections", "PATCH")).toBe(false); expect(matchRoute(`collections/${U}`, "GET")).toBe(false);
+  });
+  it("forwards a summary request only from our own origin", async () => {
+    expect((await call("POST", `documents/${U}/summary`, { headers: { origin: "https://evil.example", "content-type": "application/json" }, body: "{}" })).status).toBe(403);
+    expect((await call("POST", `documents/${U}/summary`, { headers: { origin: "https://app.example", "content-type": "application/json" }, body: '{"refresh":true}' })).status).toBe(200);
+    expect(upstream).toHaveLength(1); expect(upstream[0]!.init.body).toBe('{"refresh":true}');
+  });
+});
 describe("proxy handler", () => {
   it("forwards EVERY upstream Set-Cookie as a separate header (never comma-joined)", async () => {
     const r = await call("POST", "auth/login", { headers: { origin: "https://app.example", "content-type": "application/json" }, body: "{}" });

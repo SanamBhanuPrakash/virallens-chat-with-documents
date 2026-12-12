@@ -120,6 +120,7 @@ export async function deleteAccount(p: Principal, password: string, code?: strin
       await tx.query("SELECT queue_enqueue('purge',$1,$2,NULL,0)", [p.workspaceId, id]);
     }
     await tx.query("DELETE FROM conversations");                       // cascades messages, citations, feedback
+    await tx.query("DELETE FROM document_summaries");
     await tx.query("DELETE FROM usage_events");
     await tx.query("DELETE FROM collections");                          // collection names are the user's own words
     await tx.query("INSERT INTO audit_events(workspace_id,kind,meta) VALUES ($1,'account.deleted',$2)", [p.workspaceId, JSON.stringify({ documents: ids.length })]);

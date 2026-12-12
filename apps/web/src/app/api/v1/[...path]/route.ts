@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 // Same-origin JSON control-plane proxy to the Express API. Never carries file bytes or the SSE stream.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;   // writing a summary reads the document with several model calls
 
 import { matchRoute, UUID as U } from "@/lib/proxyRoutes";
 const UPSTREAM = () => new URL(process.env.API_ORIGIN ?? "http://localhost:4000");
@@ -37,7 +38,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   const sq = req.nextUrl.searchParams.get("q");
   const qs = vq && new RegExp(`^${U}$`).test(vq) ? `?versionId=${vq}` : path === "search" && sq !== null ? `?q=${encodeURIComponent(sq.slice(0, 120))}` : "";
   let up: Response;
-  try { up = await fetch(new URL(`/v1/${path}${qs}`, UPSTREAM()), { method: req.method, headers: h, body, redirect: "manual", signal: AbortSignal.timeout(25_000) }); }
+  const timeout = req.method === "POST" && path.endsWith("/summary") ? 58_000 : 25_000;
+  try { up = await fetch(new URL(`/v1/${path}${qs}`, UPSTREAM()), { method: req.method, headers: h, body, redirect: "manual", signal: AbortSignal.timeout(timeout) }); }
   catch { return err(502, "upstream_unreachable"); }
   const out = new NextResponse(up.status === 304 ? null : await up.text(), { status: up.status });
   out.headers.set("content-type", up.headers.get("content-type") ?? "application/json");

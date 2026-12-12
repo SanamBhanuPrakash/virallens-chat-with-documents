@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { Doc, Msg } from "@/lib/types";
 import { useDraft } from "@/lib/drafts";
+import { scopeProblem } from "@/lib/scope";
 import { Composer, type ScopeProps } from "./Composer";
 import { Turn, type Thumb, type TurnActions } from "./Turn";
 import { Icon } from "./icons";
@@ -62,7 +63,7 @@ export function Chat(p: Props) {
     wasDraft.current = !!last?.draft;
   }, [last?.draft, last?.id]);
 
-  const canAsk = !p.busy && !p.offline && ready.length > 0;
+  const canAsk = !p.busy && !p.offline && ready.length > 0 && !scopeProblem(p.scope.pick, ready);
   const submit = () => { const t = q.trim(); if (!t || !canAsk) return; setQ(""); stick.current = true; p.actions.ask(t, false); };
   const empty = !p.docs.length;
   const placeholder = ready.length ? (p.offline ? "Reconnect to ask" : "Ask about your documents") : p.library === "loading" ? "Opening your library…" : p.library === "reading" ? "Waiting for a document to be ready…" : p.library === "failed" ? "Documents unavailable" : "Add a document to start asking";
@@ -76,7 +77,7 @@ export function Chat(p: Props) {
     else if (empty) start = <>
       <h1 id="page-title">Ask your documents.</h1>
       <p className="lede">Add contracts, policies or spreadsheets. Every answer cites the exact page, and if nothing supports an answer you are told so.</p>
-      <div className="drop"><span className="drop-ic"><Icon name="upload" size={22} /></span><strong>Drop files anywhere, or paste them</strong><p>PDF, Office files, CSV, text or images. Files go straight to private storage.</p>
+      <div className="drop"><span className="drop-ic"><Icon name="upload" size={22} /></span><strong>Drop files anywhere, or paste them</strong><p>PDF, Office files, images, and text or code files. Files go straight to private storage.</p>
         <div className="inline-row" style={{ justifyContent: "center", marginTop: 12 }}><button type="button" className="btn btn-primary" style={{ marginTop: 0 }} onClick={p.onPickFiles}>Choose files</button><button type="button" className="btn" style={{ marginTop: 0 }} onClick={p.onSamples}>Load sample documents</button></div></div>
       <h2>No files to hand? Ask one of these on sample documents</h2>
       {list(SAMPLE_QS, (s) => { setQ(s.q); p.onSamples(); })}

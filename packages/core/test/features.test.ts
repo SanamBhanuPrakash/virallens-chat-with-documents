@@ -120,3 +120,13 @@ describe("sources are numbered in reading order", () => {
     expect([...r.map]).toEqual([["E4", "E1"], ["E2", "E2"]]);
   });
 });
+
+import { imageSize } from "../src/ingest.js";
+describe("image header reading", () => {
+  it("a damaged PNG is not mistaken for an enormous one", () => {
+    const sig = Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]);
+    expect(imageSize(Buffer.concat([sig, Buffer.from("garbage not an image " + "x".repeat(100))]))).toBeNull();
+    const ihdr = Buffer.alloc(20); ihdr.writeUInt32BE(13, 0); ihdr.write("IHDR", 4, "latin1"); ihdr.writeUInt32BE(640, 8); ihdr.writeUInt32BE(480, 12);
+    expect(imageSize(Buffer.concat([sig, ihdr, Buffer.alloc(10)]))).toEqual({ width: 640, height: 480 });
+  });
+});

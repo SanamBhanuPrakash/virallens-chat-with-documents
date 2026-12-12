@@ -3,8 +3,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { api, ApiError, fmtBytes, timeAgo } from "@/lib/api";
 import { downloadOriginal } from "@/lib/download";
 import { ERR_TEXT, type Doc } from "@/lib/types";
-import { ACCEPT, type Collision } from "@/lib/upload";
+import type { Collision } from "@/lib/upload";
+import type { Point } from "@/lib/summaries";
 import { Icon } from "./icons";
+import { DocSummary } from "./Summary";
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null); const titleId = useId();
@@ -30,7 +32,7 @@ export function CollisionDialog({ name, conflicts, onChoose }: { name: string; c
   </Modal>;
 }
 
-export function DocDialog({ doc, onClose, onChanged, onDeleted, onRetry, retrying, onNewVersion, onViewPage, collections }: { doc: Doc | null; onClose: () => void; onChanged: () => void; onDeleted?: (name: string) => void; onRetry: (d: Doc) => Promise<boolean>; retrying: boolean; onNewVersion: (d: Doc, f: File) => void; onViewPage: (d: any, page: number) => void; collections: { id: string; name: string }[] }) {
+export function DocDialog({ doc, onClose, onChanged, onDeleted, onRetry, retrying, onNewVersion, onViewPage, onViewPoint, collections }: { onViewPoint: (d: any, p: Point, versionId: string) => void; doc: Doc | null; onClose: () => void; onChanged: () => void; onDeleted?: (name: string) => void; onRetry: (d: Doc) => Promise<boolean>; retrying: boolean; onNewVersion: (d: Doc, f: File) => void; onViewPage: (d: any, page: number) => void; collections: { id: string; name: string }[] }) {
   const [detail, setDetail] = useState<any>(null); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
@@ -51,11 +53,12 @@ export function DocDialog({ doc, onClose, onChanged, onDeleted, onRetry, retryin
         <button type="button" className="btn btn-sm btn-primary" disabled={!d.current_version_id || !["ready", "ready_with_warnings"].includes(d.status)} onClick={() => { onViewPage(d, 1); onClose(); }}>Open original</button>
         <button type="button" className="btn btn-sm" disabled={!d.current_version_id} aria-disabled={saving} onClick={download}>{saving ? "Preparing…" : "Download original"}</button>
         <button type="button" className="btn btn-sm" onClick={() => file.current?.click()}>Upload new version</button>
-        <input ref={file} type="file" hidden aria-label="Choose the new version file" accept={ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; if (f) { onNewVersion(doc!, f); onClose(); } e.target.value = ""; }} />
+        <input ref={file} type="file" hidden aria-label="Choose the new version file" onChange={(e) => { const f = e.target.files?.[0]; if (f) { onNewVersion(doc!, f); onClose(); } e.target.value = ""; }} />
       </div>
-      <label className="inline-row">Collection
+      <label className="inline-row">Folder
         <select className="field" value={d.collection_id ?? ""} onChange={async (e) => { const collectionId = e.target.value || null; try { await api("PATCH", `documents/${d.id}`, { collectionId }); setErr(null); onChanged(); setDetail({ ...d, collection_id: collectionId }); } catch { setErr("Couldn't move the document. Try again."); } }}>
-          <option value="">None</option>{collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <option value="">Unfiled</option>{collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+      {["ready", "ready_with_warnings"].includes(doc!.status) && <DocSummary doc={doc!} onOpen={(p, versionId) => { onViewPoint(d, p, versionId); onClose(); }} />}
       {(doc!.status === "failed" || doc!.status === "processing") && <div className="inline-row">
         <p ref={statusRef} tabIndex={-1} role="status" className={doc!.status === "failed" ? "fmsg is-error" : "fmsg"}>{doc!.status === "failed" ? ERR_TEXT[d.versions[0]?.error_code] ?? d.versions[0]?.error_message ?? "Processing failed." : "Reading it now."}</p>
         {doc!.status === "failed" && <button type="button" className="btn btn-sm" aria-disabled={retrying} onClick={retry}>{retrying ? "Retrying…" : "Retry reading"}</button>}</div>}

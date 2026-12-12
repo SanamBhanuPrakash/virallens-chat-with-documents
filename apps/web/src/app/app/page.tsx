@@ -16,7 +16,8 @@ import { Icon } from "@/components/icons";
 import { useOnline } from "@/components/Offline";
 import { clearDrafts, draftKey, draftOwner, moveDraft, readDraft, writeDraft } from "@/lib/drafts";
 import { saveBlob } from "@/lib/download";
-import { ACCEPT } from "@/lib/upload";
+import { ALL, fromApiScope, inScope, scopeProblem, toApiScope, type Pick } from "@/lib/scope";
+import { clearSummaries, type Point } from "@/lib/summaries";
 import { pastedFiles } from "@/lib/paste";
 
 /* Everything that is not the chat itself is fetched when first needed (and warmed up when the browser is idle). */
@@ -36,7 +37,7 @@ const RenameDialog = lazy(() => load.dialogs().then((m) => ({ default: m.RenameD
 const Palette = lazy(load.palette);
 const Shortcuts = lazy(load.shortcuts);
 
-type Coll = { id: string; name: string; documents: number };
+type Coll = { id: string; name: string };
 type PanelState = { kind: "source"; focus: Focus } | { kind: "why"; msgId: string } | null;
 const SAMPLES = ["Master Services Agreement.pdf", "Annual Report 2024.pdf", "Travel Policy.txt"];
 async function sampleFile(src: string, as?: string) { const r = await fetch(`/samples/${encodeURIComponent(src)}`); if (!r.ok) throw new Error("sample missing"); return new File([await r.blob()], as ?? src); }
@@ -72,9 +73,10 @@ function Workspace() {
   const param = useSearchParams().get("view") as View | null; const view: View = param && VIEWS.includes(param) ? param : "chat";
   const [email, setEmail] = useState<string | null>(null);
   const [docs, setDocs] = useState<Doc[]>([]); const [loading, setLoading] = useState(true); const [loadFailed, setLoadFailed] = useState(false);
-  const [convs, setConvs] = useState<Conv[] | null>(null); const [collections, setCollections] = useState<Coll[]>([]); const [collection, setCollection] = useState<string | null>(null);
+  const [convs, setConvs] = useState<Conv[] | null>(null); const [collections, setCollections] = useState<Coll[]>([]); const [collsLoaded, setCollsLoaded] = useState(false);
+  const [pick, setPick] = useState<Pick>(ALL);   // what the composer's question is asked of; every new chat starts at All
   const [conv, setConv] = useState<string | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]); const [loadingChat, setLoadingChat] = useState(false);
-  const [busy, setBusy] = useState(false); const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState(false);
   const [panel, setPanel] = useState<PanelState>(null); const [navOpen, setNavOpen] = useState(false); const [menu, setMenu] = useState(false);
   const [openDoc, setOpenDoc] = useState<Doc | null>(null); const [dev, setDev] = useState<string | null>(null); const [palette, setPalette] = useState(false); const [renaming, setRenaming] = useState<Conv | null>(null);
   const [help, setHelp] = useState(false); const [retrying, setRetrying] = useState<Set<string>>(new Set()); const [unreachable, setUnreachable] = useState(false); const [waking, setWaking] = useState(false);
@@ -104,18 +106,27 @@ function Workspace() {
   // an unchanged library comes back as the same array (ETag, see lib/api.ts), so nothing re-renders
   const loadDocs = useCallback(async () => { try { const r = await api<{ documents: Doc[] }>("GET", "documents"); setDocs(r.documents); setLoadFailed(false); } catch (e) { if (!(e instanceof ApiError && e.status === 401)) setLoadFailed(true); } finally { setLoading(false); } }, []);
   const loadConvs = useCallback(() => api<{ conversations: Conv[] }>("GET", "conversations").then((r) => setConvs(r.conversations)).catch(() => setConvs((c) => c ?? [])), []);
-  const loadColls = useCallback(() => api<{ collections: Coll[] }>("GET", "collections").then((r) => setCollections(r.collections)).catch(() => {}), []);
-  const reload = useCallback(() => { loadDocs(); loadColls(); }, [loadDocs, loadColls]);
+  const loadColls = useCallback(() => api<{ collections: Coll[] }>("GET", "collections").then((r) => { setCollections(r.collections); setCollsLoaded(true); }).catch(() => {}), []);
+  const reload = useCallback(async () => { await Promise.all([loadDocs(), loadColls()]); }, [loadDocs, loadColls]);
+  // the open folder lives in the address; one that no longer exists shows everything, not an empty screen
+  const folderParam = useSearchParams().get("folder") ?? "";
+  const folder = view === "documents" && (folderParam === "unfiled" || collections.some((c) => c.id === folderParam)) ? folderParam : "";
+  const openFolder = folder && folder !== "unfiled" ? folder : null;
+  const folderRef = useRef<string | null>(null); folderRef.current = openFolder;
 
-  const navigate = useCallback((v: View) => {
+  const navigate = useCallback((v: View, inFolder = "") => {
     setNavOpen(false); setMenu(false);
-    if (new URLSearchParams(window.location.search).get("view") === (v === "chat" ? null : v)) return;
-    setPanel(null); focusTitle.current = v !== "chat";
-    window.history.pushState(null, "", v === "chat" ? "/app" : `/app?view=${v}`);
+    const url = v === "chat" ? "/app" : `/app?view=${v}${inFolder ? `&folder=${inFolder}` : ""}`;
+    if (window.location.pathname + window.location.search === url) return;
+    setPanel(null); focusTitle.current = v !== "chat" && new URLSearchParams(window.location.search).get("view") !== v;
+    window.history.pushState(null, "", url);
   }, []);
   useEffect(() => { document.title = `${TITLES[view]} · ViralLens`; }, [view]);
 
-  const uploads = useUploads(() => { reload(); toast("Uploaded. Reading it now.", { tone: "ok" }); }, () => navigate("uploads"));   // the choice about a duplicate must be on screen
+  const uploads = useUploads(() => { reload(); toast("Uploaded. Reading it now.", { tone: "ok" }); }, () => navigate("uploads"),   // the choice about a duplicate must be on screen
+    (name, message) => toast(`“${name}” was not uploaded. ${message}`, { tone: "bad", action: { label: "Show", run: () => navigate("uploads") } }));
+  // files added while a folder is open go into it
+  const upload = useCallback((files: File[]) => { uploads.start(files, folderRef.current ? { collectionId: folderRef.current } : undefined); }, [uploads.start]);
   useEffect(() => { signInCheck(); loadDocs(); loadConvs(); loadColls(); api<any>("GET", "usage").then((u) => setDev(u.ai?.llmMock ? "Test model" : u.ai?.embeddingsLocal ? "Keyword search only" : null)).catch(() => {}); }, [signInCheck, loadDocs, loadConvs, loadColls]);
   useEffect(() => { const h = (e: Event) => setWaking(!!(e as CustomEvent).detail); window.addEventListener("vl-waking", h); return () => window.removeEventListener("vl-waking", h); }, []);
   const processing = docs.filter((d) => d.status === "processing" || d.status === "uploading").length;
@@ -127,16 +138,15 @@ function Workspace() {
   }, [email]);
 
   const ready = useMemo(() => docs.filter(isReadyDoc), [docs]);
-  const scope = useMemo(() => {
-    if (selected.size) return { type: "documents" as const, ids: [...selected].filter((id) => ready.some((d) => d.id === id)) };
-    if (collection) return { type: "collection" as const, id: collection };
-    return { type: "all" as const };
-  }, [selected, ready, collection]);
+  useEffect(() => {
+    if (pick.kind !== "folder" || !collsLoaded || collections.some((c) => c.id === pick.id)) return;
+    setPick(ALL); toast("That folder was deleted. Questions now use all documents.");
+  }, [pick, collections, collsLoaded, toast]);
   const suggestions = useMemo(() => {
     const seen = new Map<string, string>();   // identical documents suggest identical questions
-    for (const d of selected.size ? ready.filter((x) => selected.has(x.id)) : ready) for (const q of (d.diagnostics?.suggestions as string[] | undefined) ?? []) if (!seen.has(q)) seen.set(q, d.display_name.replace(/\.\w+$/, ""));
+    for (const d of inScope(pick, ready)) for (const q of (d.diagnostics?.suggestions as string[] | undefined) ?? []) if (!seen.has(q)) seen.set(q, d.display_name.replace(/\.\w+$/, ""));
     return [...seen].slice(0, 4).map(([q, doc]): Suggestion => ({ q, doc }));
-  }, [ready, selected]);
+  }, [ready, pick]);
 
   // A deleted document takes the answers that quoted it with it: do here at once what the server does in its purge.
   const had = useRef<string[]>([]);
@@ -150,12 +160,12 @@ function Workspace() {
   const openConv = async (id: string) => {
     const my = ++seq.current; navigate("chat"); setPanel(null);
     if (id === conv) return;
-    setConv(id); setMsgs([]); setLoadingChat(true);
+    setConv(id); setMsgs([]); setLoadingChat(true); setPick(fromApiScope(convs?.find((c) => c.id === id)?.scope));
     try { const r = await api<{ messages: any[] }>("GET", `conversations/${id}`); if (seq.current === my) setMsgs(r.messages.map(toMsg)); }
     catch { if (seq.current === my) { setConv(null); toast("Couldn't open that conversation. Try again.", { tone: "bad" }); } }
     finally { if (seq.current === my) setLoadingChat(false); }
   };
-  const newChat = () => { seq.current++; setLoadingChat(false); setConv(null); setMsgs([]); setPanel(null); navigate("chat"); setTimeout(() => composer.current?.focus(), 30); };
+  const newChat = () => { seq.current++; setLoadingChat(false); setConv(null); setMsgs([]); setPanel(null); setPick(ALL); navigate("chat"); setTimeout(() => composer.current?.focus(), 30); };
   const deleteConv = async (id: string) => {
     const removed = convs?.find((c) => c.id === id); setConvs((xs) => xs?.filter((c) => c.id !== id) ?? xs); if (conv === id) newChat();
     try { await api("DELETE", `conversations/${id}`); writeDraft(draftKey(owner, id), ""); toast("Conversation deleted"); }
@@ -179,16 +189,22 @@ function Workspace() {
     requestAnimationFrame(() => (opener.current?.isConnected ? opener.current : sel ? document.querySelector<HTMLElement>(sel) : composer.current)?.focus({ preventScroll: true }));
   };
   const openCite = (c: Cite, m: Msg) => openPanel({ kind: "source", focus: { documentId: c.documentId, versionId: c.versionId, docName: c.docName, versionNo: c.versionNo, page: c.pageStart, pageEnd: c.pageEnd, excerpt: c.excerpt, bbox: c.bbox, highlight: c.highlight, isCurrent: c.isCurrent, eid: c.eid, siblings: m.citations, msgId: m.id } });
-  const openDocPage = (d: any, page: number) => openPanel({ kind: "source", focus: { documentId: d.id, versionId: d.current_version_id, docName: d.display_name, versionNo: d.versions?.[0]?.version_no ?? d.version_no ?? 1, page, isCurrent: true } });
+  const versionNoOf = (d: any) => d.versions?.[0]?.version_no ?? d.version_no ?? 1;
+  const openDocPage = (d: any, page: number) => openPanel({ kind: "source", focus: { documentId: d.id, versionId: d.current_version_id, docName: d.display_name, versionNo: versionNoOf(d), page, isCurrent: true } });
+  const openPoint = (d: any, p: Point, versionId: string) => openPanel({ kind: "source", focus: { documentId: d.id, versionId, docName: d.display_name, versionNo: versionNoOf(d), page: p.pageStart, pageEnd: p.pageEnd, excerpt: p.excerpt, isCurrent: versionId === d.current_version_id, tab: "text", from: "summary" } });
   // a duplicate or a sidebar entry may name a document this tab has not listed yet
-  const onAskOnly = (ids: string[]) => { setCollection(null); setSelected(new Set(ids)); navigate("chat"); toast(`Questions will use only the ${ids.length} selected document${ids.length > 1 ? "s" : ""}`); };
+  // "Ask" from a library screen starts a new chat, so the narrowing never changes an older conversation
+  const askAbout = (next: Pick) => { newChat(); setPick(next); };
+  const onAskOnly = (ids: string[]) => askAbout({ kind: "files", ids });
 
   const ask = async (question: string, viaKeyboard = false) => {
     if (busyRef.current) return;
+    const blocked = scopeProblem(pick, ready); if (blocked) { toast(blocked, { tone: "bad" }); return; }
+    const scope = toApiScope(pick, ready);
     busyRef.current = true; setBusy(true); navigate("chat");
     if (viaKeyboard) composer.current?.focus();
     const uid = crypto.randomUUID(), aid = crypto.randomUUID(); const my = ++seq.current;
-    const searched = (scope.type === "all" ? ready : scope.type === "collection" ? ready.filter((d) => d.collection_id === scope.id) : ready.filter((d) => scope.ids.includes(d.id))).map((d) => ({ id: d.id, name: d.display_name, pages: d.page_count }));
+    const searched = inScope(pick, ready).map((d) => ({ id: d.id, name: d.display_name, pages: d.page_count }));
     const failed = (x?: Msg) => !!(x && (x.error || x.stopped) && x.question === question);
     setMsgs((m) => [...m.filter((x, i) => !(failed(x) || failed(m[i + 1]))),   // asking a failed question again replaces that turn
       { id: uid, role: "user", content: question, citations: [] }, { id: aid, role: "assistant", content: "", citations: [], draft: true, phase: "searching", question }]);
@@ -223,7 +239,7 @@ function Workspace() {
     put(r);
     try { await api("POST", `messages/${m.id}/feedback`, { rating: r }); } catch { put(m.feedback); toast("Couldn't save your feedback. Try again.", { tone: "bad" }); }
   };
-  const signOut = async () => { leaving.current = true; clearDrafts(); try { localStorage.removeItem("vl-signed-in"); } catch { /* private mode */ } await api("POST", "auth/logout").catch(() => {}); router.replace("/"); };
+  const signOut = async () => { leaving.current = true; clearDrafts(); clearSummaries(); try { localStorage.removeItem("vl-signed-in"); } catch { /* private mode */ } await api("POST", "auth/logout").catch(() => {}); router.replace("/"); };
   const retryDoc = async (d: Doc) => {
     if (retrying.has(d.id)) return false;
     setRetrying((s) => new Set(s).add(d.id));
@@ -234,7 +250,6 @@ function Workspace() {
     } catch (e) { toast(e instanceof ApiError ? e.message : "Couldn't retry. Try again.", { tone: "bad" }); loadDocs(); return false; }
     finally { setRetrying((s) => { const n = new Set(s); n.delete(d.id); return n; }); }
   };
-  const createCollection = async (name: string) => { try { await api("POST", "collections", { name }); await loadColls(); toast(`Collection “${name}” created`, { tone: "ok" }); } catch { toast("Couldn't create the collection", { tone: "bad" }); } };
   const loadSamples = async () => { try { uploads.start(await Promise.all(SAMPLES.map((n) => sampleFile(n)))); toast("Loading three synthetic sample documents…"); } catch { toast("Couldn't load the samples", { tone: "bad" }); } };
   const pickFiles = () => picker.current?.click();
   const retryMsg = (m: Msg) => { const i = msgs.findIndex((x) => x.id === m.id); const q = m.question ?? msgs[i - 1]?.content; if (q) ask(q); };
@@ -245,7 +260,7 @@ function Workspace() {
   });
   const side = useStable({
     onNewChat: newChat, onView: navigate, onPrefetch: (v: View) => { if (v !== "chat") load[v](); }, onOpenConv: openConv, onRename: renameConv, onExport: exportConv, onDelete: deleteConv,
-    onOpenDoc: (d: Doc) => { setNavOpen(false); setOpenDoc(d); }, onSignOut: signOut, onClose: () => setNavOpen(false),
+    onOpenDoc: (d: Doc) => { setNavOpen(false); setOpenDoc(d); }, onOpenFolder: (id: string) => navigate("documents", id), onSignOut: signOut, onClose: () => setNavOpen(false),
   });
 
   const wasOffline = useRef(false);
@@ -257,17 +272,17 @@ function Workspace() {
   useEffect(() => {
     const paste = (e: ClipboardEvent) => {
       const files = pastedFiles(e.clipboardData); if (!files.length || e.defaultPrevented) return;
-      e.preventDefault(); uploads.start(files);
+      e.preventDefault(); upload(files);
       toast(files.length === 1 ? `Pasted “${files[0]!.name}”. Uploading it.` : `Pasted ${files.length} files. Uploading them.`, { action: { label: "Show", run: () => navigate("uploads") } });
     };
     const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
     const over = (e: DragEvent) => { if (!hasFiles(e)) return; e.preventDefault(); document.body.classList.add("dragging"); };
     const leave = (e: DragEvent) => { if (!e.relatedTarget) document.body.classList.remove("dragging"); };
     const clear = () => document.body.classList.remove("dragging");
-    const drop = (e: DragEvent) => { if (!hasFiles(e) || e.defaultPrevented) return; e.preventDefault(); const files = [...e.dataTransfer!.files]; if (files.length) uploads.start(files); };
+    const drop = (e: DragEvent) => { if (!hasFiles(e) || e.defaultPrevented) return; e.preventDefault(); const files = [...e.dataTransfer!.files]; if (files.length) upload(files); };
     document.addEventListener("paste", paste); window.addEventListener("dragover", over); window.addEventListener("dragleave", leave); window.addEventListener("drop", drop); window.addEventListener("drop", clear, true);
     return () => { document.removeEventListener("paste", paste); window.removeEventListener("dragover", over); window.removeEventListener("dragleave", leave); window.removeEventListener("drop", drop); window.removeEventListener("drop", clear, true); clear(); };
-  }, [uploads.start, toast, navigate]);
+  }, [upload, toast, navigate]);
 
   // global shortcuts
   const keys = useStable({
@@ -331,7 +346,7 @@ function Workspace() {
   const chatTitleIsHeading = view === "chat" && !empty;
   return (
     <div className={`app ${panel ? "has-panel" : ""} ${navOpen ? "nav-open" : ""}`} data-panel={panel?.kind}>
-      <Sidebar view={view} convs={convs} activeConv={conv} docs={docs} loading={loading} uploading={active.length + processing} email={email} {...side} />
+      <Sidebar view={view} folders={collections} activeFolder={folder} convs={convs} activeConv={conv} docs={docs} loading={loading} uploading={active.length + processing} email={email} {...side} />
       <button type="button" className="scrim" aria-label="Close menu" tabIndex={-1} onClick={() => setNavOpen(false)} />
       <main className="main" id="main" inert={covered || undefined}>
         <header className="top">
@@ -356,14 +371,14 @@ function Workspace() {
         {view === "chat" ? (
           <Chat msgs={msgs} loadingChat={loadingChat} busy={busy} offline={!online} testModel={dev === "Test model"} draftKey={draftKey(owner, conv)} composerRef={composer} docs={docs}
             library={loading ? "loading" : loadFailed && !docs.length ? "failed" : processing ? "reading" : "ok"}
-            scope={{ ready, selected, onSelected: setSelected, collections, collection, onCollection: setCollection, onCreateCollection: createCollection }} suggestions={suggestions}
+            scope={{ ready, reading: processing, folders: collections, pick, onPick: setPick }} suggestions={suggestions}
             openCite={panel?.kind === "source" ? panel.focus : null} whyFor={panel?.kind === "why" ? panel.msgId : null} actions={actions} uploading={tray}
             onStop={() => abort.current?.abort()} onSamples={loadSamples} onPickFiles={pickFiles} onReload={() => { setLoading(true); loadDocs(); loadConvs(); loadColls(); }} />
         ) : (
           <Suspense key={view} fallback={<ViewSkeleton />}>
-            {view === "documents" && <DocumentsView docs={docs} collections={collections} loading={loading} onAsk={onAskOnly} onOpenDoc={setOpenDoc} onOpenPage={openDocPage} onChanged={reload}
-              onUpload={(f) => uploads.start([...f])} onNewVersion={(d, f) => uploads.start([f], { documentId: d.id, generation: d.generation })} />}
-            {view === "uploads" && <UploadsView uploads={uploads} docs={docs} onOpenDoc={setOpenDoc} onAsk={onAskOnly} onChanged={reload} />}
+            {view === "documents" && <DocumentsView docs={docs} collections={collections} loading={loading} folder={folder} onFolder={(f) => navigate("documents", f)} onAskFolder={(id) => askAbout({ kind: "folder", id })} onAsk={onAskOnly} onOpenDoc={setOpenDoc} onOpenPage={openDocPage} onOpenPoint={openPoint} onChanged={reload}
+              onUpload={(f) => upload([...f])} onNewVersion={(d, f) => uploads.start([f], { documentId: d.id, generation: d.generation })} />}
+            {view === "uploads" && <UploadsView uploads={uploads} folders={collections} docs={docs} onOpenDoc={setOpenDoc} onAsk={onAskOnly} onChanged={reload} />}
             {view === "security" && <SecurityView email={email} onSignedOut={signOut} onShortcuts={() => setHelp(true)} />}
             <FocusOnMount id="page-title" when={focusTitle} />
           </Suspense>
@@ -379,11 +394,11 @@ function Workspace() {
           </Suspense>
         </aside>
       )}
-      <input id="lib-upload" ref={picker} type="file" multiple hidden accept={ACCEPT} aria-label="Choose files to upload" onChange={(e) => { uploads.start([...(e.target.files ?? [])]); e.target.value = ""; }} />
-      <div className="veil" aria-hidden="true"><div><strong>Drop to upload</strong><p>Release anywhere. Files go straight to private storage.</p></div></div>
+      <input id="lib-upload" ref={picker} type="file" multiple hidden aria-label="Choose files to upload" onChange={(e) => { upload([...(e.target.files ?? [])]); e.target.value = ""; }} />
+      <div className="veil" aria-hidden="true"><div><strong>Drop to upload</strong><p>{openFolder ? `Release anywhere to add to “${collections.find((c) => c.id === openFolder)?.name}”.` : "Release anywhere. Files go straight to private storage."}</p></div></div>
       <Suspense fallback={null}>
         {used.current.dialogs && <DocDialog doc={liveDoc} retrying={!!liveDoc && retrying.has(liveDoc.id)} onRetry={retryDoc} collections={collections} onClose={() => setOpenDoc(null)} onChanged={reload}
-          onDeleted={(name) => toast(`“${name}” deleted. Its file and text are being removed.`, { tone: "ok" })} onNewVersion={(d, f) => uploads.start([f], { documentId: d.id, generation: d.generation })} onViewPage={openDocPage} />}
+          onDeleted={(name) => toast(`“${name}” deleted. Its file and text are being removed.`, { tone: "ok" })} onNewVersion={(d, f) => uploads.start([f], { documentId: d.id, generation: d.generation })} onViewPage={openDocPage} onViewPoint={openPoint} />}
         {uploads.pending && <CollisionDialog key={uploads.pending.id} name={uploads.pending.file.name} conflicts={uploads.pending.conflicts} onChoose={uploads.resolve} />}
         {renaming && <RenameDialog title={renaming.title} onClose={() => setRenaming(null)} onSave={(t) => { renameConv(renaming.id, t); setRenaming(null); }} />}
         {palette && <Palette onClose={() => setPalette(false)} cmds={cmds} />}

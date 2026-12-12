@@ -3,7 +3,7 @@ import cors from "cors";
 import { timingSafeEqual, randomUUID } from "node:crypto";
 import { z, ZodError } from "zod";
 import * as core from "@virallens/core";
-import { SESSION_COOKIE, ChangePasswordBody, TotpCodeBody, TotpDisableBody, DeleteAccountBody, SignupBody, LoginBody, UploadIntentBody, CreateConversationBody, ChatBody, FeedbackBody, CollectionBody, PatchDocumentBody, RenameConversationBody } from "@virallens/shared";
+import { SESSION_COOKIE, ChangePasswordBody, TotpCodeBody, TotpDisableBody, DeleteAccountBody, SignupBody, LoginBody, UploadIntentBody, CreateConversationBody, ChatBody, FeedbackBody, CollectionBody, PatchDocumentBody, RenameConversationBody, SummaryBody } from "@virallens/shared";
 
 const { config, withTenantTx, AppError } = core;
 const c = config();
@@ -135,6 +135,8 @@ app.get("/v1/documents", auth, wrap(async (req, res) => {
 app.post("/v1/documents/upload-intent", auth, wrap(async (req, res) => res.json(await core.createUploadIntent(P(req), UploadIntentBody.parse(req.body)))));
 app.post("/v1/documents/:id/versions/:vid/finalize", auth, wrap(async (req, res) => res.json(await core.finalizeVersion(P(req), idParam(req.params.id), idParam(req.params.vid)))));
 app.post("/v1/documents/:id/retry", auth, wrap(async (req, res) => res.json(await core.retryDocument(P(req), idParam(req.params.id)))));
+app.get("/v1/documents/:id/summary", auth, wrap(async (req, res) => res.json(await core.getSummary(P(req), idParam(req.params.id)))));
+app.post("/v1/documents/:id/summary", auth, wrap(async (req, res) => res.json(await core.createSummary(P(req), idParam(req.params.id), SummaryBody.parse(req.body ?? {})))));
 app.get("/v1/documents/:id", auth, wrap(async (req, res) => res.json(await core.getDocument(P(req), idParam(req.params.id)))));
 app.get("/v1/documents/:id/source-url", auth, wrap(async (req, res) => res.json(await core.sourceUrl(P(req), idParam(req.params.id), req.query.versionId ? idParam(req.query.versionId) : undefined))));
 app.get("/v1/documents/:id/versions/:vid/pages/:n", auth, wrap(async (req, res) => {
@@ -170,7 +172,14 @@ app.get("/v1/search", auth, wrap(async (req, res) => {
 }));
 
 // Collections
-app.get("/v1/collections", auth, wrap(async (req, res) => res.json({ collections: await withTenantTx(P(req).workspaceId, async (tx) => (await tx.query("SELECT c.id, c.name, (SELECT count(*) FROM documents d WHERE d.collection_id=c.id AND d.deleted_at IS NULL)::int AS documents FROM collections c ORDER BY c.created_at")).rows) })));
+// counts what the library shows: an upload that was started and never finished is not a document
+app.get("/v1/collections", auth, wrap(async (req, res) => res.json({ collections: await withTenantTx(P(req).workspaceId, async (tx) => (await tx.query("SELECT c.id, c.name, (SELECT count(*) FROM documents d WHERE d.collection_id=c.id AND d.deleted_at IS NULL AND d.current_version_id IS NOT NULL)::int AS documents FROM collections c ORDER BY c.created_at")).rows) })));
+app.patch("/v1/collections/:id", auth, wrap(async (req, res) => {
+  const b = CollectionBody.parse(req.body);
+  const r = await withTenantTx(P(req).workspaceId, async (tx) => (await tx.query("UPDATE collections SET name=$2 WHERE id=$1 RETURNING id,name", [idParam(req.params.id), b.name])).rows[0]);
+  if (!r) throw new AppError(404, "not_found", "Folder not found.");
+  res.json(r);
+}));
 app.post("/v1/collections", auth, wrap(async (req, res) => { const b = CollectionBody.parse(req.body); res.status(201).json(await withTenantTx(P(req).workspaceId, async (tx) => (await tx.query("INSERT INTO collections(workspace_id,name) VALUES ($1,$2) RETURNING id,name", [P(req).workspaceId, b.name])).rows[0])); }));
 app.delete("/v1/collections/:id", auth, wrap(async (req, res) => { await withTenantTx(P(req).workspaceId, (tx) => tx.query("DELETE FROM collections WHERE id=$1", [idParam(req.params.id)])); res.json({ ok: true }); }));
 
@@ -220,6 +229,7 @@ app.get("/v1/usage", auth, wrap(async (req, res) => {
     bytes: Number((await tx.query("SELECT coalesce(sum(size_bytes),0) n FROM document_versions WHERE status IN ('stored','processing','ready','ready_with_warnings','superseded')")).rows[0].n),
     chats24h: Number((await tx.query("SELECT count(*) n FROM usage_events WHERE kind='chat' AND created_at > now()-interval '1 day'")).rows[0].n),
     ocr24h: Number((await tx.query("SELECT coalesce(sum(units),0) n FROM usage_events WHERE kind='ocr_page' AND created_at > now()-interval '1 day'")).rows[0].n),
+    summaries24h: Number((await tx.query("SELECT count(*) n FROM usage_events WHERE kind='summary' AND created_at > now()-interval '1 day'")).rows[0].n),
   }));
   const ws = (await core.getPool().query("SELECT max_docs, max_storage_bytes FROM workspaces WHERE id=$1", [P(req).workspaceId])).rows[0];
   res.json({ ...u, limits: { docs: ws.max_docs, bytes: Number(ws.max_storage_bytes), chatsPerDay: c.DAILY_CHAT_LIMIT, uploadsPerDay: c.DAILY_UPLOAD_LIMIT, maxUploadBytes: c.MAX_UPLOAD_BYTES, ocrPagesPerDocument: c.OCR_MAX_PAGES },

@@ -38,7 +38,7 @@ const FOLLOWUP = /\b(it|its|that|this|they|them|those|these|he|she|the same|abov
 async function condense(history: { role: "user" | "assistant"; content: string }[], q: string, signal?: AbortSignal): Promise<string> {
   if (!history.length || (!FOLLOWUP.test(q) && q.split(/\s+/).length > 7)) return q;
   try {
-    const out = await completeText({ signal, maxTokens: 120, system: "Condense: rewrite the final user question as a single standalone search question using the conversation for context. Output only the question, no preamble.",
+    const out = await completeText({ signal, maxTokens: 120, purpose: "condense", system: "Condense: rewrite the final user question as a single standalone search question using the conversation for context. Output only the question, no preamble.",
       messages: [{ role: "user", content: `${history.slice(-4).map((m) => `${m.role}: ${m.content.replace(/\[E\d+\]/g, "").slice(0, 400)}`).join("\n")}\nQUESTION: ${q}\n\n` }] });
     const t = out.trim().replace(/^question:\s*/i, "");
     return t.length > 3 && t.length < 400 ? t : q;
@@ -76,9 +76,14 @@ export async function runChat(p: Principal, input: { conversationId: string; que
 
   emit("status", { phase: "searching" });
   const standalone = await condense(history, question, signal);
-  const [qv] = await embed([queryEmbedInput(standalone)], "query", signal);
-  const snap = await withTenantTx(p.workspaceId, (tx) => retrieve(tx, standalone, qv!, scope, 10, embeddingModel()));
-  const log = { conv: input.conversationId, mode: snap.mode, chunks: snap.eligibleChunks, evidence: snap.evidence.length, lexical: snap.lexicalHits, ident: snap.identHits, overview: snap.overview, fuzzy: snap.fuzzy, named: snap.nameMatched?.length ?? 0 };
+  // no embedding (quota, outage) is not a reason to fail: retrieval falls back to words
+  const qv = await embed([queryEmbedInput(standalone)], "query", signal).then((v) => v[0]!).catch((e) => {
+    if (signal.aborted) throw e;
+    console.warn(JSON.stringify({ level: "warn", msg: "query embedding unavailable, searching by words", code: e?.code ?? e?.name }));
+    return null;
+  });
+  const snap = await withTenantTx(p.workspaceId, (tx) => retrieve(tx, standalone, qv, scope, 10, embeddingModel()));
+  const log = { conv: input.conversationId, mode: snap.mode, chunks: snap.eligibleChunks, evidence: snap.evidence.length, lexical: snap.lexicalHits, ident: snap.identHits, overview: snap.overview, fuzzy: snap.fuzzy, named: snap.nameMatched?.length ?? 0, semantic: !!qv, keywordOnly: snap.keywordOnly };
   console.log(JSON.stringify({ level: "info", msg: "retrieval", ...log }));
 
   // Answers that are withheld or abstain carry no citations, so their report may only say what happened, never what was drafted.
@@ -114,15 +119,27 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   const evidenceView = snap.evidence.map((e) => ({ eid: e.eid, content: e.content }));
   const baseMsgs = [...history.map((m) => ({ role: m.role, content: m.content.replace(/\[E\d+\]/g, "") })), { role: "user" as const, content: `QUESTION: ${question}\n\nAnswer using only the evidence.` }];
   let raw = "", verdict: ReturnType<typeof analyzeAnswer> = { ok: false, reason: "no_supported_claims" };
+  const avoid: string[] = [];
   for (let attempt = 0; attempt < 2; attempt++) {
     if (attempt) { emit("reset", {}); emit("status", { phase: "drafting", retry: true }); }
-    const prev = raw; raw = ""; let sent = 0, headerDone = false;
+    const prev = raw;
     const messages = attempt ? [...baseMsgs, { role: "assistant" as const, content: prev || "(invalid draft)" }, { role: "user" as const, content: `That draft could not be verified. Answer this question again: ${question}\nStart with the <<STATUS:...>> line, use ONLY evidence ids that exist above, and end every factual sentence with its tag like [E2]. If the evidence does not answer the question, use <<STATUS:insufficient>>.` }] : baseMsgs;
-    for await (const d of streamText({ system: buildSystem(snap), signal, maxTokens: 900, messages })) {
-      raw += normalizeBrackets(d);
-      if (!headerDone) { if (!/\n/.test(raw) && raw.length < 40) continue; headerDone = true; sent = raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length > 0 ? raw.length - raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length : 0; }
-      const visible = raw.slice(sent); sent = raw.length;
-      if (visible) emit("delta", { text: visible });
+    // A provider that dies part-way is replaced: the half draft is withdrawn (reset) and written again from the start by the other one.
+    for (let tryNo = 0; ; tryNo++) {
+      raw = ""; let sent = 0, headerDone = false;
+      try {
+        for await (const d of streamText({ system: buildSystem(snap), signal, maxTokens: 900, messages, purpose: "answer", avoid })) {
+          raw += normalizeBrackets(d);
+          if (!headerDone) { if (!/\n/.test(raw) && raw.length < 40) continue; headerDone = true; sent = raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length > 0 ? raw.length - raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").length : 0; }
+          const visible = raw.slice(sent); sent = raw.length;
+          if (visible) emit("delta", { text: visible });
+        }
+        break;
+      } catch (e) {
+        if (tryNo || signal.aborted || !(e instanceof LlmError) || e.code !== "stream_interrupted") throw e;
+        avoid.push(e.provider!);
+        emit("reset", {}); emit("status", { phase: "drafting", retry: true });
+      }
     }
     if (signal.aborted) return;
     emit("status", { phase: "verifying" });

@@ -4,15 +4,16 @@ import { fmtBytes } from "@/lib/api";
 import { downloadOriginal } from "@/lib/download";
 import { useToast } from "@/lib/toast";
 import type { Doc } from "@/lib/types";
-import { ACCEPT } from "@/lib/upload";
+import type { Point } from "@/lib/summaries";
+import { DocSummary } from "../Summary";
 import { CloseButton, errorText, Icon, isBusy, isReady, progressOf, shortDate, StatusBadge, Tag, typeOf, useDetail } from "./common";
 
 type Props = {
   doc: Doc; collections: { id: string; name: string }[]; collectionId: string | null; retrying: boolean;
   onClose: () => void; onDelete: () => void; onRetry: () => void; onMove: (collectionId: string | null) => void;
-  onOpenDoc: (d: Doc) => void; onOpenPage: (d: Doc, page: number) => void; onNewVersion?: (d: Doc, file: File) => void;
+  onOpenDoc: (d: Doc) => void; onOpenPage: (d: Doc, page: number) => void; onOpenPoint: (d: Doc, p: Point, versionId: string) => void; onNewVersion?: (d: Doc, file: File) => void;
 };
-export function DocInspector({ doc, collections, collectionId, retrying, onClose, onDelete, onRetry, onMove, onOpenDoc, onOpenPage, onNewVersion }: Props) {
+export function DocInspector({ doc, collections, collectionId, retrying, onClose, onDelete, onRetry, onMove, onOpenDoc, onOpenPage, onOpenPoint, onNewVersion }: Props) {
   const toast = useToast(); const { detail, failed, reload } = useDetail(doc);
   const [saving, setSaving] = useState(false); const file = useRef<HTMLInputElement>(null);
   const ready = isReady(doc);
@@ -36,7 +37,7 @@ export function DocInspector({ doc, collections, collectionId, retrying, onClose
         <div><dt>Pages</dt><dd>{doc.page_count || "Not read"}</dd></div>
         <div><dt>Updated</dt><dd>{current ? shortDate(current.created_at) : <span className="v-sk v-sk-s" />}</dd></div>
         <div><dt>Encryption</dt><dd>{!current ? <span className="v-sk v-sk-s" /> : current.encrypted ? "AES-256-GCM, own key" : "Not encrypted by the app"}</dd></div>
-        {collections.length > 0 && <div><dt><label htmlFor="v-coll">Collection</label></dt><dd><select id="v-coll" className="field v-mini" value={collectionId ?? ""} onChange={(e) => onMove(e.target.value || null)}><option value="">None</option>{collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></dd></div>}
+        {collections.length > 0 && <div><dt><label htmlFor="v-coll">Folder</label></dt><dd><select id="v-coll" className="field v-mini" value={collectionId ?? ""} onChange={(e) => onMove(e.target.value || null)}><option value="">Unfiled</option>{collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></dd></div>}
       </dl>
       {doc.status === "failed" && <p className="notice v-bad">{errorText(doc.error_code, doc.error_message)}</p>}
       {isBusy(doc) && <p className="notice" role="status">{progressOf(doc)?.text ?? "Waiting to be read."}</p>}
@@ -45,9 +46,10 @@ export function DocInspector({ doc, collections, collectionId, retrying, onClose
         {doc.status === "failed" && <button type="button" className="btn btn-sm" aria-disabled={retrying} onClick={onRetry}><Icon n="refresh" s={15} /> {retrying ? "Retrying…" : "Retry"}</button>}
         <button type="button" className="btn btn-sm" aria-disabled={saving} onClick={download}><Icon n="download" s={15} /> {saving ? "Preparing…" : "Download original"}</button>
         <button type="button" className="btn btn-sm" onClick={() => (onNewVersion ? file.current?.click() : onOpenDoc(doc))}><Icon n="upload" s={15} /> New version</button>
-        <input ref={file} type="file" hidden accept={ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; if (f) onNewVersion?.(doc, f); e.target.value = ""; }} />
+        <input ref={file} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) onNewVersion?.(doc, f); e.target.value = ""; }} />
         <button type="button" className="btn btn-sm btn-danger-quiet" onClick={onDelete}><Icon n="trash" s={15} /> Delete</button>
       </div>
+      {ready && <DocSummary doc={doc} onOpen={(p, versionId) => onOpenPoint(doc, p, versionId)} />}
       {warnings.length > 0 && <><h3>Read before relying on answers</h3><ul className="notice v-warns">{warnings.map((w) => <li key={w}><Icon n="alert" s={15} /><span>{w}</span></li>)}</ul></>}
       {detail && detail.pages.length > 0 && <><h3>How it was read</h3><p className="muted">{count("digital")} read directly, {count("vision_ocr")} read by OCR, {count("unreadable")} unreadable.</p></>}
       {detail && detail.tables.length > 0 && <><h3>Tables found</h3><ul className="versions v-tables">{detail.tables.map((t) => <li key={t.id}><strong>{t.caption ?? "Untitled table"}</strong><button type="button" className="link" onClick={() => onOpenPage(doc, t.page_start)}>Page {t.page_start}{t.page_end > t.page_start ? `–${t.page_end}` : ""}</button></li>)}</ul></>}

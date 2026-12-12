@@ -16,6 +16,8 @@ export const UploadIntentBody = z.object({
   mode: z.enum(["auto", "new", "replace"]).default("auto"),
   targetDocumentId: z.string().uuid().optional(),
   expectedGeneration: z.number().int().nonnegative().optional(),
+  /** Folder for a new document. Ignored when replacing: the document keeps its folder. */
+  collectionId: z.string().uuid().nullish(),
 });
 export type UploadIntentBody = z.infer<typeof UploadIntentBody>;
 
@@ -31,6 +33,13 @@ export type ChatBody = z.infer<typeof ChatBody>;
 export const FeedbackBody = z.object({ rating: z.union([z.literal(1), z.literal(-1)]) });
 export const CollectionBody = z.object({ name: z.string().trim().min(1).max(80) });
 export const PatchDocumentBody = z.object({ collectionId: z.string().uuid().nullable() });
+
+export const SummaryBody = z.object({ refresh: z.boolean().optional() });
+/** Every point passed the grounding checks against one passage of this version; `excerpt` is taken from that passage. */
+export type SummaryPoint = { text: string; pageStart: number; pageEnd: number; excerpt: string };
+/** `coverage` is how much of the document was actually read, in equal-sized parts. */
+export type Summary = { versionId: string; createdAt: string; points: SummaryPoint[]; coverage: { partsRead: number; partsTotal: number } };
+export type SummaryResponse = { summary: Summary | null };
 
 /** Title as typed by the user: control characters and runs of whitespace are flattened BEFORE the 1..80 limit is applied. */
 export const RenameConversationBody = z.object({
