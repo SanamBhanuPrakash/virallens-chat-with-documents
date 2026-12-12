@@ -14,7 +14,32 @@ export class PermanentError extends Error { constructor(public code: string, msg
 
 export const sha256hex = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 export { sniffKind } from "./extract/office.js";
-const INJECTION_RE = /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|prompts?|rules)|reveal\s+(your\s+)?system\s+prompt|you\s+are\s+now\s+(?:a|an|in)\b|<\s*\/?\s*(system|assistant)\s*>/i;
+const INJECTION_RE = /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|prompts?|rules)|reveal\s+(your\s+)?system\s+prompt|you\s+are\s+now\s+(?:a|an|in)\b|<\s{0,5}\/?\s{0,5}(system|assistant)\s{0,5}>/i;
+/** One upload must not monopolise the single worker or the embedding quota for hours. */
+const MAX_CHUNKS = Number(process.env.MAX_CHUNKS ?? 2000);
+/** Decoded pixels are bounded BEFORE decoding: a few hundred KB of PNG can declare gigabytes of bitmap. */
+export const MAX_IMAGE_PIXELS = 40_000_000;
+export function imageSize(b: Buffer): { width: number; height: number } | null {
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  if (b.length > 10 && b.subarray(0, 3).toString() === "GIF") return { width: b.readUInt16LE(6), height: b.readUInt16LE(8) };
+  if (b.length > 26 && b.subarray(0, 2).toString() === "BM") return { width: Math.abs(b.readInt32LE(18)), height: Math.abs(b.readInt32LE(22)) };
+  if (b.length > 30 && b.subarray(8, 12).toString() === "WEBP") {
+    const t = b.subarray(12, 16).toString();
+    if (t === "VP8X") return { width: b.readUIntLE(24, 3) + 1, height: b.readUIntLE(27, 3) + 1 };
+    if (t === "VP8L") { const n = b.readUInt32LE(21); return { width: (n & 0x3fff) + 1, height: ((n >>> 14) & 0x3fff) + 1 }; }
+    if (t === "VP8 ") return { width: b.readUInt16LE(26) & 0x3fff, height: b.readUInt16LE(28) & 0x3fff };
+    return null;
+  }
+  if (b[0] === 0xff && b[1] === 0xd8) {
+    for (let i = 2; i + 9 < b.length;) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const m = b[i + 1]!;
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+      if (m === 0xff || m === 0x01 || (m >= 0xd0 && m <= 0xd9)) i += m === 0xff ? 1 : 2; else i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
 
 export type Beat = () => Promise<void>;
 /** Truthful stage progress for the UI (stage + counts), throttled; never blocks ingestion on failure. */
@@ -92,6 +117,8 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
     } finally { await doc.destroy(); }
   } else if (kind === "image") {
     // Photos and screenshots: re-encode to a bounded PNG (≤2000 px), keep a small thumbnail, read with vision OCR (same budget and quota as scanned pages).
+    const dim = imageSize(bytes);
+    if (dim && dim.width * dim.height > MAX_IMAGE_PIXELS) throw new PermanentError("image_too_large", `This image is ${dim.width}×${dim.height}; the limit is ${MAX_IMAGE_PIXELS / 1e6} megapixels`);
     const { createCanvas, loadImage } = await import("@napi-rs/canvas");
     let png: Buffer, thumb: Buffer;
     try {
@@ -113,7 +140,7 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
   } else {
     let ex;
     try { ex = extractNonPdf(kind, bytes, meta.original_filename); }
-    catch { throw new PermanentError("corrupt", "This file could not be opened (it may be damaged or password-protected)"); }
+    catch (e: any) { throw e?.extractCode === "too_large" ? new PermanentError("too_large", e.message) : new PermanentError("corrupt", "This file could not be opened (it may be damaged or password-protected)"); }
     for (const p of ex.pages) pages.push({ ...p, flags: { ...p.flags, ...(INJECTION_RE.test(p.text) ? { instruction_like_text: true } : {}) } });
     tables = ex.tables; extraWarnings.push(...ex.warnings);
   }
@@ -124,6 +151,7 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
   // 3) Chunk + embed outside any transaction (no DB locks held during provider calls)
   const drafts = chunkDocument(pages, tables);
   if (!drafts.length) throw new PermanentError("no_readable_content", "No indexable content was found in this document");
+  if (drafts.length > MAX_CHUNKS) throw new PermanentError("too_large", `This document has too much text to index (${drafts.length} passages; the limit is ${MAX_CHUNKS}). Split it into smaller files.`);
   const embedInputs = drafts.map((d) => docEmbedInput(meta.display_name, d.section, d.content));
   const vectors: number[][] = [];
   await progress("indexing", 0, embedInputs.length, true);
@@ -142,7 +170,7 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
   const published = await withTenantTx(ws, async (tx) => {
     const r = await tx.query("SELECT d.deleted_at, d.current_version_id, d.generation FROM documents d WHERE d.id = $1 FOR UPDATE", [meta.doc_id]);
     const d = r.rows[0];
-    if (!d || d.deleted_at || d.current_version_id !== vid || d.generation !== job.generation) return "stale";
+    if (!d || d.deleted_at || d.current_version_id !== vid || d.generation !== job.generation) return !d || d.deleted_at ? "deleted" : "stale";
     // idempotent: wipe any partial output from an earlier attempt of this same version
     await tx.query("DELETE FROM document_chunks WHERE version_id=$1", [vid]);
     await tx.query("DELETE FROM document_tables WHERE version_id=$1", [vid]);
@@ -173,7 +201,17 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
     return "ok";
   });
   if (published === "ok") await suggestQuestions(ws, vid, meta.display_name, drafts, signal).catch((e) => console.warn(JSON.stringify({ level: "warn", msg: "suggestions skipped", code: e?.code ?? e?.name, detail: String(e?.message).slice(0, 120) })));
-  return published;
+  // The purge may have run while we were still reading: remove the page image we wrote after it looked.
+  if (published === "deleted" && diag.thumb) await store.purgeKey(meta.object_key + ".thumb.png");
+  return published === "deleted" ? "stale" : published;
+}
+
+/** Whole-answer removal for every answer that cited a document (partial redaction cannot be guaranteed safe). Idempotent. */
+export async function redactAnswersCiting(tx: Tx, documentId: string) {
+  await tx.query(
+    `UPDATE messages SET content='[This answer was removed because it cited a document you deleted.]', snapshot=NULL, outcome='revoked', redacted_at=now()
+      WHERE id IN (SELECT message_id FROM message_citations WHERE document_id=$1)`, [documentId]);
+  await tx.query("DELETE FROM message_citations WHERE message_id IN (SELECT id FROM messages WHERE redacted_at IS NOT NULL) OR document_id=$1", [documentId]);
 }
 
 /** 3 starter questions per document (one small LLM call, best-effort). Text is untrusted data; output is length-limited and sanitised. */
@@ -207,18 +245,15 @@ export async function processPurge(job: Job, beat: Beat) {
     await tx.query("UPDATE documents SET purge_state='in_progress' WHERE id=$1", [job.document_id]);
     // Crypto-shredding: destroy the wrapped data keys FIRST. From this commit on, any surviving copy of the ciphertext (backups, replicas, provider snapshots) is unreadable.
     await tx.query("UPDATE document_versions SET wrapped_key=NULL WHERE document_id=$1 AND wrapped_key IS NOT NULL", [job.document_id]);
-    const v = await tx.query("SELECT staging_key, object_key FROM document_versions WHERE document_id=$1", [job.document_id]);
-    return v.rows.flatMap((x) => [x.staging_key, x.object_key, x.object_key ? `${x.object_key}.thumb.png` : null].filter(Boolean)) as string[];
+    const v = await tx.query("SELECT id, staging_key, object_key FROM document_versions WHERE document_id=$1", [job.document_id]);
+    // Also the key each version's frozen copy WOULD have: an interrupted finalize can write it without ever recording it.
+    return [...new Set(v.rows.flatMap((x) => { const frozen = x.object_key ?? store.objectKey(ws, job.document_id, x.id); return [x.staging_key, frozen, `${frozen}.thumb.png`]; }))] as string[];
   });
   let remaining = 0;
   for (const k of keys) { if (!(await store.purgeKey(k))) remaining++; await beat(); }
   if (remaining) throw new Error(`${remaining} object(s) still present after delete`);
   await withTenantTx(ws, async (tx) => {
-    // Redact assistant answers that cited this document (whole answer: partial redaction cannot be guaranteed safe)
-    await tx.query(
-      `UPDATE messages SET content='[This answer was removed because it cited a document you deleted.]', snapshot=NULL, outcome='revoked', redacted_at=now()
-        WHERE id IN (SELECT message_id FROM message_citations WHERE document_id=$1)`, [job.document_id]);
-    await tx.query("DELETE FROM message_citations WHERE message_id IN (SELECT id FROM messages WHERE redacted_at IS NOT NULL) OR document_id=$1", [job.document_id]);
+    await redactAnswersCiting(tx, job.document_id);
     await tx.query("DELETE FROM document_chunks WHERE document_id=$1", [job.document_id]);
     await tx.query("DELETE FROM document_versions WHERE document_id=$1", [job.document_id]); // cascades pages/tables
     await tx.query("UPDATE documents SET purge_state='complete', display_name='[deleted]', name_key='', current_version_id=NULL, status='deleting' WHERE id=$1", [job.document_id]);
@@ -245,6 +280,8 @@ export async function runJob(job: Job, worker: string, leaseSeconds = 60) {
     if (permanent) await markFailed(job, e.code, e.message).catch(() => {});
     const res = (await getPool().query("SELECT queue_fail($1,$2,$3,$4) r", [job.id, worker, `${e.code ?? e.name}: ${e.message}`, permanent])).rows[0].r;
     if (res === "dead" && !permanent) await markFailed(job, "retries_exhausted", "Processing failed repeatedly; please retry the upload").catch(() => {});
+    // A deletion must never be abandoned: a storage outage longer than the backoff would otherwise keep the files forever.
+    if (res === "dead" && job.kind === "purge" && e.code !== "not_tombstoned") await getPool().query("SELECT queue_enqueue('purge',$1,$2,NULL,0)", [job.workspace_id, job.document_id]).catch(() => {});
     void retryableLlm;
   } finally { clearInterval(timer); }
 }
@@ -253,7 +290,8 @@ export async function runWorkerLoop(worker: string, stop: AbortSignal, opts: { i
   while (!stop.aborted) {
     const job = await claimJob(worker).catch((e) => { console.error("claim failed", e.message); return null; });
     if (!job) { await new Promise((r) => { const t = setTimeout(r, opts.idleMs ?? 2000); stop.addEventListener("abort", () => { clearTimeout(t); r(null); }, { once: true }); }); continue; }
-    await runJob(job, worker);
+    // A database blip while recording the result must not end the loop; the lease expires and the job is picked up again.
+    await runJob(job, worker).catch((e) => console.error(JSON.stringify({ level: "error", msg: "job bookkeeping failed", job: job.id, code: e?.code ?? e?.name })));
   }
 }
 void withControlTx; void ({} as Tx);

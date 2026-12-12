@@ -32,3 +32,8 @@ Real defects from this build, found by running things (or by running them agains
 **AI was wrong:** it wrote `pnpm setup` in the README (a pnpm built-in that edits the user's PATH and never runs our migrations), relied on an untracked `apps/web/.env.local` for the proxy secret (so every request 403'd on a clean machine), and later shipped `API_PUBLIC_ORIGIN=` empty in `.env.example` with a `??` fallback, which broke the original-page viewer. All 106 tests passed the whole time, because they ran on the author's configured machine.
 **Caught by:** cloning into an empty folder and walking the reviewer's path in a browser.
 **Fix:** `node scripts/start.mjs`, web reads the root `.env`, `||` fallback with a regression test, and the fresh-clone walk is now part of verification.
+
+## Citations could be shifted onto the wrong sentence, and typed text was invisible on a dark system
+**AI was wrong:** (1) the sentence splitter gave a tag written after a full stop ("A. [E2] B. [E3]", the format its own prompt showed) to the *next* sentence, so A was dropped as uncited and B was credited with both sources. Every test used tags before the stop. (2) Input boxes kept a cream background under the "auto" theme on a dark OS while the text turned light; all browser checks had run in light mode only.
+**Caught by:** an independent review agent told to distrust the newest code (1); the owner's screenshot (2).
+**Fix:** tags stay with the preceding sentence, with regression tests; a themed field colour, and dark-mode contrast checks are now part of verification.

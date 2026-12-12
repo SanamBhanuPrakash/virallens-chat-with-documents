@@ -119,7 +119,10 @@ export async function redeemTicket(token: string, origin: string, conversationId
   const x = r.rows[0];
   return x ? { userId: x.user_id, workspaceId: x.workspace_id, sessionId: x.session_id, email: x.email } : null;
 }
-export async function purgeExpiredTickets() { await getPool().query("DELETE FROM stream_tickets WHERE expires_at < now() - interval '1 hour'"); }
+export async function purgeExpiredTickets() {
+  await getPool().query("DELETE FROM stream_tickets WHERE expires_at < now() - interval '1 hour'");
+  await getPool().query("DELETE FROM file_tickets WHERE expires_at < now() - interval '1 hour'");
+}
 
 // ───────── Rate limiting (atomic, shared across instances) ─────────
 export async function rateHit(key: string, windowSeconds: number): Promise<number> {

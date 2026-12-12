@@ -61,17 +61,22 @@ describe("generation fencing (stale workers can never publish)", () => {
 });
 
 describe("concurrent uploads of the same logical document", () => {
-  it("two simultaneous replacements serialize: unique version numbers, generation +2, exactly one current non-superseded version", async () => {
+  it("two simultaneous replacements serialize: unique version numbers, the newer upload ends up current whichever finalizes first", async () => {
     const p = await user(); const first = await upload(p, "msa.pdf", "contract.pdf"); await finalizeVersion(p, first.documentId, first.versionId);
     const a = await upload(p, "msa_v2.pdf", "contract.pdf", { mode: "replace", targetDocumentId: first.documentId, expectedGeneration: 1 });
     const b = await upload(p, "report.pdf", "contract.pdf", { mode: "replace", targetDocumentId: first.documentId, expectedGeneration: 1 });
-    await Promise.all([finalizeVersion(p, first.documentId, a.versionId), finalizeVersion(p, first.documentId, b.versionId)]);
+    const [older, newer] = await Promise.allSettled([finalizeVersion(p, first.documentId, a.versionId), finalizeVersion(p, first.documentId, b.versionId)]);
+    expect(newer.status).toBe("fulfilled");
+    const overtaken = older.status === "rejected";   // the newer one committed first, so the older upload is refused rather than applied on top
+    if (older.status === "rejected") expect(older.reason).toMatchObject({ status: 409, code: "superseded_upload" });
     const rows = await withTenantTx(p.workspaceId, async (tx) => ({
       doc: (await tx.query("SELECT generation, current_version_id FROM documents WHERE id=$1", [first.documentId])).rows[0],
       vs: (await tx.query("SELECT id, version_no, status, generation FROM document_versions WHERE document_id=$1 ORDER BY version_no", [first.documentId])).rows }));
-    expect(rows.doc.generation).toBe(3); expect(rows.vs.map((v: any) => v.version_no)).toEqual([1, 2, 3]);
-    const live = rows.vs.filter((v: any) => v.status === "stored"); expect(live).toHaveLength(1); expect(live[0].id).toBe(rows.doc.current_version_id); expect(live[0].generation).toBe(3);
-    expect(rows.vs.filter((v: any) => v.status === "superseded")).toHaveLength(2);
+    const generation = overtaken ? 2 : 3;
+    expect(rows.doc.generation).toBe(generation); expect(rows.vs.map((v: any) => v.version_no)).toEqual([1, 2, 3]);
+    expect(rows.doc.current_version_id).toBe(b.versionId);
+    const live = rows.vs.filter((v: any) => v.status === "stored"); expect(live).toHaveLength(1); expect(live[0].id).toBe(b.versionId); expect(live[0].generation).toBe(generation);
+    expect(rows.vs.filter((v: any) => v.status === "superseded" || v.status === "rejected")).toHaveLength(2);
   });
   it("finalize is idempotent: a retry changes nothing", async () => {
     const p = await user(); const i = await upload(p, "msa.pdf", "idem.pdf");

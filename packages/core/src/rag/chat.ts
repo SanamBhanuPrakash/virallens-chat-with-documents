@@ -55,10 +55,13 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   const { history, scope, userMsgId } = await withTenantTx(p.workspaceId, async (tx) => {
     const conv = (await tx.query("SELECT id, scope, title FROM conversations WHERE id=$1", [input.conversationId])).rows[0];
     if (!conv) throw new AppError(404, "not_found", "Conversation not found.");
-    const raw = (await tx.query("SELECT role, content, outcome, redacted_at IS NOT NULL AS redacted FROM messages WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT 10", [conv.id])).rows.reverse() as { role: "user" | "assistant"; content: string; outcome: string | null; redacted: boolean }[];
+    // stale = the answer rests on a version that has since been replaced (or a deleted document): it must not be replayed to the model
+    const raw = (await tx.query(`SELECT role, content, outcome, redacted_at IS NOT NULL AS redacted,
+        EXISTS (SELECT 1 FROM message_citations mc JOIN documents d ON d.id=mc.document_id WHERE mc.message_id=m.id AND (d.deleted_at IS NOT NULL OR d.current_version_id IS DISTINCT FROM mc.version_id)) AS stale
+      FROM messages m WHERE conversation_id=$1 ORDER BY created_at DESC LIMIT 10`, [conv.id])).rows.reverse() as { role: "user" | "assistant"; content: string; outcome: string | null; redacted: boolean; stale: boolean }[];
     // Keep only complete, answered Q/A pairs: a withheld/removed/errored turn must not leave its question behind for the model to answer again.
     const hist: { role: "user" | "assistant"; content: string }[] = [];
-    for (let k = 0; k < raw.length; k++) { const m = raw[k]!, n = raw[k + 1]; if (m.role === "user" && n?.role === "assistant" && !n.redacted && n.outcome && !["revoked", "error"].includes(n.outcome)) { hist.push({ role: "user", content: m.content }, { role: "assistant", content: n.content }); k++; } }
+    for (let k = 0; k < raw.length; k++) { const m = raw[k]!, n = raw[k + 1]; if (m.role === "user" && n?.role === "assistant" && !n.redacted && !n.stale && n.outcome && !["revoked", "error"].includes(n.outcome)) { hist.push({ role: "user", content: m.content }, { role: "assistant", content: n.content }); k++; } }
     const sc = input.scope ?? (conv.scope as Scope);
     if (input.scope) await tx.query("UPDATE conversations SET scope=$2 WHERE id=$1", [conv.id, JSON.stringify(input.scope)]);
     const m = await tx.query("INSERT INTO messages(workspace_id,conversation_id,role,content) VALUES ($1,$2,'user',$3) RETURNING id", [p.workspaceId, conv.id, question]);
@@ -116,11 +119,14 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     emit("status", { phase: "verifying" });
     const sim = await semanticSupport(p.workspaceId, raw, snap).catch(() => undefined);
     const calc = resolveCalcs(raw, evidenceView);
-    verdict = analyzeAnswer(calc.raw, evidenceView, sim, calc.derived);
+    verdict = analyzeAnswer(calc.raw, evidenceView, sim, calc.derived, standalone);
+    // a sentence removed for a calculation that could not be verified is as much a removal as any other: say so, never stay "supported"
+    if (verdict.ok && calc.removed.length && verdict.outcome !== "insufficient") verdict = { ...verdict, outcome: verdict.outcome === "supported" ? "partial" : verdict.outcome, dropped: [...verdict.dropped, ...calc.removed.map((text) => ({ text, reason: "calculation_not_verified" }))] };
     console.log(JSON.stringify({ level: "info", msg: "verdict", attempt, rawChars: raw.length, ok: verdict.ok, reason: verdict.ok ? undefined : verdict.reason, detail: verdict.ok ? undefined : verdict.detail, outcome: verdict.ok ? verdict.outcome : undefined, dropped: verdict.ok ? verdict.dropped.map((d) => d.reason) : undefined, paraphrased: verdict.ok ? verdict.paraphrased : undefined, model: llmModel() }));
     if (process.env.DEBUG_RAW === "1") console.log("RAW>>" + raw.replace(/\n/g, " ⏎ "));
     if (verdict.ok) break;
   }
+  if (signal.aborted) return;
   if (!verdict.ok) {
     const text = "I couldn't produce an answer whose claims are all backed by your documents, so I'm withholding it." + coverageNote;
     const id = await persist("revoked", text);
@@ -159,6 +165,7 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     }
     if (!j.checked) note = "\n\n_The second accuracy check could not run; please confirm against the source._";
   }
+  if (signal.aborted) return;   // cancelled during verification: nothing is persisted
   // Final transaction: lock cited documents in a consistent order, re-check live eligibility, persist answer + citations atomically.
   const cited = snap.evidence.filter((e) => verdict.usedEids.includes(e.eid)).map((e) => {
     const lines = e.content.split("\n"); const idx = pickLines(e.content, verdict.claims.filter((k) => k.eid === e.eid).map((k) => k.sentence));

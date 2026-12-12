@@ -6,7 +6,8 @@ import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, 
  *         APP_MASTER_KEY_PREV to the old one; new objects use the new key, old ones still unwrap, and a re-wrap job can migrate them.
  *  The object's storage key is bound in as AAD, so a ciphertext cannot be swapped between objects without detection. */
 const MAGIC = Buffer.from("VLE1");
-const parseKey = (v?: string): Buffer | null => { if (!v) return null; const b = Buffer.from(v.trim(), "base64"); return b.length === 32 ? b : null; };
+/** A key that is SET but unusable is a configuration error: silently storing files unencrypted would be far worse than failing. */
+const parseKey = (v?: string): Buffer | null => { if (!v?.trim()) return null; const b = Buffer.from(v.trim(), "base64"); if (b.length !== 32) throw new Error("APP_MASTER_KEY(_PREV) must be 32 bytes, base64 encoded"); return b; };
 export const keyId = (k: Buffer) => createHash("sha256").update(k).digest("hex").slice(0, 8);
 const keks = (): Buffer[] => { const out: Buffer[] = []; for (const v of [process.env.APP_MASTER_KEY, process.env.APP_MASTER_KEY_PREV]) { const k = parseKey(v); if (k) out.push(k); } return out; };
 export const encryptionEnabled = () => keks().length > 0;

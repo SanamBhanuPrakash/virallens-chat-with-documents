@@ -35,10 +35,23 @@ export const numberSupported = (c: Num, evidence: Num[]) => evidence.some((e) =>
 /** Some models (gpt-oss) cite as 【E1】 or ［E1］. Map fullwidth/lenticular brackets to ASCII so the tag is recognised. Single-character
  *  replacement, so it is safe to apply to each streamed chunk. */
 export const normalizeBrackets = (s: string) => s.replace(/[【［〔]/g, "[").replace(/[】］〕]/g, "]");
+/** Sentence ends, not fooled by common abbreviations ("approx. 5", "e.g. The", "No. 7"). */
+const SENTENCE_END = /(?<!\b(?:e\.g|i\.e|approx|vs|cf|incl|excl|Mr|Mrs|Ms|Dr|U\.S)\.)(?<!\b(?:No|Art|Sec|Fig)\.(?=\s+\d))(?<=[.!?])\s+(?=[A-Z0-9"“(\[•*-])/;
+const LEADING_TAGS = /^(?:\[\s*E\d+(?:\s*[,;]\s*E\d+)*\s*\][\s.,;]*)+/;
+const HAS_TAG = /\[\s*E\d+(?:\s*[,;]\s*E\d+)*\s*\]/;
+/** Tags written AFTER the full stop ("Fee is 5. [E2] Term is 9. [E3]") belong to the sentence before them, never to the next one. */
 export function splitSentences(body: string): string[] {
-  const frags = body.split(/\n+|(?<=[.!?])\s+(?=[A-Z0-9"“(\[•*-])/).map((s) => s.trim()).filter(Boolean);
   const out: string[] = [];
-  for (const f of frags) { if (out.length && f.replace(TAG_RE, "").replace(/[\s.,;]/g, "") === "") out[out.length - 1] += " " + f; else out.push(f); }
+  for (const line of body.split(/\n+/)) {
+    const first = out.length;
+    for (let f of line.split(SENTENCE_END)) {
+      f = f.trim();
+      const tags = LEADING_TAGS.exec(f)?.[0];
+      if (tags && out.length > first && !HAS_TAG.test(out[out.length - 1]!)) { out[out.length - 1] += " " + tags.trim(); f = f.slice(tags.length).trim(); }
+      if (!f) continue;
+      if (out.length && f.replace(TAG_RE, "").replace(/[\s.,;]/g, "") === "") out[out.length - 1] += " " + f; else out.push(f);
+    }
+  }
   return out;
 }
 
@@ -47,9 +60,23 @@ export function citedSentences(raw: string): { sentence: string; eids: string[] 
   const body = raw.replace(/^\s*<<STATUS:[^>]*>>\s*/i, "").trim();
   return splitSentences(body).map((s) => ({ sentence: s.replace(TAG_RE, "").replace(/\s+/g, " ").trim(), eids: [...new Set([...s.matchAll(TAG_RE)].flatMap((m) => m[1]!.split(/[,;]/).map((x) => x.trim())))] })).filter((x) => x.eids.length);
 }
+/** Numbers a chunk actually STATES. Row labels and the page span are added by our own chunker, so they must not "support" a claim. */
+export const evidenceNumbers = (content: string) => numbersIn(content.replace(/^row \d+(?: \(cont\.\))?:/gim, "").replace(/\(pages \d+(?:–\d+)?\)/gi, "").replace(/\(rows \d+–\d+ of \d+\)/gi, ""));
+
+const ABSENCE = /\b(not|no|nothing|none|neither|cannot|can't|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|couldn't|hasn't|missing|lacks?|insufficient|unable|absent)\b/i;
+const ABOUT_SOURCES = /\b(documents?|evidence|excerpts?|sources?|files?|text|information|provided|passages?|material|mention\w*|specif\w+|stated?)\b/i;
+export const NOTHING_FOUND = "The documents in scope don't contain enough information to answer that.";
+/** An abstention carries no citations, so it may only say that something is missing: no new numbers, links or addresses. */
+function abstention(body: string, question: string): string {
+  const asked = numbersIn(question);
+  const kept = splitSentences(body.replace(TAG_RE, "")).map((s) => s.replace(/\s+/g, " ").trim()).filter((s) =>
+    ABSENCE.test(s) && ABOUT_SOURCES.test(s) && s.split(" ").length <= 45 && !/https?:|www\.|\S@\S/i.test(s) && numbersIn(s).every((n) => n.value === 1 || numberSupported(n, asked)));
+  return kept.join(" ") || NOTHING_FOUND;
+}
+
 /** Deterministic provenance + grounding checks. These establish that each kept claim cites real, eligible evidence that
  *  contains its numbers and most of its content words. They do NOT prove semantic entailment. */
-export function analyzeAnswer(rawIn: string, evidence: EvidenceText[], sim?: Map<string, number>, derived: number[] = []): Analysis {
+export function analyzeAnswer(rawIn: string, evidence: EvidenceText[], sim?: Map<string, number>, derived: { value: number; shown: string }[] = [], question = ""): Analysis {
   const raw = normalizeBrackets(rawIn);
   const byId = new Map(evidence.map((e) => [e.eid, norm(e.content)]));
   const hm = raw.match(/^\s*<<STATUS:\s*(supported|partial|conflicting|insufficient)\s*>>\s*/i);
@@ -58,19 +85,22 @@ export function analyzeAnswer(rawIn: string, evidence: EvidenceText[], sim?: Map
   const fabricated = new Set<string>();
   for (const m of body.matchAll(TAG_RE)) for (const id of m[1]!.split(/[,;]/).map((x) => x.trim())) if (!byId.has(id)) fabricated.add(id);
   if (/\[\s*E\d+/.test(body) && fabricated.size) return { ok: false, reason: "fabricated_evidence", detail: [...fabricated].join(",") };
-  if (outcome === "insufficient") return { ok: true, outcome, text: body.replace(TAG_RE, "").trim(), usedEids: [], dropped: [], claims: [], paraphrased: 0 };
+  if (outcome === "insufficient") return { ok: true, outcome, text: abstention(body, question), usedEids: [], dropped: [], claims: [], paraphrased: 0 };
 
   const kept: string[] = []; const used = new Set<string>(); const claims: { eid: string; sentence: string }[] = []; const lowOverlap = new Set<string>(); const dropped: { text: string; reason: string }[] = [];
   for (const s of splitSentences(body)) {
     const eids = [...new Set([...s.matchAll(TAG_RE)].flatMap((m) => m[1]!.split(/[,;]/).map((x) => x.trim())))];
     const clean = s.replace(TAG_RE, "").replace(/\s+/g, " ").trim();
     const words = clean.split(/\s+/).filter((w) => /\p{L}/u.test(w));
-    // Only an UNCITED, number-free fragment is a heading/lead-in. A short tagged or numeric sentence ("USD 4,500. [E1]") is a real claim and is checked.
-    const lead = (!eids.length && !/\d/.test(clean) && words.length < 4) || /[:：]$/.test(clean);
+    // Only an UNCITED, number-free fragment is a heading/lead-in: a short one with no full stop, or one that introduces what follows (":").
+    // "Penalties are uncapped." is a claim, and so is anything with a number in it.
+    const lead = !eids.length && !/\d/.test(clean) && !numbersIn(clean).some((n) => n.value > 1)
+      && (/[:：]$/.test(clean) ? words.length <= 14 : words.length < 4 && (!/[.!?。]$/.test(clean) || /^(yes|no|in short|in summary|summary)[.,!]?$/i.test(clean)));
     if (lead) { kept.push(clean); continue; }
     if (!eids.length) { dropped.push({ text: clean, reason: "uncited" }); continue; }
     const cited = eids.map((e) => byId.get(e)!).join(" ");
-    const citedNums = [...numbersIn(cited), ...derived.map((value) => ({ value, tol: 1e-9 }))];   // derived = computed by calc.ts from cited values
+    // derived = computed by calc.ts from cited values; it vouches ONLY for the sentence that shows that working
+    const citedNums = [...evidenceNumbers(cited), ...derived.filter((d) => clean.includes(d.shown)).map((d) => ({ value: d.value, tol: 1e-9 }))];
     const claimNums = numbersIn(clean);
     const missing = claimNums.filter((n) => !numberSupported(n, citedNums));
     if (missing.length) { dropped.push({ text: clean, reason: `number_not_in_evidence:${missing[0]!.value}` }); continue; }

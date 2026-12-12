@@ -6,6 +6,7 @@ import { api, ApiError } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 import { HeroSheet, Wordmark } from "@/components/art";
 import { PasswordField } from "@/components/PasswordField";
+import { tabKeys } from "@/lib/tabKeys";
 
 const EASE = [0.32, 0.72, 0, 1] as const;
 const STEPS = [
@@ -20,8 +21,8 @@ function StepArt({ kind }: { kind: string }) {
     <svg viewBox="0 0 120 80" className="w-full h-20 text-ink" fill="none" aria-hidden>
       {kind === "draft" && <g>{bar(12, 90, 0.18)}{bar(26, 70, 0.18)}{bar(40, 84, 0.18)}{bar(54, 50, 0.18)}</g>}
       {kind === "check" && <g>{bar(12, 90)}{bar(26, 70)}{bar(40, 84)}{bar(54, 50)}<rect x="0" y="6" width="26" height="62" fill="var(--c-mark)" opacity=".55" style={{ animation: "sweep-x 2.6s var(--ease) infinite" }} /><style>{`@keyframes sweep-x{0%{transform:translateX(-30px)}100%{transform:translateX(130px)}}`}</style></g>}
-      {kind === "cite" && <g>{bar(12, 90, 0.6)}{bar(26, 70, 0.6)}<rect x="6" y="38" width="86" height="9" rx="2" fill="var(--c-mark)" /><g transform="translate(96 42)"><rect x="-9" y="-9" width="18" height="18" rx="5" fill="var(--c-ink)" /><text x="0" y="4.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--c-mark)">1</text></g>{bar(56, 60, 0.6)}</g>}
-      {kind === "page" && <g><rect x="30" y="4" width="60" height="72" rx="3" fill="var(--page-white)" stroke="currentColor" strokeOpacity=".4" /><path d="M40 18h36M40 28h40M40 38h32M40 58h36" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" strokeLinecap="round" /><rect x="38" y="43" width="44" height="7" rx="1.5" fill="var(--c-mark)" /></g>}
+      {kind === "cite" && <g>{bar(12, 90, 0.6)}{bar(26, 70, 0.6)}<rect x="6" y="38" width="86" height="9" rx="2" fill="var(--c-mark)" /><g transform="translate(96 42)"><rect x="-9" y="-9" width="18" height="18" rx="5" fill="var(--c-ink)" /><text x="0" y="4.5" textAnchor="middle" fontSize="12" fontWeight="700" fill="var(--c-paper)">1</text></g>{bar(56, 60, 0.6)}</g>}
+      {kind === "page" && <g><rect x="30" y="4" width="60" height="72" rx="3" fill="var(--page-white)" stroke="currentColor" strokeOpacity=".4" /><path d="M40 18h36M40 28h40M40 38h32M40 58h36" stroke="var(--page-ink)" strokeOpacity=".3" strokeWidth="3" strokeLinecap="round" /><rect x="38" y="43" width="44" height="7" rx="1.5" fill="var(--c-mark)" /></g>}
     </svg>
   );
 }
@@ -33,20 +34,22 @@ export default function Home() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [code, setCode] = useState(""); const [need2fa, setNeed2fa] = useState(false);
+  const switchMode = (m: "login" | "signup") => { setMode(m); setErr(null); setNeed2fa(false); setCode(""); };
   useEffect(() => { api("GET", "auth/me").then(() => router.replace("/app")).catch(() => {}); }, [router]);
   async function submit(e: React.FormEvent) {
     e.preventDefault(); setErr(null); setBusy(true);
     try { await api("POST", mode === "signup" ? "auth/signup" : "auth/login", mode === "login" && need2fa ? { email, password, code: code.trim() } : { email, password }); router.replace("/app"); }
     catch (x) { if (x instanceof ApiError && x.code === "needs_2fa") { setNeed2fa(true); setErr(null); setBusy(false); return; } setErr(x instanceof ApiError ? x.message : "Couldn't reach the server. If it was idle it may be waking up; try again in a few seconds."); setBusy(false); }
   }
-  const line = (i: number) => ({ initial: reduce ? false : { opacity: 0, y: 40, filter: "blur(8px)" }, animate: { opacity: 1, y: 0, filter: "blur(0px)" }, transition: { duration: 0.9, ease: EASE, delay: 0.1 + i * 0.12 } } as const);
+  // `initial` must not depend on `reduce` (the server cannot know it: hydration mismatch); only the timing does.
+  const line = (i: number) => ({ initial: { opacity: 0, y: 40, filter: "blur(8px)" }, animate: { opacity: 1, y: 0, filter: "blur(0px)" }, transition: reduce ? { duration: 0 } : { duration: 0.9, ease: EASE, delay: 0.1 + i * 0.12 } } as const);
   return (
     <div className="min-h-dvh relative overflow-x-clip">
       <header className="relative z-10 mx-auto max-w-[1320px] px-5 sm:px-10 pt-5 flex items-center justify-between">
         <Wordmark live />
         <div className="flex items-center gap-1">
           <button className="btn btn-ghost btn-sm" onClick={cycle} aria-label={`Theme: ${theme}. Switch theme`}>{theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto theme"}</button>
-          <button className="btn btn-sm" onClick={() => { setMode(mode === "login" ? "signup" : "login"); document.getElementById("auth")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>{mode === "login" ? "Create account" : "Sign in"}</button>
+          <button className="btn btn-sm" onClick={() => { switchMode(mode === "login" ? "signup" : "login"); document.getElementById("auth")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>{mode === "login" ? "Create account" : "Sign in"}</button>
         </div>
       </header>
 
@@ -64,8 +67,8 @@ export default function Home() {
               <div className="rounded-[22px] p-1.5 bg-ink/[0.045] ring-1 ring-ink/10">
                 <div className="rounded-[17px] bg-surface p-5 ring-1 ring-ink/5">
                   <div role="tablist" aria-label="Sign in or create an account" className="grid grid-cols-2 gap-1 rounded-full bg-sunk p-1">
-                    {(["login", "signup"] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => { setMode(m); setErr(null); setNeed2fa(false); }}
-                      className={`rounded-full py-2 text-sm font-semibold transition-colors duration-300 ${mode === m ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink"}`}>{m === "login" ? "Sign in" : "Sign up"}</button>)}
+                    {(["login", "signup"] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} tabIndex={mode === m ? 0 : -1} onClick={() => switchMode(m)} onKeyDown={tabKeys}
+                      className={`rounded-full py-2 text-sm font-semibold transition-colors duration-300 ${mode === m ? "bg-ink text-paper shadow-sm" : "text-ink-2 hover:text-ink"}`}>{m === "login" ? "Sign in" : "Sign up"}</button>)}
                   </div>
                   <h2 className="mt-4 text-lg font-bold">{mode === "signup" ? "Create your private workspace" : "Welcome back"}</h2>
                   <div className="mt-3 grid gap-3">
@@ -110,7 +113,7 @@ export default function Home() {
                 ["Delete means gone", "Access ends when you delete. Then the file, its text, its search index and any saved answer that quoted it are removed, and checked."],
                 ["Long, table-heavy PDFs", "Columns are read in order, tables keep their headers, and every page shows how it was read: directly, by OCR, or not at all."],
                 ["Documents you didn’t write", "Hidden or instruction-like text is flagged. Document text is treated as data, never as commands."],
-                ["It won’t guess", "When the documents don’t say, you get a refusal, not a plausible paragraph. It also won’t do your arithmetic for you yet."],
+                ["It won’t guess", "When the documents don’t say, you get a refusal, not a plausible paragraph. Simple arithmetic is done by code, not the model, only on numbers found in the cited text, with the working shown."],
               ].map(([t, d], i) => (
                 <motion.div key={t} {...reveal} transition={{ ...reveal.transition, delay: i * 0.05 }} className="py-6 grid sm:grid-cols-[0.42fr_0.58fr] gap-2 sm:gap-8"><dt className="font-display text-xl font-bold" style={{ fontStretch: "92%" }}>{t}</dt><dd className="text-ink-2 leading-relaxed">{d}</dd></motion.div>))}
             </dl>

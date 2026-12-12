@@ -26,7 +26,7 @@
 :root {
   --c-paper: #ede9dc; --c-surface: #f8f5ec; --c-sunk: #e2ddcd; --c-ink: #14201a; --c-ink2: #46564d; --c-ink3: #55625a; --c-rule: #d5d0bf;
   --c-green: #1d6a4f; --c-green-ink: #f3faf6; --c-green-soft: #d9e9df; --c-mark: #f4d44a; --c-mark-soft: #faefb0; --c-danger: #b3321f; --c-warn: #8a5a00;
-  --c-desk: #18261f; --page-white: #fffefa; --c-field: #fffefa; --grain: .07;
+  --c-desk: #18261f; --page-white: #fffefa; --page-ink: #1b2620; --c-field: #fffefa; --grain: .07;
   --ease: cubic-bezier(0.32, 0.72, 0, 1); --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 :root[data-theme="dark"] {
@@ -52,7 +52,10 @@ body::before { content: ""; position: fixed; inset: 0; pointer-events: none; z-i
 @media (prefers-color-scheme: dark) { :root[data-theme="auto"] body::before { mix-blend-mode: screen; } }
 h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0.02em; font-optical-sizing: auto; }
 .hand { font-family: var(--font-hand); font-weight: 600; letter-spacing: 0; }
-:focus-visible { outline: 2px solid var(--c-green); outline-offset: 2px; border-radius: 4px; }
+/* No border-radius here: this unlayered rule would override rounded-* utilities and square off pill controls on focus. */
+:focus-visible { outline: 2px solid var(--c-green); outline-offset: 2px; }
+/* The evidence desk is dark in every theme, so the green ring disappears there. */
+.desk :focus-visible { outline-color: var(--c-mark); }
 ::selection { background: var(--c-mark); color: #14201a; }
 .skip { position: absolute; left: 8px; top: -48px; z-index: 100; background: var(--c-ink); color: var(--c-paper); padding: 8px 14px; border-radius: 8px; transition: top .2s var(--ease); } .skip:focus { top: 8px; }
 
@@ -70,6 +73,8 @@ h1, h2, h3, .font-display { font-family: var(--font-display); letter-spacing: -0
 /* Inputs follow the theme in EVERY mode (including 'auto' on a dark system), and browser autofill must not repaint them. */
 .field::placeholder, textarea::placeholder { color: var(--c-ink3); opacity: 1; }
 input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus, textarea:-webkit-autofill { -webkit-text-fill-color: var(--c-ink); caret-color: var(--c-ink); -webkit-box-shadow: 0 0 0 1000px var(--c-field) inset; transition: background-color 9999s ease-out; }
+/* the autofill repaint above uses box-shadow, which would otherwise swallow the focus ring */
+input:-webkit-autofill:focus { -webkit-box-shadow: 0 0 0 1000px var(--c-field) inset, 0 0 0 3px color-mix(in srgb, var(--c-green) 22%, transparent); }
 .field:focus { outline: none; border-color: var(--c-green); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c-green) 22%, transparent); }
 .pane { background: var(--c-surface); }
 .rule-b { border-bottom: 1px solid var(--c-rule); } .rule-r { border-right: 1px solid var(--c-rule); } .rule-l { border-left: 1px solid var(--c-rule); } .rule-t { border-top: 1px solid var(--c-rule); }
@@ -84,9 +89,11 @@ input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:foc
 @keyframes hl-in { to { background-size: 100% 100%; } }
 .chip { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; margin: 0 2px; border-radius: 6px; background: var(--c-mark); color: #14201a; font-size: 12px; font-weight: 700; line-height: 1; cursor: pointer; border: 1px solid #c7ab1c; vertical-align: 1px; transition: transform .25s var(--spring), background .2s, color .2s; }
 .chip:hover, .chip[aria-pressed="true"] { background: #14201a; color: var(--c-mark); border-color: #14201a; transform: translateY(-1px) scale(1.08); }
+/* the pressed chip is near-black, which vanishes on a dark page or the desk: the marker ring keeps "selected" visible */
+.chip[aria-pressed="true"] { border-color: var(--c-mark); box-shadow: 0 0 0 2px var(--c-mark); }
 .chip-pop { animation: pop .45s var(--spring) backwards; }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } }
-.draft { opacity: .6; }
+.draft { opacity: .72; } /* faded, but still AA while the person reads it */
 /* verification pass: a marker line sweeps each paragraph once, then the text "sets" */
 .verify-line { position: relative; animation: settle .5s var(--ease) both; }
 .verify-line::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 100%; pointer-events: none; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--c-mark) 70%, transparent) 45%, transparent 90%); transform: translateX(-110%); animation: sweep .85s var(--ease) both; animation-delay: inherit; border-radius: 4px; mix-blend-mode: multiply; }

@@ -25,8 +25,11 @@ export function Loupe({ size = 112, className = "", style }: { size?: number; cl
   return (
     <svg width={size} height={size} viewBox="0 0 120 120" fill="none" className={className} style={style} aria-hidden="true">
       <defs><radialGradient id="glass" cx="35%" cy="30%" r="75%"><stop offset="0" stopColor="#fff" stopOpacity=".55" /><stop offset="1" stopColor="#fff" stopOpacity=".05" /></radialGradient></defs>
-      <path d="M84 84l26 26" stroke="var(--c-ink)" strokeWidth="11" strokeLinecap="round" />
-      <circle cx="50" cy="50" r="40" fill="url(#glass)" stroke="var(--c-ink)" strokeWidth="6" />
+      {/* The loupe sits half on paper, half on the page background: dark ink with a paper-coloured halo reads on both, in both themes. */}
+      <path d="M84 84l26 26" stroke="var(--page-white)" strokeWidth="15" strokeLinecap="round" />
+      <circle cx="50" cy="50" r="40" stroke="var(--page-white)" strokeWidth="10" />
+      <path d="M84 84l26 26" stroke="var(--page-ink)" strokeWidth="11" strokeLinecap="round" />
+      <circle cx="50" cy="50" r="40" fill="url(#glass)" stroke="var(--page-ink)" strokeWidth="6" />
       <path d="M26 36a30 30 0 0 1 20-14" stroke="#fff" strokeOpacity=".9" strokeWidth="4" strokeLinecap="round" />
     </svg>
   );
@@ -51,12 +54,12 @@ export function HeroSheet() {
     const ctl = animate(l, { x: target.x, y: target.y, rotate: el ? -8 : 14 }, reduce ? { duration: 0 } : { type: "spring", stiffness: 70, damping: 15, mass: 1 });
     return () => ctl.stop();
   }, [active, c.id, reduce]);
-  const bars = (n: number, k: string) => Array.from({ length: n }, (_, i) => <div key={k + i} className="h-[7px] rounded-full bg-ink/12" style={{ width: `${62 + ((i * 37 + k.length * 13) % 36)}%` }} />);
+  const bars = (n: number, k: string) => Array.from({ length: n }, (_, i) => <div key={k + i} className="h-[7px] rounded-full bg-[var(--page-ink)]/12" style={{ width: `${62 + ((i * 37 + k.length * 13) % 36)}%` }} />);
   const answer = c.a.slice(0, typed);
   return (
     <div className="w-full max-w-[540px] mx-auto lg:mx-0">
       <div ref={box} className="relative aspect-[5/5.6] max-sm:aspect-[5/6.6]">
-        <motion.div initial={reduce ? false : { opacity: 0, y: 30, rotate: -4 }} animate={{ opacity: 1, y: 0, rotate: -1.4 }} transition={{ duration: 1, ease: [0.32, 0.72, 0, 1] }}
+        <motion.div initial={{ opacity: 0, y: 30, rotate: -4 }} animate={{ opacity: 1, y: 0, rotate: -1.4 }} transition={reduce ? { duration: 0 } : { duration: 1, ease: [0.32, 0.72, 0, 1] }}
           className="absolute inset-0 right-6 bottom-10 rounded-[3px] paper-shadow px-7 pt-8 max-sm:px-5 overflow-hidden" style={{ background: "var(--page-white)", color: "#1b2620" }}>
           <div className="font-display text-[15px] font-bold tracking-wide" style={{ fontStretch: "85%" }}>MASTER SERVICES AGREEMENT</div>
           <div className="text-[11.5px] opacity-75 mt-0.5">Acme Corp and Globex Ltd. · Effective 1 March 2025</div>
@@ -71,12 +74,12 @@ export function HeroSheet() {
           {active === 2 && <div key="stamp" aria-hidden className="absolute right-8 top-[34%] font-display text-[26px] font-extrabold tracking-[0.12em] px-3 py-1 border-[3px] rounded-md" style={{ color: "#c0392b", borderColor: "#c0392b", animation: "stamp-in .6s var(--spring) .5s both", mixBlendMode: "multiply" }}>NO SOURCE</div>}
         </motion.div>
         {/* handwritten margin note that points at the line */}
-        {active < 2 && <motion.div key={"note" + active} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1, duration: 0.6 }} className="absolute hand text-[22px] leading-none text-ink -rotate-3 max-sm:hidden" style={{ right: -6, top: active === 0 ? "30%" : "50%" }}>
+        {active < 2 && <motion.div key={"note" + active} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.1, duration: 0.6 }} className="absolute hand text-[22px] leading-none text-[var(--page-ink)] -rotate-3 max-sm:hidden" style={{ right: 36, top: active === 0 ? "30%" : "50%" }}>
           <svg width="70" height="34" viewBox="0 0 70 34" fill="none" className="mb-1 ml-2" aria-hidden><path d="M66 28C48 30 26 24 8 6M8 6l11 1M8 6l2 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeDasharray="120" strokeDashoffset="120" style={{ animation: "draw .9s var(--ease) 1.2s forwards" }} /></svg>
           the exact line</motion.div>}
         <div ref={loupe} className="absolute left-0 top-0 will-change-transform pointer-events-none"><Loupe size={104} /></div>
         {/* the answer card overlaps the sheet */}
-        <motion.div key={"card" + active} initial={reduce ? false : { opacity: 0, y: 24, rotate: 4 }} animate={{ opacity: 1, y: 0, rotate: 1.6 }} transition={{ duration: 0.7, ease: [0.32, 0.72, 0, 1], delay: 0.25 }}
+        <motion.div key={"card" + active} initial={{ opacity: 0, y: 24, rotate: 4 }} animate={{ opacity: 1, y: 0, rotate: 1.6 }} transition={reduce ? { duration: 0 } : { duration: 0.7, ease: [0.32, 0.72, 0, 1], delay: 0.25 }}
           className="absolute bottom-0 left-4 right-0 max-sm:left-1 rounded-2xl bg-ink text-paper p-4 shadow-2xl" aria-live="polite">
           <div className="text-[12px] opacity-80">{c.q}</div>
           <div className="mt-1.5 text-[15.5px] leading-snug min-h-[44px]">{answer}{typed >= c.a.length && c.src && <span className="chip chip-pop !text-[#14201a]">1</span>}</div>
@@ -100,7 +103,7 @@ export function EmptyLibraryArt({ className = "" }: { className?: string }) {
         <rect x="62" y="22" width="86" height="108" rx="4" fill="var(--c-surface)" transform="rotate(5 105 76)" />
         <rect x="52" y="14" width="86" height="108" rx="4" fill="var(--page-white)" />
       </g>
-      <g stroke="var(--c-ink)" strokeOpacity=".35" strokeWidth="2.4" strokeLinecap="round"><path d="M66 38h38M66 50h52M66 62h46M66 86h52" /></g>
+      <g stroke="var(--page-ink)" strokeOpacity=".35" strokeWidth="2.4" strokeLinecap="round"><path d="M66 38h38M66 50h52M66 62h46M66 86h52" /></g>
       <rect x="64" y="70.5" width="56" height="9" rx="2" fill="var(--c-mark)" style={{ transformOrigin: "64px 75px", animation: "hl-in2 2.8s var(--ease) infinite alternate" }} />
       <rect x="40" y="8" width="110" height="122" rx="10" stroke="var(--c-green)" strokeWidth="2" strokeDasharray="7 7" style={{ animation: "dash 1.4s linear infinite" }} />
       <g transform="translate(138 104)"><circle r="17" fill="var(--c-green)" /><path d="M0 -8v16M-8 0h16" stroke="var(--c-green-ink)" strokeWidth="3" strokeLinecap="round" /></g>
@@ -113,7 +116,7 @@ export function EmptyChatArt({ className = "" }: { className?: string }) {
     <div className={`relative ${className}`} aria-hidden="true">
       <svg viewBox="0 0 220 170" fill="none" className="w-full">
         <g transform="rotate(-4 90 85)"><rect x="34" y="14" width="112" height="140" rx="4" fill="var(--page-white)" stroke="var(--c-ink)" strokeWidth="2" />
-          <g stroke="var(--c-ink)" strokeOpacity=".3" strokeWidth="2.6" strokeLinecap="round"><path d="M50 38h60M50 52h78M50 66h70M50 80h40M50 108h74M50 122h58" /></g>
+          <g stroke="var(--page-ink)" strokeOpacity=".3" strokeWidth="2.6" strokeLinecap="round"><path d="M50 38h60M50 52h78M50 66h70M50 80h40M50 108h74M50 122h58" /></g>
           <rect x="49" y="90" width="82" height="11" rx="2" fill="var(--c-mark)" style={{ transformOrigin: "49px 95px", animation: "hl-in3 2.6s var(--ease) infinite alternate" }} /></g>
         <style>{`@keyframes hl-in3{from{transform:scaleX(.15)}to{transform:scaleX(1)}}`}</style>
       </svg>

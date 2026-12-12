@@ -17,6 +17,8 @@ export type PageResult = {
 export type ExtractError = { code: "encrypted" | "corrupt" | "too_many_pages"; message: string };
 
 const OPS = pdfjs.OPS as Record<string, number>;
+/** Layout analysis is super-linear in the number of text runs; a real page has a few thousand at most. */
+const MAX_RUNS_PER_PAGE = 30_000;
 const OPEN = (data: Uint8Array) => pdfjs.getDocument({
   data, isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0,
   stopAtErrors: false, maxImageSize: 8_000_000, enableXfa: false,
@@ -76,12 +78,16 @@ export async function extractPage(doc: pdfjs.PDFDocumentProxy, pageNo: number): 
     let offPage = 0, tiny = 0, rotated = 0;
     for (const it of tc.items as any[]) {
       const s: string = it.str; if (!s || !s.trim()) continue;
-      const [a, b, , d, e, f] = it.transform as number[];
+      // Into VIEWPORT space (top-left origin): a /Rotate'd landscape page or a shifted MediaBox must not push real text "off page".
+      const [a, b, , d, e, f] = pdfjs.Util.transform(vp.transform, it.transform) as number[];
       const h = Math.hypot(a!, b!) || Math.abs(d!) || it.height || 10;
       if (Math.abs(b!) > Math.abs(a!) * 0.2) { rotated++; }
       if (e! < -2 || e! > W + 2 || f! < -2 || f! > H + 2) { offPage++; continue; }
       if (h < 2) { tiny++; continue; }
-      runs.push({ t: s, x: e!, y: H - f!, w: it.width || s.length * h * 0.5, h });
+      runs.push({ t: s, x: e!, y: f!, w: it.width || s.length * h * 0.5, h });
+    }
+    if (runs.length > MAX_RUNS_PER_PAGE) {
+      return { pageNo, width: W, height: H, mode: "unreadable", text: "", lines: [], tables: [], flags: { text_runs: runs.length }, errorCode: "page_too_complex", scanCandidate: false };
     }
     if (offPage) flags.offpage_text_runs = offPage;
     if (tiny) flags.tiny_text_runs = tiny;
@@ -231,15 +237,21 @@ export async function renderPagePng(doc: pdfjs.PDFDocumentProxy, pageNo: number,
 /** Merge a table that continues across pages (same column count; repeated header dropped). */
 export function mergeContinuations(all: { pageNo: number; tables: PageTable[]; height: number }[]) {
   type Merged = PageTable & { page_start: number; page_end: number };
-  const out: Merged[] = []; let last: Merged | undefined; let lastPage = -1;
+  const out: Merged[] = []; let last: Merged | undefined; let lastPage = -1, lastEndsLow = false;
+  const period = /^\s*(?:(?:FY|CY|Q[1-4]|H[12])\s*['’]?\s*)?(?:(?:19|20)?\d{2})?\s*$|^\s*(?:Q|H)[1-4]\s*$/i;   // "2024", "FY24", "Q3": column titles, not data
   for (const p of all) for (const [idx, t] of p.tables.entries()) {
     const startsTop = t.bbox.y < p.height * 0.25 && idx === 0;
-    if (last && lastPage === p.pageNo - 1 && startsTop && t.header.length === last.header.length) {
+    const endsLow = t.bbox.y + t.bbox.h > p.height * 0.65;
+    if (last && lastPage === p.pageNo - 1 && startsTop && t.header.length === last.header.length && (!t.caption || /cont/i.test(t.caption))) {
       const sameHeader = t.header.every((h, k) => h.trim().toLowerCase() === (last!.header[k] ?? "").trim().toLowerCase());
-      if (!sameHeader) last.rows.push(t.header);
-      last.rows.push(...t.rows); last.page_end = p.pageNo; lastPage = p.pageNo; continue;
+      // Without a repeated header, only join when the previous table ran to the foot of its page and this first row is data. Joining two
+      // unrelated tables would file one table's figures under the other's column names.
+      if (sameHeader || (lastEndsLow && t.header.some((h) => /\d/.test(h) && !period.test(h)))) {
+        if (!sameHeader) last.rows.push(t.header);
+        last.rows.push(...t.rows); last.page_end = p.pageNo; lastPage = p.pageNo; lastEndsLow = endsLow; continue;
+      }
     }
-    last = { ...t, rows: [...t.rows], page_start: p.pageNo, page_end: p.pageNo }; lastPage = p.pageNo; out.push(last);
+    last = { ...t, rows: [...t.rows], page_start: p.pageNo, page_end: p.pageNo }; lastPage = p.pageNo; lastEndsLow = endsLow; out.push(last);
   }
   return out;
 }

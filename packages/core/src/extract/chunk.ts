@@ -5,6 +5,16 @@ export type ChunkTable = { page_start: number; page_end: number; caption?: strin
 
 export const CHUNK_TARGET = 1000, CHUNK_MAX = 1500, OVERLAP = 160, ROWS_PER_TABLE_CHUNK = 12;
 const HEADING_RE = /^(\d+(\.\d+)*\.?|[A-Z]\.|article\s+\w+|section\s+\w+|clause\s+\w+|schedule\s+\w+|annex\s+\w+)\s+\S/i;
+const TABLE_CHUNK_MAX = 4000, HEADER_LABEL_MAX = 80;
+/** Pieces no longer than `max`, cut at a space when there is one. A minified file or a huge cell must not become one giant chunk. */
+export function wrap(s: string, max: number): string[] {
+  if (s.length <= max) return [s];
+  const out: string[] = [];
+  let i = 0;
+  while (s.length - i > max) { const cut = s.lastIndexOf(" ", i + max); const end = cut > i + max / 2 ? cut : i + max; out.push(s.slice(i, end)); i = s[end] === " " ? end + 1 : end; }
+  out.push(s.slice(i));
+  return out;
+}
 
 export function chunkDocument(pages: ChunkPage[], tables: ChunkTable[]): ChunkDraft[] {
   const out: ChunkDraft[] = [];
@@ -34,8 +44,8 @@ export function chunkDocument(pages: ChunkPage[], tables: ChunkTable[]): ChunkDr
   for (const p of pages) {
     if (p.mode === "unreadable") continue;
     const lines = p.lines.length ? p.lines : p.text.split("\n").filter(Boolean).map((t) => ({ t, x: 0, y: 0, w: 0, h: medianH }));
-    for (const l of lines) {
-      const isHeading = l.t.length < 100 && !/[.;,]$/.test(l.t) && (l.h > medianH * 1.15 || (HEADING_RE.test(l.t) && l.t.split(" ").length <= 12) || /^#{1,6}\s/.test(l.t));
+    for (const l of lines.flatMap((x) => (x.t.length <= CHUNK_MAX ? [{ ...x, piece: false }] : wrap(x.t, CHUNK_MAX).map((t) => ({ ...x, t, piece: true }))))) {
+      const isHeading = !l.piece && l.t.length < 100 && !/[.;,]$/.test(l.t) && (l.h > medianH * 1.15 || (HEADING_RE.test(l.t) && l.t.split(" ").length <= 12) || /^#{1,6}\s/.test(l.t));
       if (isHeading) { flush(false); section = l.t.replace(/^#{1,6}\s*/, ""); bufSection = section; }
       const rect = l.w > 0 ? { page: p.pageNo, x: l.x, y: l.y, w: l.w, h: l.h } : undefined;
       if (size() + l.t.length > CHUNK_MAX || (size() >= CHUNK_TARGET && /[.!?]$/.test(buf[buf.length - 1]?.t ?? ""))) flush(true);
@@ -45,13 +55,23 @@ export function chunkDocument(pages: ChunkPage[], tables: ChunkTable[]): ChunkDr
   }
   flush(false);
   tables.forEach((t, idx) => {
-    const cols = t.header.map((h, i) => h.trim() || `col${i + 1}`);
-    for (let r = 0; r < Math.max(1, t.rows.length); r += ROWS_PER_TABLE_CHUNK) {
-      const slice = t.rows.slice(r, r + ROWS_PER_TABLE_CHUNK);
-      const head = `Table${t.caption ? `: ${t.caption}` : ""} (pages ${t.page_start}${t.page_end > t.page_start ? `–${t.page_end}` : ""})\nColumns: ${cols.join(" | ")}`;
-      const body = slice.map((row, k) => `Row ${r + k + 1}: ` + cols.map((c, i) => `${c}=${(row[i] ?? "").trim()}`).join("; ")).join("\n");
-      out.push({ kind: "table", pageStart: t.page_start, pageEnd: t.page_end, section: t.caption ?? null, content: `${head}\n${body}`, bbox: t.bbox ? [{ page: t.page_start, ...t.bbox }] : null, tableIdx: idx });
-    }
+    const cols = t.header.map((h, i) => h.trim().slice(0, HEADER_LABEL_MAX) || `col${i + 1}`);
+    const head = `Table${t.caption ? `: ${t.caption.slice(0, 200)}` : ""} (pages ${t.page_start}${t.page_end > t.page_start ? `–${t.page_end}` : ""})\nColumns: ${cols.join(" | ")}`;
+    const groups: { body: string[]; from: number; to: number }[] = [];
+    const emit = (body: string[], range = "") => out.push({ kind: "table", pageStart: t.page_start, pageEnd: t.page_end, section: t.caption ?? null, content: `${head}${range}\n${body.join("\n")}`, bbox: t.bbox ? [{ page: t.page_start, ...t.bbox }] : null, tableIdx: idx });
+    let body: string[] = [], chars = 0, from = 1, last = 1;
+    t.rows.forEach((row, r) => {
+      const line = cols.map((c, i) => `${c}=${(row[i] ?? "").trim()}`).join("; ");
+      for (const [k, piece] of wrap(line, TABLE_CHUNK_MAX).entries()) {
+        const text = `Row ${r + 1}${k ? " (cont.)" : ""}: ${piece}`;
+        if (body.length && (body.length >= ROWS_PER_TABLE_CHUNK || chars + text.length > TABLE_CHUNK_MAX)) { groups.push({ body, from, to: last }); body = []; chars = 0; }
+        if (!body.length) from = r + 1; last = r + 1;
+        body.push(text); chars += text.length + 1;
+      }
+    });
+    if (body.length || !t.rows.length) groups.push({ body, from, to: last });
+    // A split table SAYS which rows each piece holds, so neither the model nor the calculator mistakes a piece for the whole.
+    for (const g of groups) emit(g.body, groups.length > 1 ? ` (rows ${g.from}–${g.to} of ${t.rows.length})` : "");
   });
   return out;
 }

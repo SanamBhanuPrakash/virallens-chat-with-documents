@@ -26,7 +26,7 @@ export default function Page() { return <ToastProvider><Workspace /></ToastProvi
 function Workspace() {
   const router = useRouter(); const toast = useToast(); const { theme, cycle } = useTheme();
   const [email, setEmail] = useState<string | null>(null);
-  const [docs, setDocs] = useState<Doc[]>([]); const [loading, setLoading] = useState(true);
+  const [docs, setDocs] = useState<Doc[]>([]); const [loading, setLoading] = useState(true); const [loadFailed, setLoadFailed] = useState(false);
   const [convs, setConvs] = useState<Conv[]>([]); const [collections, setCollections] = useState<Coll[]>([]); const [collection, setCollection] = useState<string | null>(null);
   const [conv, setConv] = useState<string | null>(null); const [msgs, setMsgs] = useState<Msg[]>([]);
   const [busy, setBusy] = useState(false); const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -34,7 +34,7 @@ function Workspace() {
   const [openDoc, setOpenDoc] = useState<Doc | null>(null); const [settings, setSettings] = useState(false); const [dev, setDev] = useState<string | null>(null); const [palette, setPalette] = useState(false); const [manage, setManage] = useState(false); const [waking, setWaking] = useState(false);
   const abort = useRef<AbortController | null>(null); const lastQ = useRef(""); const composer = useRef<HTMLTextAreaElement>(null);
 
-  const loadDocs = useCallback(async () => { try { const r = await api<{ documents: Doc[] }>("GET", "documents"); setDocs(r.documents); } catch (e) { if (e instanceof ApiError && e.status === 401) router.replace("/"); } finally { setLoading(false); } }, [router]);
+  const loadDocs = useCallback(async () => { try { const r = await api<{ documents: Doc[] }>("GET", "documents"); setDocs(r.documents); setLoadFailed(false); } catch (e) { if (e instanceof ApiError && e.status === 401) router.replace("/"); else setLoadFailed(true); } finally { setLoading(false); } }, [router]);
   const loadConvs = useCallback(() => api<{ conversations: Conv[] }>("GET", "conversations").then((r) => setConvs(r.conversations)).catch(() => {}), []);
   const loadColls = useCallback(() => api<{ collections: Coll[] }>("GET", "collections").then((r) => setCollections(r.collections)).catch(() => {}), []);
   const uploads = useUploads(() => { loadDocs(); loadColls(); toast("Uploaded. Reading it now.", { tone: "ok" }); });
@@ -48,7 +48,7 @@ function Workspace() {
     if (collection) return { type: "collection" as const, id: collection };
     return { type: "all" as const };
   }, [selected, ready, collection]);
-  const scopeLabel = scope.type === "all" ? `all ${ready.length} ready document${ready.length === 1 ? "" : "s"}` : scope.type === "collection" ? `the “${collections.find((c) => c.id === collection)?.name ?? "collection"}” collection` : `${scope.ids.length} selected document${scope.ids.length === 1 ? "" : "s"}`;
+  const scopeLabel = loading || (loadFailed && !docs.length) ? "your documents" : scope.type === "all" ? `all ${ready.length} ready document${ready.length === 1 ? "" : "s"}` : scope.type === "collection" ? `the “${collections.find((c) => c.id === collection)?.name ?? "collection"}” collection` : `${scope.ids.length} selected document${scope.ids.length === 1 ? "" : "s"}`;
   const suggestions = useMemo(() => { const pool = (selected.size ? ready.filter((d) => selected.has(d.id)) : ready).flatMap((d) => (d.diagnostics?.suggestions as string[] | undefined) ?? []); return pool.slice(0, 4); }, [ready, selected]);
 
   const openConv = useCallback(async (id: string) => {
@@ -56,10 +56,10 @@ function Workspace() {
     try {
       const r = await api<{ messages: any[] }>("GET", `conversations/${id}`);
       setMsgs(r.messages.map((m) => ({ id: m.id, role: m.role, content: m.content, outcome: m.outcome, redacted: m.redacted, citations: (m.citations ?? []).map((c: any): Cite => ({ eid: c.eid, documentId: c.document_id, versionId: c.version_id, docName: c.doc_name, versionNo: c.version_no, pageStart: c.page_start, pageEnd: c.page_end, excerpt: c.excerpt, bbox: c.bbox, highlight: c.highlight ?? undefined, isCurrent: c.is_current })) })));
-    } catch { setMsgs([]); }
-  }, []);
+    } catch { setMsgs([]); toast("Couldn't open that conversation. Try again.", { tone: "bad" }); }
+  }, [toast]);
   const newChat = useCallback(() => { setConv(null); setMsgs([]); setFocus(null); setPane("chat"); setTimeout(() => composer.current?.focus(), 50); }, []);
-  const delConv = async (id: string) => { await api("DELETE", `conversations/${id}`); if (conv === id) newChat(); loadConvs(); toast("Conversation deleted"); };
+  const delConv = async (id: string) => { try { await api("DELETE", `conversations/${id}`); } catch { toast("Couldn't delete the conversation. Try again.", { tone: "bad" }); return; } if (conv === id) newChat(); loadConvs(); toast("Conversation deleted"); };
 
   const openCite = (c: Cite, siblings: Cite[] = []) => { setFocus({ documentId: c.documentId, versionId: c.versionId, docName: c.docName, versionNo: c.versionNo, page: c.pageStart, pageEnd: c.pageEnd, excerpt: c.excerpt, bbox: c.bbox, highlight: c.highlight, isCurrent: c.isCurrent, eid: c.eid, siblings }); setPane("evidence"); };
   const openDocPage = (d: any, page: number) => { setFocus({ documentId: d.id, versionId: d.current_version_id, docName: d.display_name, versionNo: d.versions?.[0]?.version_no ?? d.version_no ?? 1, page, isCurrent: true }); setPane("evidence"); };
@@ -103,7 +103,7 @@ function Workspace() {
   // global shortcuts
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); setPalette((p) => !p); return; }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); if (!document.querySelector("dialog[open]")) setPalette((p) => !p); return; }
       const typing = (e.target as HTMLElement)?.closest("input,textarea,select,dialog,[role=dialog]"); if (typing) return;
       if (e.key === "/") { e.preventDefault(); setPane("chat"); composer.current?.focus(); }
       if (e.key === "Escape" && focus) { setFocus(null); setPane("chat"); }
@@ -131,9 +131,9 @@ function Workspace() {
       <AnimatePresence>{waking && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden bg-mark text-[#14201a] text-sm text-center"><div className="py-1.5 px-3">Waking the server up (free hosting sleeps when idle). This takes a few seconds…</div></motion.div>}</AnimatePresence>
       <header className="flex items-center gap-2 px-4 h-14 rule-b pane">
         <Wordmark />
-        {dev && <span className="text-xs text-warn items-center gap-1.5 hidden md:flex ml-2"><span className="dot dot-warn" />{dev}</span>}
-        <div className="ml-auto flex items-center gap-1.5">
-          <button className="btn btn-sm max-sm:btn-icon" onClick={() => setPalette(true)} aria-label="Open command palette"><span className="max-lg:hidden text-ink-2 whitespace-nowrap">Search or run…</span><kbd className="font-sans text-xs text-ink-3 max-sm:hidden">Ctrl K</kbd><span className="sm:hidden" aria-hidden>⌘</span></button>
+        {dev && <span className="text-xs text-warn items-center gap-1.5 hidden md:flex ml-2 min-w-0" title={dev}><span className="dot dot-warn" /><span className="truncate">{dev}</span></span>}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5">
+          <button className="btn btn-sm max-sm:btn-icon" onClick={() => setPalette(true)} aria-label="Open command palette"><span className="max-lg:hidden text-ink-2 whitespace-nowrap">Search or run…</span><kbd className="font-sans text-xs text-ink-3 whitespace-nowrap max-sm:hidden">Ctrl K</kbd><span className="sm:hidden" aria-hidden>⌘</span></button>
           <button className="btn btn-ghost btn-sm max-sm:!hidden" onClick={cycle} aria-label={`Theme: ${theme}. Switch theme`}>{theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto"}</button>
           <button className="btn btn-ghost btn-sm" onClick={() => setManage(true)}>Documents</button>
           <button className="btn btn-ghost btn-sm max-sm:!hidden" onClick={newChat}>New</button>
@@ -142,15 +142,15 @@ function Workspace() {
       </header>
       <main id="main" className="flex-1 min-h-0 grid max-md:grid-cols-[minmax(0,1fr)] md:max-lg:grid-cols-[minmax(0,1fr)_minmax(340px,44%)] lg:grid-cols-[320px_minmax(0,1fr)_minmax(380px,460px)]">
         <section aria-label="Library" className={`pane rule-r min-h-0 ${show("library")}`}>
-          <Library docs={docs} convs={convs} activeConv={conv} uploads={uploads.items} selected={selected} loading={loading} collections={collections} collection={collection} onCollection={setCollection} onCreateCollection={createCollection}
+          <Library docs={docs} convs={convs} activeConv={conv} uploads={uploads.items} selected={selected} loading={loading} loadFailed={loadFailed} onReload={() => { setLoading(true); loadDocs(); loadConvs(); loadColls(); }} collections={collections} collection={collection} onCollection={setCollection} onCreateCollection={createCollection}
             onSelect={toggle} onOpenDoc={setOpenDoc} onFiles={(f) => uploads.start(f)} onCancelUpload={uploads.cancel} onDismissUpload={uploads.dismiss} onNewChat={newChat} onOpenConv={openConv} onDeleteConv={delConv} onSamples={loadSamples} onSearchHit={openSearchHit} onOpenName={openByName} /></section>
         <section aria-label="Conversation" className={`min-h-0 ${show("chat")}`}>
-          <Chat testModel={dev?.startsWith("Development") ?? false} msgs={msgs} busy={busy} scopeLabel={scopeLabel} readyCount={ready.length} focus={focus} suggestions={suggestions} composerRef={composer} onAsk={ask} onStop={() => abort.current?.abort()} onOpenCite={openCite} onFeedback={feedback} onRetry={() => ask(lastQ.current)} onSamples={loadSamples} /></section>
+          <Chat testModel={dev?.startsWith("Development") ?? false} msgs={msgs} busy={busy} scopeLabel={scopeLabel} readyCount={ready.length} library={loading ? "loading" : loadFailed && !docs.length ? "failed" : docs.some((d) => d.status === "processing" || d.status === "uploading") ? "reading" : "ok"} focus={focus} suggestions={suggestions} composerRef={composer} onAsk={ask} onStop={() => abort.current?.abort()} onOpenCite={openCite} onFeedback={feedback} onRetry={() => ask(lastQ.current)} onSamples={loadSamples} /></section>
         <section aria-label="Evidence" className={`min-h-0 ${show("evidence")}`}>
           <Evidence f={focus} onClose={() => { setFocus(null); setPane("chat"); }} onOpenDoc={() => { const d = docs.find((x) => x.id === focus?.documentId); if (d) setOpenDoc(d); }} onPick={(c) => openCite(c, focus?.siblings ?? [])} /></section>
       </main>
       <nav className="lg:hidden grid grid-cols-3 md:grid-cols-2 rule-t pane" aria-label="Sections">
-        {(["library", "chat", "evidence"] as Pane[]).map((p) => <button key={p} aria-current={pane === p || (p === "chat" && pane === "evidence")} onClick={() => setPane(p)} className={`py-3 text-sm font-semibold ${p === "evidence" ? "md:hidden" : ""} ${pane === p || (p === "chat" && pane === "evidence" && false) ? "text-verdigris border-t-2 border-verdigris -mt-px" : "text-ink-3"}`}>{p === "library" ? "Library" : p === "chat" ? "Ask" : "Evidence"}</button>)}</nav>
+        {(["library", "chat", "evidence"] as Pane[]).map((p) => <button key={p} aria-current={pane === p} onClick={() => setPane(p)} className={`py-3 text-sm font-semibold ${p === "evidence" ? "md:hidden" : ""} ${pane === p ? "text-verdigris border-t-2 border-verdigris -mt-px" : p === "chat" && pane === "evidence" ? "text-ink-3 md:text-verdigris md:border-t-2 md:border-verdigris md:-mt-px" : "text-ink-3"}`}>{p === "library" ? "Library" : p === "chat" ? "Ask" : "Evidence"}</button>)}</nav>
       <DocDialog doc={openDoc} collections={collections} onClose={() => setOpenDoc(null)} onChanged={() => { loadDocs(); loadColls(); }} onDeleted={deleteDoc} onNewVersion={(d, f) => uploads.start([f], { documentId: d.id, generation: d.generation })} onViewPage={openDocPage} />
       <SettingsDialog open={settings} onClose={() => setSettings(false)} email={email} onSignOut={signOut} />
       {uploads.pending && <CollisionDialog name={uploads.pending.file.name} conflicts={uploads.pending.conflicts} onChoose={uploads.resolve} />}

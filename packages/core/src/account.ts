@@ -32,6 +32,13 @@ export async function revokeOtherSessions(p: Principal) {
   return { revoked: r.rowCount };
 }
 
+/** Re-authentication for destructive actions. Limited, so a stolen session cannot be used to guess the password. */
+async function confirmPassword(userId: string, password: string) {
+  if ((await rateHit(`pwcheck:${userId}`, 3600)) > 10) throw new AppError(429, "rate_limited", "Too many attempts. Try again later.");
+  const u = (await getPool().query("SELECT password_hash FROM users WHERE id=$1", [userId])).rows[0];
+  if (!u || !(await verifyPassword(password, u.password_hash))) throw new AppError(403, "invalid_credentials", "Your password is incorrect.");
+}
+
 // ───────── Two-factor (TOTP) ─────────
 export async function totpStatus(userId: string) {
   const r = (await getPool().query("SELECT confirmed_at, cardinality(recovery_hashes) AS recovery_left FROM user_totp WHERE user_id=$1", [userId])).rows[0];
@@ -57,8 +64,7 @@ export async function totpConfirm(p: Principal, code: string) {
   return { recoveryCodes: codes };   // shown exactly once
 }
 export async function totpDisable(p: Principal, password: string, code: string) {
-  const u = (await getPool().query("SELECT password_hash FROM users WHERE id=$1", [p.userId])).rows[0];
-  if (!u || !(await verifyPassword(password, u.password_hash))) throw new AppError(403, "invalid_credentials", "Your password is incorrect.");
+  await confirmPassword(p.userId, password);
   const ok = await checkSecondFactor(p.userId, code);
   if (!ok) throw new AppError(422, "bad_code", "That code is not right.");
   await getPool().query("DELETE FROM user_totp WHERE user_id=$1", [p.userId]);
@@ -104,8 +110,7 @@ export async function exportData(p: Principal) {
 /** Verifies the password (and second factor), tombstones every document and queues each purge, erases conversations, then removes the login.
  *  Files are purged by the worker: objects deleted and their data keys destroyed (crypto-shredding). */
 export async function deleteAccount(p: Principal, password: string, code?: string) {
-  const u = (await getPool().query("SELECT password_hash FROM users WHERE id=$1", [p.userId])).rows[0];
-  if (!u || !(await verifyPassword(password, u.password_hash))) throw new AppError(403, "invalid_credentials", "Your password is incorrect.");
+  await confirmPassword(p.userId, password);
   if (await hasTotp(p.userId)) { if (!code || !(await checkSecondFactor(p.userId, code))) throw new AppError(422, "bad_code", "Enter a valid two-factor code to delete your account."); }
   const docs = await withTenantTx(p.workspaceId, async (tx) => {
     const ids = (await tx.query("SELECT id FROM documents WHERE deleted_at IS NULL")).rows.map((r) => r.id as string);
@@ -115,6 +120,7 @@ export async function deleteAccount(p: Principal, password: string, code?: strin
     }
     await tx.query("DELETE FROM conversations");                       // cascades messages, citations, feedback
     await tx.query("DELETE FROM usage_events");
+    await tx.query("DELETE FROM collections");                          // collection names are the user's own words
     await tx.query("INSERT INTO audit_events(workspace_id,kind,meta) VALUES ($1,'account.deleted',$2)", [p.workspaceId, JSON.stringify({ documents: ids.length })]);
     return ids.length;
   });

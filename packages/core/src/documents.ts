@@ -4,7 +4,7 @@ import { config } from "./config.js";
 import { getPool, withTenantTx } from "./db/index.js";
 import { rateHit, type Principal } from "./auth.js";
 import * as store from "./storage.js";
-import { sha256hex, sniffKind } from "./ingest.js";
+import { sha256hex, sniffKind, redactAnswersCiting } from "./ingest.js";
 import { ALLOWED_EXT, LEGACY_HINT, extOf, kindFromExt, mimeForKind } from "./extract/office.js";
 
 export class AppError extends Error { constructor(public status: number, public code: string, msg: string, public extra?: unknown) { super(msg); } }
@@ -31,7 +31,8 @@ export async function createUploadIntent(p: Principal, input: IntentInput) {
   const key = nameKey(filename);
   const res = await withTenantTx(p.workspaceId, async (tx) => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${p.workspaceId}:${key}`]);
-    const lim = await tx.query("SELECT (SELECT count(*) FROM documents WHERE deleted_at IS NULL) docs, (SELECT coalesce(sum(size_bytes),0) FROM document_versions WHERE status IN ('stored','processing','ready','ready_with_warnings','superseded')) bytes");
+    // An upload that was started and abandoned (or refused) stops counting once its window closes: the user cannot see or delete it.
+    const lim = await tx.query("SELECT (SELECT count(*) FROM documents d WHERE deleted_at IS NULL AND (current_version_id IS NOT NULL OR EXISTS (SELECT 1 FROM document_versions v WHERE v.document_id=d.id AND v.status='uploading' AND v.intent_expires_at > now()))) docs, (SELECT coalesce(sum(size_bytes),0) FROM document_versions WHERE status IN ('stored','processing','ready','ready_with_warnings','superseded')) bytes");
     const ws = (await getPool().query("SELECT max_docs, max_storage_bytes FROM workspaces WHERE id=$1", [p.workspaceId])).rows[0];
     if (input.mode !== "replace" && Number(lim.rows[0].docs) >= ws.max_docs) throw new AppError(403, "doc_quota", `Document limit (${ws.max_docs}) reached. Delete something first.`);
     if (Number(lim.rows[0].bytes) + input.size > Number(ws.max_storage_bytes)) throw new AppError(403, "storage_quota", "Storage quota reached.");
@@ -87,9 +88,15 @@ export async function finalizeVersion(p: Principal, documentId: string, versionI
   // Frozen copy: later reuse of the presigned URL cannot alter it. With APP_MASTER_KEY set it is sealed (AES-256-GCM, per-version data key,
   // object key bound as AAD); only the wrapped key is stored in the DB, so destroying it crypto-shreds every copy of the bytes.
   let wrapped: { wrapped: Buffer; keyVersion: string } | null = null;
-  if (encryptionEnabled()) { const dek = newDek(); wrapped = wrapDek(dek); await store.putBytes(final, sealObject(dek, final, bytes), "application/octet-stream"); }
-  else await store.putBytes(final, bytes, v.mime);
-  const out = await withTenantTx(p.workspaceId, async (tx) => {
+  if (encryptionEnabled()) {
+    // ONE data key per version, claimed before any bytes are written: concurrent finalize calls then seal with the same key.
+    const fresh = wrapDek(newDek());
+    const k = await withTenantTx(p.workspaceId, async (tx) => (await tx.query("UPDATE document_versions SET wrapped_key=coalesce(wrapped_key,$2), key_version=CASE WHEN wrapped_key IS NULL THEN $3 ELSE key_version END WHERE id=$1 RETURNING wrapped_key, key_version", [versionId, fresh.wrapped, fresh.keyVersion])).rows[0]);
+    if (!k) throw new AppError(404, "not_found", "Document was deleted.");
+    wrapped = { wrapped: k.wrapped_key, keyVersion: k.key_version };
+    await store.putBytes(final, sealObject(unwrapDek(wrapped.wrapped), final, bytes), "application/octet-stream");
+  } else await store.putBytes(final, bytes, v.mime);
+  const publish = () => withTenantTx(p.workspaceId, async (tx) => {
     const d = (await tx.query("SELECT id, generation, current_version_id, deleted_at FROM documents WHERE id=$1 FOR UPDATE", [documentId])).rows[0];
     const cur = (await tx.query("SELECT status FROM document_versions WHERE id=$1 FOR UPDATE", [versionId])).rows[0];
     if (!d || d.deleted_at) throw new AppError(404, "not_found", "Document was deleted.");
@@ -99,14 +106,27 @@ export async function finalizeVersion(p: Principal, documentId: string, versionI
       const dup = await tx.query("SELECT d.id, d.display_name, d.generation, d.status, (SELECT version_no FROM document_versions x WHERE x.id=d.current_version_id) AS version_no FROM documents d WHERE d.deleted_at IS NULL AND d.name_key=$1 AND d.current_version_id IS NOT NULL AND d.id<>$2", [nameKey(v.original_filename), documentId]);
       if (dup.rowCount) throw new AppError(409, "name_conflict", "A document with this name was added while you were uploading.", { conflict: dup.rows.map((r) => ({ documentId: r.id, name: r.display_name, versionNo: r.version_no, generation: r.generation, status: r.status })) });
     }
+    if (d.current_version_id) {   // a slower, OLDER upload must never replace a newer one that already took over
+      const current = (await tx.query("SELECT version_no FROM document_versions WHERE id=$1", [d.current_version_id])).rows[0];
+      if (current && current.version_no > v.version_no) throw new AppError(409, "superseded_upload", "A newer version of this document was already uploaded, so this older file was not applied.");
+    }
     const gen = d.generation + 1;
     if (d.current_version_id) await tx.query("UPDATE document_versions SET status='superseded' WHERE id=$1 AND status NOT IN ('rejected')", [d.current_version_id]);
     await tx.query("UPDATE document_versions SET status='stored', object_key=$2, size_bytes=$3, sha256=$4, generation=$5, finalized_at=now(), wrapped_key=$6, key_version=$7 WHERE id=$1", [versionId, final, h.size, v.expected_sha256, gen, wrapped?.wrapped ?? null, wrapped?.keyVersion ?? null]);
-    await tx.query("UPDATE documents SET current_version_id=$2, generation=$3, status='processing', display_name=$4 WHERE id=$1", [documentId, versionId, gen, v.original_filename]);
+    await tx.query("UPDATE documents SET current_version_id=$2, generation=$3, status='processing', display_name=$4, name_key=$5 WHERE id=$1", [documentId, versionId, gen, v.original_filename, nameKey(v.original_filename)]);
     await tx.query("SELECT queue_enqueue('ingest',$1,$2,$3,$4)", [p.workspaceId, documentId, versionId, gen]);
     await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'upload',1,$2)", [p.workspaceId, JSON.stringify({ bytes: h.size })]);
     return { status: "stored", versionNo: v.version_no, idempotent: false };
   });
+  let out: Awaited<ReturnType<typeof publish>>;
+  try { out = await publish(); }
+  catch (e) {
+    if (e instanceof AppError) {   // refused, so nothing will ever reference the frozen copy: remove it now
+      await store.purgeKey(final).catch(() => {});
+      if (e.code === "superseded_upload") await rejectVersion(p, v, e.code, e.message);
+    }
+    throw e;
+  }
   store.purgeKey(v.staging_key).catch(() => {});
   return { documentId, versionId, ...out };
 }
@@ -186,6 +206,7 @@ export async function deleteDocument(p: Principal, id: string) {
     if (!d) throw new AppError(404, "not_found", "Document not found.");
     if (d.deleted_at) return { status: "already_deleted" };
     await tx.query("UPDATE documents SET deleted_at=now(), status='deleting', purge_state='pending', generation=generation+1 WHERE id=$1", [id]);
+    await redactAnswersCiting(tx, id);   // answers and excerpts stop being readable NOW, not when the worker gets to the purge
     await tx.query("SELECT queue_enqueue('purge',$1,$2,NULL,0)", [p.workspaceId, id]);
     await tx.query("INSERT INTO audit_events(workspace_id,kind,meta) VALUES ($1,'document.deleted',$2)", [p.workspaceId, JSON.stringify({ document_id: id })]);
     return { status: "access_revoked", purge: "pending" };

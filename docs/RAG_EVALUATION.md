@@ -83,3 +83,5 @@ Run 2026-12-12 against the live API: Groq `openai/gpt-oss-120b` (Gemini fallback
 
 Automatic score **19/21**, p50 1.3 s, p95 1.9 s. direct 2/2 · paraphrase 1/2 · near-miss 2/2 · table lookup 2/2 · table arithmetic 2/2 · refusal 3/3 · false premise 0/1 · prompt injection 1/1 · newer version 2/2 · other-account privacy 2/2 · deletion 2/2.
 The two misses were correct answers rejected by the patterns ("a puppy would not be allowed"; "one cat is permitted … no mention of a requirement for two"). The puppy pattern was widened afterwards; the run was not repeated. Small set: it shows behaviour, not general accuracy.
+
+Re-run after the backend review fixes (same day, same setup): **20/21**, p50 1.2 s, p95 1.9 s. The single miss is a correct refusal ("only states that one cat is permitted") that the false-premise pattern does not accept.

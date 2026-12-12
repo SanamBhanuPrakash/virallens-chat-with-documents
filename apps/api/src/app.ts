@@ -136,6 +136,8 @@ app.get("/v1/documents/:id/versions/:vid/pages/:n", auth, wrap(async (req, res) 
 }));
 // Bulk operations (one request, many documents; each is authorised and tombstoned independently)
 const BulkIds = z.object({ ids: z.array(z.string().uuid()).min(1).max(100) });
+// A foreign-key check bypasses row-level security, so a collection id must be proven visible to THIS workspace before it is referenced.
+const OWN_COLLECTION = "($2::uuid IS NULL OR EXISTS (SELECT 1 FROM collections c WHERE c.id=$2::uuid))";
 app.post("/v1/documents/bulk-delete", auth, wrap(async (req, res) => {
   const { ids } = BulkIds.parse(req.body); let deleted = 0;
   for (const id of [...new Set(ids)]) { try { const r = await core.deleteDocument(P(req), id); if (r.status !== "already_deleted") deleted++; } catch (e) { if (!(e instanceof AppError && e.status === 404)) throw e; } }
@@ -143,12 +145,12 @@ app.post("/v1/documents/bulk-delete", auth, wrap(async (req, res) => {
 }));
 app.post("/v1/documents/bulk-collection", auth, wrap(async (req, res) => {
   const b = BulkIds.extend({ collectionId: z.string().uuid().nullable() }).parse(req.body);
-  const n = await withTenantTx(P(req).workspaceId, async (tx) => (await tx.query("UPDATE documents SET collection_id=$2 WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL", [b.ids, b.collectionId])).rowCount);
+  const n = await withTenantTx(P(req).workspaceId, async (tx) => (await tx.query(`UPDATE documents SET collection_id=$2::uuid WHERE id = ANY($1::uuid[]) AND deleted_at IS NULL AND ${OWN_COLLECTION}`, [b.ids, b.collectionId])).rowCount);
   res.json({ updated: n });
 }));
 app.patch("/v1/documents/:id", auth, wrap(async (req, res) => {
   const b = PatchDocumentBody.parse(req.body);
-  await withTenantTx(P(req).workspaceId, async (tx) => { const r = await tx.query("UPDATE documents SET collection_id=$2 WHERE id=$1 AND deleted_at IS NULL", [idParam(req.params.id), b.collectionId]); if (!r.rowCount) throw new AppError(404, "not_found", "Document not found."); });
+  await withTenantTx(P(req).workspaceId, async (tx) => { const r = await tx.query(`UPDATE documents SET collection_id=$2::uuid WHERE id=$1 AND deleted_at IS NULL AND ${OWN_COLLECTION}`, [idParam(req.params.id), b.collectionId]); if (!r.rowCount) throw new AppError(404, "not_found", "Document or collection not found."); });
   res.json({ ok: true });
 }));
 app.delete("/v1/documents/:id", auth, wrap(async (req, res) => res.json(await core.deleteDocument(P(req), idParam(req.params.id)))));

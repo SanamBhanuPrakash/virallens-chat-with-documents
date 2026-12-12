@@ -32,3 +32,16 @@ describe("judge output parsing", () => {
     for (const bad of ["", "sure!", '{"supported":[true],"answers":"yes"}', "{not json"]) expect(parseJudgement(bad, 2).checked).toBe(false);
   });
 });
+
+import { chunkDocument } from "../src/extract/chunk.js";
+describe("a piece of a table is never mistaken for the whole", () => {
+  const rows = Array.from({ length: 30 }, (_, i) => [`Region ${i + 1}`, String(100 + i), "7"]);
+  const chunks = chunkDocument([], [{ page_start: 2, page_end: 3, header: ["Region", "Revenue", "Staff"], rows, bbox: null }]).filter((c) => c.kind === "table");
+  const ev = [{ eid: "E1", content: chunks[0]!.content }];
+  it("split tables state which rows each piece holds", () => { expect(chunks.length).toBeGreaterThan(1); expect(chunks[0]!.content).toMatch(/\(rows 1–\d+ of 30\)/); });
+  it("a total across rows of a partial table carries the caveat", () => {
+    expect(resolveCalcs("Total revenue is {{sum: 100 | 101 | 102}}. [E1]", ev).raw).toMatch(/from rows 1–\d+ of 30 only/);
+  });
+  it("a calculation inside one row does not", () => { expect(resolveCalcs("It is {{sum: 100 | 7}}. [E1]", ev).raw).not.toContain("only"); });
+  it("the row-range label itself supports no claim", () => { const a = analyzeAnswer("<<STATUS:supported>>\nThere are 30 regions listed. [E1]", ev); expect(a.ok).toBe(false); });
+});

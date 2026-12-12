@@ -14,7 +14,9 @@ export const ALLOWED_EXT = new Set(["pdf", "txt", "md", "markdown", "csv", "tsv"
 export const LEGACY_HINT: Record<string, string> = { doc: "DOCX or PDF", ppt: "PPTX or PDF", xls: "XLSX or CSV", rtf: "DOCX, TXT or PDF", pages: "DOCX or PDF", numbers: "XLSX or CSV", key: "PPTX or PDF", odt: "DOCX or PDF", heic: "JPG or PNG", heif: "JPG or PNG", tiff: "PNG, JPG or PDF", tif: "PNG, JPG or PDF" };
 export const extOf = (name: string) => name.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1] ?? "";
 
-const MAX_UNZIPPED = 120 * 1024 * 1024, MAX_ROWS = 5000, MAX_COLS = 60;
+// Parsing XML costs ~25–40× its size in memory, so BOTH the decompressed bytes and the element count of the parts we read are bounded.
+const MAX_UNZIPPED = 40 * 1024 * 1024, MAX_XML_TAGS = 2_000_000, MAX_ROWS = 5000, MAX_COLS = 60;
+const tooLarge = (msg: string) => Object.assign(new Error(msg), { extractCode: "too_large" });
 export function mimeForKind(kind: FileKind, ext: string): string {
   switch (kind) {
     case "pdf": return "application/pdf"; case "md": return "text/markdown"; case "csv": return ext === "tsv" ? "text/tab-separated-values" : "text/csv";
@@ -39,8 +41,9 @@ export function sniffKind(b: Buffer, filename: string): FileKind | null {
     if (b[0] !== 0x50 || b[1] !== 0x4b) return null;                                   // "PK" zip container
     try {
       const want = ext === "docx" ? "word/document.xml" : ext === "pptx" ? "ppt/presentation.xml" : "xl/workbook.xml";
-      const hit = unzipSync(new Uint8Array(b), { filter: (f) => f.name === want });
-      return Object.keys(hit).length ? ext : null;
+      let found = false;
+      unzipSync(new Uint8Array(b), { filter: (f) => { found ||= f.name === want; return false; } });   // list the entries; decompress NOTHING here
+      return found ? ext : null;
     } catch { return null; }
   }
   // text family: no NUL bytes, decodes as UTF-8 (or, failing that, as Windows-1252)
@@ -73,10 +76,13 @@ function textOf(nodes: N[], skip: (n: N) => boolean = () => false): string {
 const find = (nodes: N[], tag: string): N[] => nodes.filter((n) => tagOf(n) === tag);
 const deep = (nodes: N[], tag: string, acc: N[] = []): N[] => { for (const n of nodes) { if (tagOf(n) === tag) acc.push(n); deep(kids(n), tag, acc); } return acc; };
 const unzipText = (b: Buffer, pick: (name: string) => boolean): Record<string, string> => {
-  let total = 0;
-  const files = unzipSync(new Uint8Array(b), { filter: (f) => { total += f.originalSize; if (total > MAX_UNZIPPED) throw new Error("archive too large when decompressed"); return pick(f.name); } });
+  let total = 0, tags = 0;
+  const files = unzipSync(new Uint8Array(b), { filter: (f) => { if (!pick(f.name)) return false; total += f.originalSize; if (total > MAX_UNZIPPED) throw tooLarge("This file is too large when decompressed. Split it into smaller files."); return true; } });
+  for (const v of Object.values(files)) for (let i = 0; i < v.length; i++) if (v[i] === 0x3c && ++tags > MAX_XML_TAGS) throw tooLarge("This file has too many elements to process. Split it into smaller files.");
   return Object.fromEntries(Object.entries(files).map(([k, v]) => [k, new TextDecoder().decode(v)]));
 };
+/** Content controls, smart tags and simple fields only WRAP real paragraphs and runs: splice their children in, or the text is lost. */
+const unwrap = (nodes: N[]): N[] => nodes.flatMap((n) => (["w:sdt", "w:sdtContent", "w:smartTag", "w:fldSimple", "w:customXml"].includes(tagOf(n)) ? unwrap(kids(n)) : [n]));
 const pageify = (paras: string[]): NonPdfPage[] => {
   const pages = textToPages(paras.join("\n\n"));
   return pages.map((p) => ({ ...p, flags: {} }));
@@ -88,8 +94,8 @@ export function extractDocx(b: Buffer): Extracted {
   const doc = xml.parse(files["word/document.xml"]!) as N[]; const body = kids(find(doc, "w:document")[0] ?? {}); const bodyNodes = kids(find(body, "w:body")[0] ?? {});
   const paras: string[] = []; const tables: Extracted["tables"] = []; let hidden = 0, charCount = 0;
   const vanish = (n: N) => deep(kids(n), "w:vanish").length > 0;     // hidden runs: excluded and reported, never silently indexed
-  const paraText = (p: N): string => { let s = ""; for (const r of kids(p)) { if (tagOf(r) === "w:r" || tagOf(r) === "w:hyperlink" || tagOf(r) === "w:ins") { if (tagOf(r) === "w:r" && vanish(find(kids(r), "w:rPr")[0] ?? {})) { hidden++; continue; } s += textOf(tagOf(r) === "w:r" ? [r] : kids(r)); } } return s; };
-  for (const n of bodyNodes) {
+  const paraText = (p: N): string => { let s = ""; for (const r of unwrap(kids(p))) { if (tagOf(r) === "w:r" || tagOf(r) === "w:hyperlink" || tagOf(r) === "w:ins") { if (tagOf(r) === "w:r" && vanish(find(kids(r), "w:rPr")[0] ?? {})) { hidden++; continue; } s += textOf(tagOf(r) === "w:r" ? [r] : kids(r)); } } return s; };
+  for (const n of unwrap(bodyNodes)) {
     const t = tagOf(n);
     if (t === "w:p") {
       const ppr = find(kids(n), "w:pPr")[0]; const style = (find(kids(ppr ?? {}), "w:pStyle")[0]?.[":@"] as N | undefined)?.["@_w:val"] as string | undefined; const isList = deep(kids(ppr ?? {}), "w:numPr").length > 0;
@@ -97,7 +103,7 @@ export function extractDocx(b: Buffer): Extracted {
       const h = style && /^(Heading|Title)(\d)?/i.exec(style); if (h) s = `${"#".repeat(Math.min(6, h[2] ? Number(h[2]) : 1))} ${s}`; else if (isList) s = `• ${s}`;
       paras.push(s); charCount += s.length;
     } else if (t === "w:tbl") {
-      const rows = find(kids(n), "w:tr").map((tr) => find(kids(tr), "w:tc").map((tc) => find(kids(tc), "w:p").map((p) => paraText(p).replace(/\s+/g, " ").trim()).filter(Boolean).join(" ")));
+      const rows = find(unwrap(kids(n)), "w:tr").map((tr) => find(unwrap(kids(tr)), "w:tc").map((tc) => find(unwrap(kids(tc)), "w:p").map((p) => paraText(p).replace(/\s+/g, " ").trim()).filter(Boolean).join(" ")));
       const clean = rows.filter((r) => r.some((c) => c));
       if (clean.length >= 2) tables.push({ page_start: Math.max(1, Math.ceil(charCount / 2500)), page_end: Math.max(1, Math.ceil(charCount / 2500)), caption: paras[paras.length - 1] && paras[paras.length - 1]!.length < 100 ? paras[paras.length - 1] : undefined, header: clean[0]!, rows: clean.slice(1, MAX_ROWS + 1), bbox: null, confidence: 1 });
     }
@@ -110,10 +116,17 @@ export function extractDocx(b: Buffer): Extracted {
 
 // ───────── PPTX ─────────
 export function extractPptx(b: Buffer): Extracted {
-  const files = unzipText(b, (n) => /^ppt\/slides\/slide\d+\.xml$/.test(n) || /^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(n));
+  const files = unzipText(b, (n) => /^ppt\/slides\/(_rels\/)?slide\d+\.xml(\.rels)?$/.test(n) || /^ppt\/notesSlides\/notesSlide\d+\.xml$/.test(n));
   const num = (n: string) => Number(/(\d+)\.xml$/.exec(n)?.[1] ?? 0);
-  const slides = Object.keys(files).filter((n) => n.startsWith("ppt/slides/")).sort((a, c) => num(a) - num(c));
-  const notes = new Map(Object.keys(files).filter((n) => n.startsWith("ppt/notesSlides/")).map((n) => [num(n), files[n]!]));
+  const slides = Object.keys(files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, c) => num(a) - num(c));
+  // notesSlideN is NOT the notes of slide N: each slide's relationships file says which notes part belongs to it.
+  const linked = Object.keys(files).some((n) => n.endsWith(".rels"));
+  const notesOf = (slide: string) => {
+    if (!linked) return files[`ppt/notesSlides/notesSlide${num(slide)}.xml`];   // a deck with no relationship parts at all: match by number
+    const rels = files[slide.replace("slides/", "slides/_rels/") + ".rels"];
+    const target = rels ? deep(xml.parse(rels) as N[], "Relationship").map((r) => String((r[":@"] as N)["@_Target"])).find((t) => /notesSlide\d+\.xml$/.test(t)) : undefined;
+    return target ? files[`ppt/notesSlides/${target.split("/").pop()}`] : undefined;
+  };
   const pages: NonPdfPage[] = []; const tables: Extracted["tables"] = [];
   slides.forEach((name, idx) => {
     const tree = xml.parse(files[name]!) as N[]; const lines: string[] = [`Slide ${idx + 1}`];
@@ -122,7 +135,7 @@ export function extractPptx(b: Buffer): Extracted {
       const rows = find(kids(tbl), "a:tr").map((tr) => find(kids(tr), "a:tc").map((tc) => textOf(kids(tc)).replace(/\s+/g, " ").trim()));
       if (rows.length >= 2) tables.push({ page_start: idx + 1, page_end: idx + 1, caption: `Slide ${idx + 1} table`, header: rows[0]!, rows: rows.slice(1, MAX_ROWS + 1), bbox: null, confidence: 1 });
     }
-    const nt = notes.get(num(name)); if (nt) { const ns = deep(xml.parse(nt) as N[], "a:p").map((p) => textOf(kids(p)).replace(/\s+/g, " ").trim()).filter(Boolean).filter((s) => !/^\d+$/.test(s)); if (ns.length) lines.push("Speaker notes: " + ns.join(" ")); }
+    const nt = notesOf(name); if (nt) { const ns = deep(xml.parse(nt) as N[], "a:p").map((p) => textOf(kids(p)).replace(/\s+/g, " ").trim()).filter(Boolean).filter((s) => !/^\d+$/.test(s)); if (ns.length) lines.push("Speaker notes: " + ns.join(" ")); }
     const text = lines.join("\n"); pages.push({ pageNo: idx + 1, mode: "digital", text, lines: text.split("\n").map((t) => ({ t, x: 0, y: 0, w: 0, h: 10 })), flags: {} });
   });
   return { pages: pages.length ? pages : [{ pageNo: 1, mode: "digital", text: "", lines: [], flags: {} }], tables, warnings: [] };
@@ -132,33 +145,57 @@ export function extractPptx(b: Buffer): Extracted {
 const colIndex = (ref: string) => { const m = /^([A-Z]+)/.exec(ref)!; let n = 0; for (const c of m[1]!) n = n * 26 + (c.charCodeAt(0) - 64); return n - 1; };
 function gridToTable(name: string, grid: string[][], page: number, warnings: string[]): Extracted["tables"][number] | null {
   const rows = grid.filter((r) => r.some((c) => c !== "")); if (rows.length < 1) return null;
-  const width = Math.min(MAX_COLS, Math.max(...rows.map((r) => r.length)));
+  const width = Math.min(MAX_COLS, rows.reduce((w, r) => Math.max(w, r.length), 0));   // spreading 100k+ rows into Math.max overflows the stack
   let norm = rows.map((r) => Array.from({ length: width }, (_, i) => (r[i] ?? "").trim()));
   if (norm.length > MAX_ROWS + 1) { warnings.push(`sheet “${name}” truncated to ${MAX_ROWS} rows`); norm = norm.slice(0, MAX_ROWS + 1); }
   const header = norm[0]!.map((h, i) => h || `col${i + 1}`);
   return { page_start: page, page_end: page, caption: name, header, rows: norm.slice(1), bbox: null, confidence: 1 };
 }
+/** How each cell style displays a number. Without this a date reads as "45658" and 34.8% as "0.348": a wrong value shown to the user. */
+function cellFormats(styles: string | undefined): ("date" | "percent" | undefined)[] {
+  if (!styles) return [];
+  const tree = xml.parse(styles) as N[];
+  const custom = new Map(deep(tree, "numFmt").map((n) => [Number((n[":@"] as N)["@_numFmtId"]), String((n[":@"] as N)["@_formatCode"])]));
+  return find(kids(deep(tree, "cellXfs")[0] ?? {}), "xf").map((x) => {
+    const id = Number((x[":@"] as N)?.["@_numFmtId"] ?? 0);
+    const code = (custom.get(id) ?? "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, "");
+    if (id === 9 || id === 10 || code.includes("%")) return "percent";
+    return (id >= 14 && id <= 17) || id === 22 || /[dy]/i.test(code) ? "date" : undefined;
+  });
+}
+function excelDate(serial: number, date1904: boolean): string {
+  const d = new Date(Date.UTC(1899, 11, 30) + Math.round((serial + (date1904 ? 1462 : 0)) * 1440) * 60_000);
+  if (Number.isNaN(d.getTime())) return String(serial);
+  return d.toISOString().slice(0, serial % 1 ? 16 : 10).replace("T", " ");
+}
 export function extractXlsx(b: Buffer): Extracted {
-  const files = unzipText(b, (n) => n === "xl/workbook.xml" || n === "xl/_rels/workbook.xml.rels" || n === "xl/sharedStrings.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const files = unzipText(b, (n) => n === "xl/workbook.xml" || n === "xl/_rels/workbook.xml.rels" || n === "xl/sharedStrings.xml" || n === "xl/styles.xml" || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const formats = cellFormats(files["xl/styles.xml"]);
   const shared: string[] = files["xl/sharedStrings.xml"] ? deep(xml.parse(files["xl/sharedStrings.xml"]) as N[], "si").map((si) => textOf(kids(si))) : [];
   const wb = xml.parse(files["xl/workbook.xml"]!) as N[]; const rels = xml.parse(files["xl/_rels/workbook.xml.rels"] ?? "<r/>") as N[];
   const relTarget = new Map(deep(rels, "Relationship").map((r) => [(r[":@"] as N)["@_Id"] as string, (r[":@"] as N)["@_Target"] as string]));
+  const date1904 = ["1", "true"].includes(String((deep(wb, "workbookPr")[0]?.[":@"] as N | undefined)?.["@_date1904"]));
   const sheets = deep(wb, "sheet").map((s) => ({ name: (s[":@"] as N)["@_name"] as string, rid: (s[":@"] as N)["@_r:id"] as string, state: (s[":@"] as N)["@_state"] as string | undefined }));
   const pages: NonPdfPage[] = []; const tables: Extracted["tables"] = []; const warnings: string[] = [];
   sheets.forEach((sh, i) => {
     const target = relTarget.get(sh.rid)?.replace(/^\/?(xl\/)?/, "xl/"); const src = target && files[target]; if (!src) return;
     const grid: string[][] = [];
+    // Rows are taken in document order. The row NUMBER is never used as an index: one cell claiming row 4,000,000,000 would stall the worker,
+    // and blank rows are dropped anyway.
     for (const row of deep(xml.parse(src) as N[], "row")) {
-      const r = Number((row[":@"] as N)?.["@_r"] ?? grid.length + 1) - 1; grid[r] = grid[r] ?? [];
+      const cells: string[] = []; grid.push(cells);
       for (const c of find(kids(row), "c")) {
         const at = c[":@"] as N; const ci = colIndex(at["@_r"] as string); if (ci >= MAX_COLS) continue; const t = at["@_t"] as string | undefined;
         const v = textOf(kids(find(kids(c), "v")[0] ?? {})); let val = v;
         if (t === "s") val = shared[Number(v)] ?? ""; else if (t === "inlineStr") val = textOf(kids(find(kids(c), "is")[0] ?? {})); else if (t === "b") val = v === "1" ? "TRUE" : "FALSE";
-        else if (v !== "" && !Number.isNaN(Number(v))) val = String(Number(Number(v).toPrecision(12)));
-        grid[r]![ci] = val;
+        else if (v !== "" && !Number.isNaN(Number(v))) {
+          const n = Number(v), fmt = formats[Number(at["@_s"] ?? 0)];
+          val = fmt === "date" && n > 0 ? excelDate(n, date1904) : fmt === "percent" ? `${Number((n * 100).toPrecision(12))}%` : String(Number(n.toPrecision(12)));
+        }
+        cells[ci] = val;
       }
     }
-    const tb = gridToTable(sh.name, grid.map((r) => Array.from(r ?? [], (x) => x ?? "")), i + 1, warnings); if (!tb) return;
+    const tb = gridToTable(sh.name, grid.map((r) => Array.from(r, (x) => x ?? "")), i + 1, warnings); if (!tb) return;
     tables.push(tb);
     const preview = [`Sheet: ${sh.name}${sh.state && sh.state !== "visible" ? " (hidden sheet)" : ""}`, tb.header.join(" | "), ...tb.rows.slice(0, 8).map((r) => r.join(" | "))].join("\n");
     pages.push({ pageNo: i + 1, mode: "digital", text: preview, lines: [], flags: sh.state && sh.state !== "visible" ? { hidden_sheet: true } : {} });
@@ -171,7 +208,7 @@ export function parseCsv(text: string): string[][] {
   for (let i = 0; i < text.length; i++) {
     const ch = text[i]!;
     if (q) { if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
-    else if (ch === '"') q = true; else if (ch === delim) { row.push(cur); cur = ""; }
+    else if (ch === '"' && cur === "") q = true; else if (ch === delim) { row.push(cur); cur = ""; }   // a quote inside a field (5" pipe) is just a character
     else if (ch === "\n" || ch === "\r") { if (ch === "\r" && text[i + 1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; if (rows.length > MAX_ROWS + 1) break; }
     else cur += ch;
   }
@@ -186,11 +223,25 @@ export function extractCsv(text: string, name: string): Extracted {
 
 // ───────── HTML / text / code ─────────
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", mdash: "—", ndash: "–", hellip: "…", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”" };
+/** Removes `open … close` spans in one pass (an unclosed one runs to the end). Lazy regexes go quadratic on files that never close. */
+function cut(s: string, open: RegExp, closeOf: (m: RegExpExecArray) => string): string {
+  const low = s.toLowerCase(); let out = "", from = 0; open.lastIndex = 0;
+  for (let m = open.exec(low); m; m = open.exec(low)) {
+    const close = closeOf(m), end = low.indexOf(close, m.index + m[0].length);
+    out += s.slice(from, m.index) + " "; from = end < 0 ? s.length : end + close.length; open.lastIndex = from;
+  }
+  return out + s.slice(from);
+}
 export function extractHtml(html: string): Extracted {
-  const hidden = (html.match(/<[^>]+(display\s*:\s*none|visibility\s*:\s*hidden|hidden(=|\s|>))[^>]*>/gi) ?? []).length;
-  let s = html.replace(/<(script|style|noscript|template|svg)[\s\S]*?<\/\1>/gi, " ").replace(/<!--[\s\S]*?-->/g, " ");
-  s = s.replace(/<h([1-6])[^>]*>([\s\S]*?)<\/h\1>/gi, (_m, n, t) => `\n\n${"#".repeat(Number(n))} ${t}\n\n`).replace(/<li[^>]*>/gi, "\n• ").replace(/<\/(p|div|tr|section|article|table|ul|ol|br)>|<br\s*\/?>/gi, "\n\n").replace(/<\/t[dh]>/gi, " | ").replace(/<[^>]+>/g, " ");
-  s = s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) => (e[0] === "#" ? String.fromCodePoint(e[1]!.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10) || 32) : (ENT[e.toLowerCase()] ?? m)));
+  // every tag pattern excludes "<" as well as ">", so each one is linear however malformed the input is
+  const hidden = (html.match(/<[^<>]+>/g) ?? []).filter((t) => /display\s*:\s*none|visibility\s*:\s*hidden|\shidden(=|\s|\/|>)/i.test(t)).length;
+  let s = cut(cut(html, /<(script|style|noscript|template|svg)(?=[\s/>])/g, (m) => `</${m[1]}>`), /<!--/g, () => "-->");
+  s = s.replace(/<h([1-6])(?:\s[^<>]*)?>/gi, (_m, n) => `\n\n${"#".repeat(Number(n))} `).replace(/<li[^<>]*>/gi, "\n• ").replace(/<\/(h[1-6]|p|div|tr|section|article|table|ul|ol|br)>|<br\s*\/?>/gi, "\n\n").replace(/<\/t[dh]>/gi, " | ").replace(/<[^<>]+>/g, " ");
+  s = s.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (m, e: string) => {
+    if (e[0] !== "#") return ENT[e.toLowerCase()] ?? m;
+    const cp = e[1]!.toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return cp > 0 && cp <= 0x10ffff ? String.fromCodePoint(cp) : " ";
+  });
   const paras = s.split(/\n{2,}/).map((p) => p.replace(/[ \t]+/g, " ").replace(/\n/g, " ").trim()).filter(Boolean);
   const pages = pageify(paras); if (hidden && pages[0]) pages[0].flags.hidden_html_elements = hidden;
   return { pages: pages.length ? pages : [{ pageNo: 1, mode: "digital", text: "", lines: [], flags: {} }], tables: [], warnings: hidden ? [`${hidden} element(s) styled as hidden are present in the HTML (kept as untrusted text)`] : [] };

@@ -12,13 +12,14 @@ export function parseJudgement(out: string, n: number): Judgement {
     const j = JSON.parse(m[0]) as { supported?: unknown; answers?: unknown };
     if (!Array.isArray(j.supported) || j.supported.length !== n) return unchecked;
     const a = String(j.answers).toLowerCase();
-    return { checked: true, supported: j.supported.map((v) => v !== false && String(v).toLowerCase() !== "false"), answers: a === "no" || a === "false" ? "no" : a === "partly" ? "partly" : "yes" };
+    // Fail closed: only an explicit yes counts as supported / as answering the question.
+    return { checked: true, supported: j.supported.map((v) => ["true", "yes"].includes(String(v).toLowerCase())), answers: a === "yes" || a === "true" ? "yes" : a === "no" || a === "false" ? "no" : "partly" };
   } catch { return unchecked; }
 }
 
 export async function judgeAnswer(question: string, items: { claim: string; evidence: string }[], signal?: AbortSignal): Promise<Judgement> {
   if (!items.length) return { checked: false, supported: [], answers: "yes" };
-  const block = items.map((x, i) => `CLAIM ${i + 1}: ${x.claim}\nEVIDENCE ${i + 1}:\n<<<\n${x.evidence.slice(0, 1400)}\n>>>`).join("\n\n");
+  const block = items.map((x, i) => `CLAIM ${i + 1}: ${x.claim}\nEVIDENCE ${i + 1}:\n<<<\n${x.evidence.slice(0, 6000)}\n>>>`).join("\n\n");
   try {
     const out = await completeText({
       signal, maxTokens: 500,

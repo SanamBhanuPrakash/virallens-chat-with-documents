@@ -3,7 +3,11 @@ import { config } from "../config.js";
 
 let pool: pg.Pool | undefined;
 export function getPool(): pg.Pool {
-  if (!pool) pool = new pg.Pool({ connectionString: config().DATABASE_APP_URL, max: 10, idleTimeoutMillis: 30_000 });
+  if (!pool) {
+    pool = new pg.Pool({ connectionString: config().DATABASE_APP_URL, max: 10, idleTimeoutMillis: 30_000 });
+    // An idle connection dropped by the server (restart, failover) is emitted here; without a listener it crashes the process.
+    pool.on("error", (e: any) => console.error(JSON.stringify({ level: "error", msg: "idle database connection lost", code: e?.code ?? e?.name })));
+  }
   return pool;
 }
 export async function closePool() { await pool?.end(); pool = undefined; }
