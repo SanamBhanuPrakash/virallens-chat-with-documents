@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>ViralLens · Material 3</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='7' fill='%230b57d0'/%3E%3Cpath d='M7 8h10M7 12h10M7 16h6' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var p=localStorage.getItem('vl5-theme');document.documentElement.dataset.theme=p||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,400;8..144,500;8..144,700&display=swap">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--sc); color: var(--on-surface); font-family: var(--font); font-size: 14px; line-height: 20px; letter-spacing: .01em; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
+h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+button, input, textarea { font: inherit; color: inherit; letter-spacing: inherit; margin: 0; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+a { color: var(--primary); }
+svg.ic { flex: none; fill: currentColor; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+#page-title:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; margin: -1px; padding: 0; border: 0; }
+.skip { position: fixed; left: 12px; top: -80px; z-index: 100; background: var(--inverse-surface); color: var(--inverse-on-surface); padding: 10px 16px; border-radius: 8px; }
+.skip:focus { top: 12px; }
+.only-dark { display: none; }
+[data-theme="dark"] .only-dark { display: inline-flex; }
+[data-theme="dark"] .only-light { display: none; }
+
+/* ---------- Material 3 colour roles ---------- */
+:root {
+  --font: 'Roboto Flex', Roboto, 'Segoe UI', system-ui, sans-serif;
+  --primary: #0b57d0; --on-primary: #ffffff; --primary-c: #d3e3fd; --on-primary-c: #041e49;
+  --secondary-c: #c2e7ff; --on-secondary-c: #001d35;
+  --tertiary: #146c2e; --tertiary-c: #c4eed0; --on-tertiary-c: #072711;
+  --error: #b3261e; --on-error: #ffffff; --error-c: #f9dedc; --on-error-c: #410e0b;
+  --warn-c: #ffdfa0; --on-warn-c: #2a1800;
+  --surface: #f8fafd; --sc-lowest: #ffffff; --sc-low: #f3f6fb; --sc: #edf1f8; --sc-high: #e6ebf3; --sc-highest: #dee3eb;
+  --on-surface: #1f1f1f; --on-surface-v: #444746; --outline: #747775; --outline-v: #c4c7c5;
+  --inverse-surface: #303030; --inverse-on-surface: #f2f2f2; --inverse-primary: #a8c7fa;
+  --focus: #0b57d0; --scrim: rgba(0, 0, 0, .4);
+  --paper: #ffffff; --paper-ink: #1f2024; --mark: #ffe08a;
+  --e1: 0 1px 2px rgba(0, 0, 0, .3), 0 1px 3px 1px rgba(0, 0, 0, .15);
+  --e2: 0 1px 2px rgba(0, 0, 0, .3), 0 2px 6px 2px rgba(0, 0, 0, .15);
+  --e3: 0 4px 8px 3px rgba(0, 0, 0, .15), 0 1px 3px rgba(0, 0, 0, .3);
+  --check-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E");
+  --dash-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M5 11h14v2H5z'/%3E%3C/svg%3E");
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --primary: #a8c7fa; --on-primary: #062e6f; --primary-c: #0842a0; --on-primary-c: #d3e3fd;
+  --secondary-c: #004a77; --on-secondary-c: #c2e7ff;
+  --tertiary: #6dd58c; --tertiary-c: #0f5223; --on-tertiary-c: #c4eed0;
+  --error: #f2b8b5; --on-error: #601410; --error-c: #8c1d18; --on-error-c: #f9dedc;
+  --warn-c: #5c4200; --on-warn-c: #ffdfa0;
+  --surface: #111316; --sc-lowest: #131417; --sc-low: #191b1f; --sc: #1e2024; --sc-high: #282a2f; --sc-highest: #33353a;
+  --on-surface: #e3e3e3; --on-surface-v: #c4c7c5; --outline: #8e918f; --outline-v: #444746;
+  --inverse-surface: #e3e3e3; --inverse-on-surface: #303030; --inverse-primary: #0b57d0;
+  --focus: #a8c7fa; --scrim: rgba(0, 0, 0, .6);
+  --paper: #e8e8e6; --paper-ink: #1f2024; --mark: #f9d56e;
+  --check-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23062e6f' d='M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z'/%3E%3C/svg%3E");
+  --dash-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23062e6f' d='M5 11h14v2H5z'/%3E%3C/svg%3E");
+  color-scheme: dark;
+}
+
+/* ---------- state layers and ripple ---------- */
+.state { position: relative; isolation: isolate; -webkit-tap-highlight-color: transparent; }
+.state::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: currentColor; opacity: 0; transition: opacity .15s linear; pointer-events: none; z-index: -1; }
+.state:hover::before { opacity: .08; }
+.state:focus-visible::before, .state:active::before { opacity: .12; }
+.state:disabled::before { display: none; }
+.ripple-box { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; z-index: -1; }
+.ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: .14; transform: scale(0); animation: ripple .45s cubic-bezier(.2, 0, 0, 1) forwards; }
+@keyframes ripple { 70% { transform: scale(1); opacity: .14; } to { transform: scale(1); opacity: 0; } }
+
+/* ---------- buttons, FAB, chips ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 0 24px; border: 0; border-radius: 20px; background: transparent; font-size: 14px; font-weight: 500; white-space: nowrap; text-decoration: none; color: var(--primary); }
+.btn:has(svg) { padding-left: 16px; }
+.filled { background: var(--primary); color: var(--on-primary); }
+.filled:hover { box-shadow: var(--e1); }
+.tonal { background: var(--secondary-c); color: var(--on-secondary-c); }
+.outlined { border: 1px solid var(--outline); }
+.text { padding: 0 12px; }
+.text:has(svg) { padding: 0 16px 0 12px; }
+.danger { color: var(--error); }
+.filled.danger { background: var(--error); color: var(--on-error); }
+.btn:disabled { background: var(--sc-highest); color: var(--on-surface-v); opacity: .6; box-shadow: none; }
+.btn-block { width: 100%; }
+.ib { display: inline-grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: transparent; color: var(--on-surface-v); flex: none; text-decoration: none; }
+.ib[aria-pressed="true"] { color: var(--primary); }
+.ib[aria-expanded="true"] { background: var(--sc-highest); }
+.ib:disabled { opacity: .38; }
+.ib.filled { background: var(--primary); color: var(--on-primary); }
+.ib.filled:disabled { background: var(--sc-highest); color: var(--on-surface-v); opacity: .6; }
+.fab { display: inline-flex; align-items: center; justify-content: center; gap: 12px; width: 56px; height: 56px; border: 0; border-radius: 16px; background: var(--primary-c); color: var(--on-primary-c); box-shadow: var(--e2); }
+.fab.extended { width: auto; padding: 0 20px 0 16px; font-weight: 500; font-size: 14px; }
+.chip { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border: 1px solid var(--outline-v); border-radius: 8px; background: transparent; color: var(--on-surface-v); font-size: 14px; font-weight: 500; white-space: nowrap; max-width: 100%; }
+.chip:has(> svg:first-child), .chip:has(> .n) { padding-left: 8px; }
+.chip[aria-pressed="true"] { background: var(--secondary-c); border-color: var(--secondary-c); color: var(--on-secondary-c); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.status { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 8px; font-size: 12px; font-weight: 500; white-space: nowrap; background: var(--sc-highest); color: var(--on-surface-v); }
+.status.ok { background: var(--tertiary-c); color: var(--on-tertiary-c); }
+.status.busy { background: var(--warn-c); color: var(--on-warn-c); }
+.status.bad { background: var(--error-c); color: var(--on-error-c); }
+.status.plain { padding-left: 10px; }
+
+/* ---------- text fields ---------- */
+.tf { position: relative; --tf-bg: var(--sc-lowest); }
+.tf input { width: 100%; height: 56px; padding: 0 16px; border: 1px solid var(--outline); border-radius: 4px; background: transparent; color: var(--on-surface); caret-color: var(--primary); font-size: 16px; }
+.tf input:hover { border-color: var(--on-surface); }
+.tf input:focus { outline: 2px solid var(--primary); outline-offset: -1px; border-color: transparent; }
+.tf label { position: absolute; left: 12px; top: 18px; padding: 0 4px; font-size: 16px; color: var(--on-surface-v); background: var(--tf-bg); pointer-events: none; transition: top .15s, font-size .15s; line-height: 20px; }
+.tf input:focus ~ label, .tf input:not(:placeholder-shown) ~ label { top: -10px; font-size: 12px; }
+.tf input:focus ~ label { color: var(--primary); }
+.tf input::placeholder { color: transparent; }
+.tf input:focus::placeholder { color: var(--on-surface-v); }
+.tf input:-webkit-autofill { -webkit-text-fill-color: var(--on-surface); box-shadow: 0 0 0 100px var(--tf-bg) inset; }
+.tf.trail input { padding-right: 56px; }
+.tf > .ib { position: absolute; right: 8px; top: 8px; }
+input::-ms-reveal { display: none; }
+.support { font-size: 12px; line-height: 16px; color: var(--on-surface-v); padding: 4px 16px 0; }
+.support:empty { display: none; }
+.support.is-error { color: var(--error); }
+.tf input[aria-invalid="true"] { border-color: var(--error); outline-color: var(--error); }
+.tf input[aria-invalid="true"] ~ label { color: var(--error); }
+
+/* ---------- selection controls ---------- */
+input.cb { appearance: none; width: 18px; height: 18px; border: 2px solid var(--on-surface-v); border-radius: 2px; background: transparent center / 16px no-repeat; cursor: pointer; flex: none; }
+input.cb:checked, input.cb:indeterminate { border-color: var(--primary); background-color: var(--primary); background-image: var(--check-img); }
+input.cb:indeterminate { background-image: var(--dash-img); }
+input.switch { appearance: none; position: relative; width: 52px; height: 32px; border-radius: 16px; border: 2px solid var(--outline); background: var(--sc-highest); cursor: pointer; flex: none; transition: background-color .2s; }
+input.switch::before { content: ''; position: absolute; top: 6px; left: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--outline); transition: transform .2s, width .2s, height .2s; }
+input.switch:checked { background: var(--primary); border-color: var(--primary); }
+input.switch:checked::before { top: 2px; left: 2px; width: 24px; height: 24px; background: var(--on-primary); transform: translateX(20px); }
+.seg { display: inline-flex; border: 1px solid var(--outline); border-radius: 20px; overflow: hidden; }
+.seg label { position: relative; display: flex; }
+.seg label + label { border-left: 1px solid var(--outline); }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg span { display: flex; align-items: center; gap: 6px; height: 38px; padding: 0 16px; font-weight: 500; }
+.seg input:checked + span { background: var(--secondary-c); color: var(--on-secondary-c); }
+.seg input:hover + span { background-image: linear-gradient(rgba(127, 127, 127, .1), rgba(127, 127, 127, .1)); }
+.seg input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -4px; }
+
+/* ---------- progress ---------- */
+.lp { display: flex; gap: 4px; height: 4px; }
+.lp i { border-radius: 2px; background: var(--primary); transition: width .4s ease; }
+.lp b { flex: 1; border-radius: 2px; background: var(--secondary-c); position: relative; }
+.lp b::after { content: ''; position: absolute; right: 0; top: 0; width: 4px; height: 4px; border-radius: 50%; background: var(--primary); }
+.lp.wait { display: block; background: var(--secondary-c); border-radius: 2px; overflow: hidden; }
+.lp.wait i { display: block; height: 100%; width: 40%; animation: slide 1.3s cubic-bezier(.4, 0, .2, 1) infinite; }
+.cp { width: 20px; height: 20px; flex: none; animation: spin 1.1s linear infinite; }
+.cp circle { fill: none; stroke: var(--primary); stroke-width: 3; stroke-linecap: round; stroke-dasharray: 36 60; }
+@keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------- app frame ---------- */
+.app { display: grid; grid-template-columns: 88px minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; }
+.rail { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0; min-height: 0; overflow-y: auto; }
+.brandmark { display: grid; place-items: center; width: 56px; height: 40px; }
+.fab-slot { height: 56px; margin-bottom: 20px; }
+.dest { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 80px; padding: 0; border: 0; background: none; color: var(--on-surface-v); text-decoration: none; font-size: 12px; line-height: 16px; font-weight: 500; }
+.dest .pill { position: relative; display: grid; place-items: center; width: 56px; height: 32px; border-radius: 16px; }
+.dest:hover .pill { background: var(--sc-highest); }
+.dest[aria-current="page"] { color: var(--on-surface); font-weight: 700; }
+.dest[aria-current="page"] .pill { background: var(--secondary-c); color: var(--on-secondary-c); }
+.dest:focus-visible { outline: none; }
+.dest:focus-visible .pill { outline: 3px solid var(--focus); outline-offset: 2px; }
+.badge { position: absolute; top: 1px; right: 8px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--error); color: var(--on-error); font-size: 11px; line-height: 16px; font-weight: 700; text-align: center; }
+.frame { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-right: 16px; }
+.appbar { display: flex; align-items: center; gap: 4px; height: 64px; flex: none; padding: 0 0 0 8px; }
+.appbar h1 { flex: 1; min-width: 0; font-size: 22px; line-height: 28px; font-weight: 400; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.avatar { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-size: 13px; font-weight: 500; }
+.lead-btn { display: none; }
+.panes { flex: 1; min-height: 0; display: flex; gap: 16px; padding-bottom: 16px; position: relative; }
+.pane { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--sc-lowest); border-radius: 24px; overflow: hidden; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.scroll:focus-visible, .sheet-body:focus-visible, .desk:focus-visible, .threads:focus-visible { outline-offset: -3px; }
+.navbar { display: none; }
+.show-s { display: none !important; }
+
+/* ---------- menus ---------- */
+.anchor { position: relative; display: inline-flex; }
+.menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 70; min-width: 232px; padding: 8px 0; background: var(--sc-high); border-radius: 4px; box-shadow: var(--e2); }
+.menu.up { top: auto; bottom: calc(100% + 8px); left: 0; right: auto; }
+.menu button, .menu a, .menu label { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; background: transparent; text-align: left; white-space: nowrap; text-decoration: none; color: var(--on-surface); cursor: pointer; font-size: 14px; }
+.menu .head { padding: 4px 16px 10px; border-bottom: 1px solid var(--outline-v); margin-bottom: 4px; white-space: nowrap; }
+.menu .head b { display: block; font-weight: 500; }
+.menu .head span { color: var(--on-surface-v); font-size: 12px; }
+.menu label span { overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
+
+/* ---------- chat list pane ---------- */
+.listpane { width: 296px; flex: none; display: flex; flex-direction: column; min-height: 0; }
+.threads { flex: 1; min-height: 0; overflow-y: auto; }
+.threads h2 { font-size: 12px; font-weight: 500; color: var(--on-surface-v); padding: 12px 16px 4px; }
+.thread { display: grid; width: 100%; text-align: left; padding: 10px 16px; border: 0; border-radius: 16px; background: transparent; }
+.thread b { font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread span { font-size: 12px; line-height: 16px; color: var(--on-surface-v); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.thread[aria-current="page"] { background: var(--secondary-c); color: var(--on-secondary-c); }
+.thread[aria-current="page"] span { color: var(--on-secondary-c); }
+.listpane > .drawer-head { display: none; }
+
+/* ---------- conversation ---------- */
+.col { width: 100%; max-width: 760px; margin: 0 auto; padding: 8px 24px 24px; }
+.turn { padding-top: 16px; }
+.q { width: fit-content; max-width: 84%; margin-left: auto; padding: 12px 16px; border-radius: 20px 20px 4px 20px; background: var(--primary-c); color: var(--on-primary-c); font-size: 16px; line-height: 24px; font-weight: 400; overflow-wrap: anywhere; }
+.a { margin-top: 16px; min-width: 0; }
+.verdict { display: flex; align-items: center; gap: 8px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--on-surface-v); min-height: 24px; }
+.verdict.ok { color: var(--tertiary); }
+.verdict.bad { color: var(--error); }
+.ans { margin-top: 8px; font-size: 16px; line-height: 28px; overflow-wrap: anywhere; }
+.ans.draft { color: var(--on-surface-v); }
+.cite { display: inline-grid; place-items: center; position: relative; min-width: 20px; height: 20px; padding: 0 5px; margin-left: 4px; vertical-align: 2px; border: 0; border-radius: 6px; background: var(--sc-highest); color: var(--primary); font-size: 12px; line-height: 1; font-weight: 700; }
+button.cite::after { content: ''; position: absolute; inset: -4px -3px; }
+button.cite:hover, .cite[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.cite.is-draft { color: var(--on-surface-v); }
+.srcs { margin-top: 16px; }
+.chip .n { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 4px; background: var(--sc-highest); font-size: 12px; font-weight: 700; color: var(--on-surface); }
+.chip[aria-pressed="true"] .n { background: var(--primary); color: var(--on-primary); }
+.chip .trunc { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.chip small { font-size: 12px; font-weight: 400; flex: none; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; margin: 8px 0 0 -8px; }
+.actions .tonal { margin-left: 12px; min-height: 32px; }
+.follow { margin-top: 16px; }
+.follow h3 { font-size: 12px; font-weight: 500; color: var(--on-surface-v); margin-bottom: 8px; }
+.follow .chip { height: auto; min-height: 32px; white-space: normal; text-align: left; padding-top: 5px; padding-bottom: 5px; }
+.note { margin-top: 8px; padding: 12px 16px; border-radius: 12px; background: var(--sc); color: var(--on-surface-v); }
+.link { border: 0; background: none; padding: 0; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; font-size: inherit; line-height: inherit; }
+.card { border: 1px solid var(--outline-v); border-radius: 12px; background: var(--sc-lowest); }
+.refusal { margin-top: 8px; padding: 16px; }
+.refusal p { font-size: 16px; line-height: 24px; }
+.refusal p.sub { font-size: 14px; line-height: 20px; color: var(--on-surface-v); margin-top: 4px; }
+.refusal h3 { font-size: 12px; font-weight: 500; color: var(--on-surface-v); margin-top: 16px; }
+.refusal li { display: flex; align-items: center; gap: 16px; min-height: 48px; border-bottom: 1px solid var(--outline-v); }
+.refusal li > span:not(.ft) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.refusal li small { color: var(--on-surface-v); font-size: 12px; white-space: nowrap; }
+.refusal .chips { margin-top: 16px; }
+
+.composer-wrap { flex: none; padding: 0 24px 12px; }
+.composer { max-width: 712px; margin: 0 auto; padding: 8px 8px 8px 8px; border-radius: 28px; background: var(--sc-high); border: 1px solid transparent; }
+.composer:focus-within { border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.composer textarea { display: block; width: 100%; min-height: 40px; max-height: 160px; resize: none; border: 0; outline: 0; background: transparent; color: var(--on-surface); caret-color: var(--primary); padding: 8px 16px; font-size: 16px; line-height: 24px; }
+.composer textarea::placeholder { color: var(--on-surface-v); opacity: 1; }
+.composer-bar { display: flex; align-items: center; gap: 8px; }
+.composer-bar .grow { flex: 1; }
+.composer-bar .chip { border-color: var(--outline-v); }
+.hint { text-align: center; font-size: 12px; line-height: 16px; color: var(--on-surface-v); margin-top: 8px; }
+
+.hero { max-width: 712px; margin: 0 auto; padding: 48px 24px 24px; }
+.hero h2 { font-size: 32px; line-height: 40px; font-weight: 400; letter-spacing: 0; }
+.hero > p { font-size: 16px; line-height: 24px; color: var(--on-surface-v); margin-top: 8px; }
+.hero h3 { font-size: 14px; font-weight: 500; margin: 32px 0 8px; }
+.samples { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 24px; }
+.hero h3 + .samples { margin-top: 0; }
+.sample { display: grid; gap: 4px; align-content: start; text-align: left; padding: 16px; border: 1px solid var(--outline-v); border-radius: 12px; background: transparent; font-size: 14px; }
+.sample small { color: var(--on-surface-v); font-size: 12px; }
+.dropcard { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 20px; border: 1px dashed var(--outline); border-radius: 16px; background: var(--sc-low); }
+.dropcard > div { flex: 1; min-width: 200px; }
+.dropcard b { display: block; font-size: 16px; font-weight: 500; line-height: 24px; }
+.dropcard p { font-size: 12px; line-height: 16px; color: var(--on-surface-v); margin-top: 2px; }
+.dropcard > svg { color: var(--primary); }
+body.dragging .dropcard { background: var(--primary-c); border-color: var(--primary); color: var(--on-primary-c); }
+.hero .dropcard { margin-top: 24px; }
+
+/* ---------- side sheets ---------- */
+.sheet { width: 400px; flex: none; display: flex; flex-direction: column; min-height: 0; min-width: 0; background: var(--sc-lowest); border-radius: 24px; overflow: hidden; }
+.sheet-head { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 8px 8px 8px 24px; flex: none; }
+.sheet-head > div { flex: 1; min-width: 0; }
+.sheet-head h2 { font-size: 16px; line-height: 24px; font-weight: 500; overflow-wrap: anywhere; }
+.sheet-head p { font-size: 12px; line-height: 16px; color: var(--on-surface-v); }
+.sheet-head .sheet-close { display: inline-grid; }
+.sheet-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 0 16px 12px; border-bottom: 1px solid var(--outline-v); }
+.pager { margin-left: auto; display: flex; align-items: center; white-space: nowrap; font-size: 12px; color: var(--on-surface-v); }
+.sheet-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 24px 24px; }
+.sheet-body h3, .block h3.sub { font-size: 14px; font-weight: 500; margin: 24px 0 8px; color: var(--on-surface); }
+.desk { flex: 1; min-height: 0; overflow: auto; padding: 16px; background: var(--sc); }
+.sheet-foot { display: flex; align-items: center; gap: 12px; padding: 12px 24px; font-size: 12px; line-height: 16px; color: var(--on-surface-v); border-top: 1px solid var(--outline-v); }
+.swatch { width: 16px; height: 16px; border-radius: 4px; background: var(--mark); flex: none; }
+.pg { display: flex; flex-direction: column; width: 100%; max-width: 560px; min-height: 420px; margin: 0 auto; padding: 32px 32px 20px; background: var(--paper); color: var(--paper-ink); border-radius: 4px; box-shadow: var(--e1); font-size: 14px; line-height: 22px; }
+.pg-run { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; color: #55585e; border-bottom: 1px solid #d9dbe0; padding-bottom: 8px; }
+.pg-title { font-size: 18px; font-weight: 700; line-height: 24px; margin: 20px 0 8px; }
+.pg-h { font-weight: 700; margin: 12px 0 4px; }
+.pg p { margin: 0 0 8px; }
+.pg-num { margin-top: auto; padding-top: 16px; text-align: center; font-size: 11px; color: #55585e; }
+.pg-blank { margin-top: 24px; color: #55585e; font-size: 13px; }
+mark.hl { background: var(--mark); color: #1f2024; padding: 1px 2px; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.pg-table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.pg-table th, .pg-table td { border: 1px solid #d3d6dc; padding: 6px 8px; text-align: right; font-weight: 400; }
+.pg-table thead th { background: #eef0f4; font-weight: 700; }
+.pg-table th:first-child { text-align: left; }
+.pg-table td.cell-hl { background: var(--mark); box-shadow: inset 0 0 0 2px #9a7400; font-weight: 700; }
+.pg-table td.cell-hl mark { background: none; padding: 0; }
+.pg-sheet { padding-left: 20px; padding-right: 20px; }
+
+.why-q { color: var(--on-surface-v); }
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.tally div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding: 12px; border-radius: 12px; background: var(--sc); }
+.tally dt { font-size: 12px; line-height: 16px; color: var(--on-surface-v); }
+.tally dd { font-size: 24px; line-height: 32px; font-variant-numeric: tabular-nums; }
+.wl li { display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--outline-v); }
+.wl li > svg { color: var(--tertiary); margin-top: 2px; }
+.wl li.cut > svg { color: var(--error); }
+.wl li > div { flex: 1; min-width: 0; }
+.wl .sup { display: block; font-size: 12px; line-height: 18px; color: var(--on-surface-v); margin-top: 2px; }
+.wl .where { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-weight: 500; font-size: 13px; }
+.sum { border-radius: 12px; background: var(--sc); overflow: hidden; font-variant-numeric: tabular-nums; }
+.sum div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px; padding: 12px 16px; }
+.sum div + div { border-top: 1px solid var(--outline-v); }
+.sum dt { grid-column: 1 / -1; font-size: 12px; font-weight: 500; }
+.sum dd { font-size: 13px; color: var(--on-surface-v); }
+.sum dd.r { font-weight: 700; color: var(--on-surface); text-align: right; font-size: 14px; }
+.sum div.total { background: var(--secondary-c); }
+.sum div.total dt, .sum div.total dd { color: var(--on-secondary-c); }
+.foot-note { font-size: 12px; line-height: 16px; color: var(--on-surface-v); margin-top: 8px; }
+
+.facts div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; align-items: center; min-height: 32px; }
+.facts dt { color: var(--on-surface-v); font-size: 12px; }
+.sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.versions li { display: flex; align-items: center; gap: 16px; min-height: 64px; border-bottom: 1px solid var(--outline-v); }
+.versions .v { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--sc-high); font-weight: 500; font-size: 13px; flex: none; }
+.versions li.cur .v { background: var(--primary-c); color: var(--on-primary-c); }
+.versions li > div { flex: 1; min-width: 0; }
+.versions b { display: block; font-weight: 500; }
+.versions small, .versions time { font-size: 12px; color: var(--on-surface-v); }
+
+.stepper li { position: relative; display: flex; gap: 16px; padding-bottom: 20px; }
+.stepper li:not(:last-child)::before { content: ''; position: absolute; left: 11.5px; top: 28px; bottom: 4px; width: 1px; background: var(--outline-v); }
+.stepper .dot { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; flex: none; font-size: 12px; font-weight: 500; background: var(--sc-highest); color: var(--on-surface-v); }
+.stepper li.done .dot { background: var(--primary); color: var(--on-primary); }
+.stepper li.now .dot { background: transparent; }
+.stepper li.fail .dot { background: var(--error); color: var(--on-error); }
+.stepper li > span:last-child { padding-top: 2px; min-width: 0; }
+.stepper li.now { font-weight: 500; }
+.stepper li.todo, .stepper li.skipped { color: var(--on-surface-v); }
+.stepper small { display: block; font-size: 12px; line-height: 16px; font-weight: 400; color: var(--on-surface-v); }
+.stepper li.fail small { color: var(--error); }
+
+/* ---------- documents ---------- */
+.block { padding: 20px 24px 104px; }
+.searchbar { display: flex; align-items: center; gap: 4px; height: 56px; padding: 0 8px 0 16px; border-radius: 28px; background: var(--sc-high); }
+.searchbar:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+.searchbar > svg { color: var(--on-surface-v); margin-right: 12px; }
+.searchbar input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; color: var(--on-surface); caret-color: var(--primary); font-size: 16px; }
+.searchbar input::placeholder { color: var(--on-surface-v); opacity: 1; }
+.searchbar input::-webkit-search-cancel-button { display: none; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; min-height: 40px; }
+.filters .sep { width: 1px; height: 24px; background: var(--outline-v); margin: 0 4px; }
+.selbar { display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 8px 0 16px; border-radius: 20px; background: var(--secondary-c); color: var(--on-secondary-c); }
+.selbar b { flex: 1; font-weight: 500; }
+.selbar .btn { color: var(--on-secondary-c); }
+.tablebox { margin-top: 8px; }
+table.dt { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.dt th { height: 48px; padding: 0 8px; text-align: left; font-size: 12px; font-weight: 500; color: var(--on-surface-v); border-bottom: 1px solid var(--outline-v); }
+.dt td { height: 56px; padding: 8px; border-bottom: 1px solid var(--outline-v); color: var(--on-surface-v); font-variant-numeric: tabular-nums; }
+.dt tbody tr { cursor: pointer; }
+.dt tbody tr:hover td { background: var(--sc-low); }
+.dt tbody tr.is-open td { background: var(--sc-high); }
+.dt tbody tr.is-sel td { background: var(--secondary-c); color: var(--on-secondary-c); }
+.dt tbody tr.is-sel .rowbtn, .dt tbody tr.is-sel .sup, .dt tbody tr.is-sel mark + * { color: var(--on-secondary-c); }
+.dt .c-check { width: 40px; }
+.dt .c-ver { width: 72px; }
+.dt .c-len { width: 64px; }
+.dt .c-status { width: 108px; }
+.dt .c-up { width: 92px; }
+.sort { display: inline-flex; align-items: center; gap: 2px; border: 0; background: none; padding: 4px 6px; margin-left: -6px; border-radius: 8px; color: inherit; font-size: inherit; font-weight: inherit; }
+.sort svg { transition: transform .2s; }
+th[aria-sort="ascending"] .sort svg { transform: rotate(180deg); }
+.cellname { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.cellname > div { min-width: 0; }
+.rowbtn { border: 0; background: none; padding: 0; text-align: left; font-size: 14px; font-weight: 500; color: var(--on-surface); overflow-wrap: anywhere; border-radius: 4px; }
+.dt .sup { display: block; font-size: 12px; line-height: 16px; color: var(--on-surface-v); }
+.dt .sup.bad { color: var(--error); }
+.dt tr.is-sel .sup.bad { color: var(--on-secondary-c); }
+.dt .m-only { display: none; }
+.ft { flex: none; }
+.ft-pdf { color: var(--error); }
+.ft-text { color: var(--primary); }
+.ft-sheet { color: var(--tertiary); }
+.ft-file { color: var(--on-surface-v); }
+.page-fab { position: absolute; right: 16px; bottom: 16px; z-index: 5; }
+.empty { text-align: center; padding: 48px 16px; color: var(--on-surface-v); }
+.empty b { display: block; color: var(--on-surface); font-size: 16px; font-weight: 500; }
+.empty .btn { margin-top: 12px; }
+
+/* ---------- uploads ---------- */
+.block h2.group { font-size: 14px; font-weight: 500; color: var(--primary); margin: 24px 0 4px; }
+.ulist > li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 16px; align-items: center; padding: 12px; border-radius: 12px; cursor: pointer; }
+.ulist > li + li { margin-top: 2px; }
+.ulist > li:hover { background: var(--sc-low); }
+.ulist > li.is-open { background: var(--sc-high); }
+.ulist .u-meta { grid-column: 2 / -1; font-size: 12px; line-height: 16px; color: var(--on-surface-v); margin-top: 2px; }
+.ulist li[data-stage="failed"] .u-meta { color: var(--error); }
+.ulist .u-side { display: flex; align-items: center; gap: 4px; }
+.ulist .lp { grid-column: 2 / -1; margin-top: 10px; }
+.ulist .u-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 0 -12px; }
+.ulist .u-actions .btn { min-height: 36px; }
+.ulist .u-actions .outlined { margin-left: 12px; margin-right: 4px; }
+.privacy { display: flex; gap: 12px; margin-top: 24px; font-size: 12px; line-height: 16px; color: var(--on-surface-v); }
+
+/* ---------- security ---------- */
+.settings { max-width: 680px; margin: 0 auto; padding: 16px 24px 32px; }
+.settings h2, .activity h2 { font-size: 14px; font-weight: 500; color: var(--primary); margin: 24px 4px 8px; }
+.settings h2:first-child { margin-top: 8px; }
+.group-card { display: grid; gap: 2px; border-radius: 16px; overflow: hidden; }
+.item { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px; background: var(--sc-low); }
+.item > svg { color: var(--on-surface-v); }
+.item > div { flex: 1; min-width: 180px; }
+.item h3 { font-size: 16px; line-height: 24px; font-weight: 400; }
+.item p { font-size: 13px; line-height: 18px; color: var(--on-surface-v); }
+.activity { width: 320px; flex: none; min-height: 0; overflow-y: auto; background: var(--sc-lowest); border-radius: 24px; padding: 0 20px 20px; }
+.activity h2 { margin-top: 20px; color: var(--on-surface); font-size: 16px; }
+.activity li { display: flex; gap: 16px; padding: 12px 4px; border-bottom: 1px solid var(--outline-v); }
+.activity li svg { color: var(--on-surface-v); margin-top: 2px; }
+.activity li div { min-width: 0; overflow-wrap: anywhere; }
+.activity time { display: block; font-size: 12px; line-height: 16px; color: var(--on-surface-v); }
+
+/* ---------- banner, dialog, snackbar, veil ---------- */
+.banner { display: flex; align-items: center; gap: 16px; flex: none; margin: 0 0 12px; padding: 8px 8px 8px 16px; border-radius: 16px; background: var(--warn-c); color: var(--on-warn-c); }
+.banner > div { flex: 1; min-width: 0; font-size: 14px; }
+.banner b { font-weight: 700; margin-right: 6px; }
+.banner .btn { color: var(--on-warn-c); }
+dialog.dlg { width: min(400px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 24px; border: 0; border-radius: 28px; background: var(--sc-high); color: var(--on-surface); box-shadow: var(--e3); }
+dialog.dlg.wide { width: min(600px, calc(100vw - 32px)); }
+dialog.dlg::backdrop { background: var(--scrim); }
+dialog.dlg[open] { animation: enter .25s cubic-bezier(.05, .7, .1, 1); }
+.dlg .tf { --tf-bg: var(--sc-high); margin-top: 16px; }
+.dlg .hero-ic { display: block; margin: 0 auto 16px; color: var(--on-surface-v); }
+.dlg h2 { font-size: 24px; line-height: 32px; font-weight: 400; overflow-wrap: anywhere; }
+.dlg .hero-ic + h2 { text-align: center; }
+.dlg-body { margin-top: 16px; color: var(--on-surface-v); display: grid; gap: 12px; }
+.dlg-body strong { color: var(--on-surface); font-weight: 500; }
+.dlg-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+.dlg-list { border-block: 1px solid var(--outline-v); max-height: 180px; overflow: auto; }
+.dlg-list li { display: flex; align-items: center; gap: 16px; min-height: 40px; color: var(--on-surface); }
+.keys-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
+.keys h3 { font-size: 12px; font-weight: 500; color: var(--primary); margin: 8px 0 4px; }
+.keys li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 36px; color: var(--on-surface); }
+kbd { font: 500 12px/16px var(--font); padding: 3px 8px; border-radius: 6px; border: 1px solid var(--outline-v); background: var(--sc-lowest); color: var(--on-surface); white-space: nowrap; }
+.row-switch { display: flex; align-items: center; justify-content: space-between; gap: 16px; color: var(--on-surface); }
+.proto-row { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; }
+.qr { width: 148px; height: 148px; border-radius: 8px; justify-self: center; }
+.codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; font-variant-numeric: tabular-nums; }
+.codes li { padding: 6px 12px; border-radius: 8px; background: var(--sc-lowest); color: var(--on-surface); user-select: all; }
+code { font-size: 13px; background: var(--sc-lowest); padding: 2px 6px; border-radius: 4px; color: var(--on-surface); }
+#snacks { position: fixed; z-index: 90; left: 104px; bottom: 24px; display: grid; gap: 8px; max-width: min(560px, calc(100vw - 32px)); }
+.snack { display: flex; align-items: center; gap: 8px; min-height: 48px; min-width: 288px; padding: 4px 8px 4px 16px; border-radius: 4px; background: var(--inverse-surface); color: var(--inverse-on-surface); box-shadow: var(--e3); animation: enter .25s cubic-bezier(.05, .7, .1, 1); }
+.snack span { flex: 1; padding: 8px 8px 8px 0; }
+.snack .btn { color: var(--inverse-primary); }
+.veil { position: fixed; inset: 0; z-index: 80; display: none; place-items: center; padding: 24px; background: var(--scrim); pointer-events: none; }
+body.dragging .veil { display: grid; }
+.veil div { display: grid; justify-items: center; gap: 8px; text-align: center; width: min(400px, 100%); padding: 32px 24px; border-radius: 28px; background: var(--primary-c); color: var(--on-primary-c); box-shadow: var(--e3); }
+.veil b { font-size: 24px; font-weight: 400; line-height: 32px; }
+.scrim { display: none; }
+
+/* ---------- sign in ---------- */
+.auth { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--sc); }
+.auth-top { display: flex; justify-content: flex-end; padding: 8px 16px; }
+.auth main { display: grid; place-items: center; padding: 8px 16px; }
+.auth-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; width: min(1040px, 100%); min-height: 400px; padding: 40px; border-radius: 28px; background: var(--sc-lowest); align-content: start; }
+.auth-intro h1 { font-size: 36px; line-height: 44px; font-weight: 400; letter-spacing: 0; margin-top: 24px; }
+.auth-intro p { font-size: 16px; line-height: 24px; margin-top: 12px; color: var(--on-surface); }
+.auth-form form { display: grid; gap: 20px; margin-top: 24px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; border-bottom: 1px solid var(--outline-v); }
+.tabs a { display: flex; justify-content: center; height: 48px; text-decoration: none; color: var(--on-surface-v); font-weight: 500; }
+.tabs a span { display: flex; align-items: center; height: 100%; position: relative; }
+.tabs a[aria-current="page"] { color: var(--primary); }
+.tabs a[aria-current="page"] span::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; border-radius: 3px 3px 0 0; background: var(--primary); }
+.auth-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.auth-foot { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 24px; padding: 16px; color: var(--on-surface-v); font-size: 12px; }
+.auth-foot li { display: flex; align-items: center; gap: 8px; }
+
+@keyframes enter { from { opacity: 0; transform: translateY(8px); } }
+
+/* ---------- expanded to medium: sheets and lists become modal ---------- */
+@media (max-width: 1199px) {
+  .sheet { position: fixed; z-index: 50; top: 0; right: 0; bottom: 0; width: min(420px, 100%); border-radius: 24px 0 0 24px; box-shadow: var(--e3); }
+  .listpane { position: fixed; z-index: 60; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); padding: 0 12px; background: var(--sc-low); border-radius: 0 24px 24px 0; box-shadow: var(--e3); visibility: hidden; transform: translateX(-104%); transition: transform .25s, visibility 0s .25s; }
+  .app.list-open .listpane { visibility: visible; transform: none; transition: transform .25s; }
+  .listpane > .drawer-head { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding-left: 16px; }
+  .drawer-head b { font-size: 16px; font-weight: 500; }
+  .app.list-open .scrim, .app.has-sheet .scrim { display: block; position: fixed; inset: 0; z-index: 45; background: var(--scrim); border: 0; }
+  .app.list-open .scrim { z-index: 55; }
+  .lead-btn { display: inline-grid; }
+  .activity { display: none; }
+  .activity.inline { display: block; width: auto; max-width: 680px; margin: 0 auto; overflow: visible; background: transparent; padding: 0 24px 32px; }
+  .activity.inline h2 { color: var(--primary); font-size: 14px; margin-top: 0; }
+}
+@media (min-width: 1200px) { .activity.inline { display: none; } }
+@media (max-width: 899px) {
+  .keys-cols { grid-template-columns: minmax(0, 1fr); }
+}
+/* ---------- compact: bottom navigation bar ---------- */
+@media (max-width: 599px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 80px; }
+  .rail { display: none; }
+  .navbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: center; background: var(--sc-high); }
+  .navbar .dest { width: auto; }
+  .navbar .pill { width: 64px; }
+  .navbar .badge { right: 12px; }
+  .frame { padding: 0; }
+  .appbar { padding: 0 4px; gap: 0; }
+  .appbar h1 { font-size: 20px; padding-left: 4px; }
+  .appbar .hide-s { display: none; }
+  .appbar .ib.show-s { display: inline-grid !important; }
+  .fab.show-s { display: inline-flex !important; }
+  .panes { padding: 0; gap: 0; }
+  .pane { border-radius: 24px 24px 0 0; }
+  .banner { margin: 0 8px 8px; flex-wrap: wrap; }
+  .col { padding: 0 16px 16px; }
+  .composer-wrap { padding: 0 8px 8px; }
+  .hint { font-size: 11px; }
+  .q { max-width: 92%; }
+  .hero { padding: 24px 16px; }
+  .hero h2 { font-size: 28px; line-height: 36px; }
+  .samples { grid-template-columns: minmax(0, 1fr); }
+  .block { padding: 16px 16px 96px; }
+  .dt th:not(.c-check):not(.c-name), .dt .c-ver, .dt .c-len, .dt .c-status, .dt .c-up { display: none; }
+  .dt .m-only { display: block; }
+  .filters .sep { display: none; }
+  .sheet { top: 48px; left: 0; width: 100%; border-radius: 28px 28px 0 0; }
+  .desk { padding: 12px; }
+  .pg { padding: 24px 20px 16px; }
+  .srcs li { max-width: 100%; }
+  .actions .tonal { margin-left: 8px; padding: 0 12px; }
+  #snacks { left: 16px; right: 16px; bottom: 96px; }
+  .snack { min-width: 0; }
+  .settings { padding: 8px 16px 24px; }
+  .activity.inline { padding: 0 16px 32px; }
+  .auth { background: var(--sc-lowest); }
+  .auth main { place-items: start stretch; padding: 0; }
+  .auth-card { padding: 8px 24px 24px; border-radius: 0; }
+}
+@media (max-width: 839px) {
+  .auth-card { grid-template-columns: minmax(0, 1fr); gap: 24px; min-height: 0; max-width: 480px; }
+  .auth-intro h1 { font-size: 28px; line-height: 36px; margin-top: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .ripple-box { display: none; }
+  .lp.wait i { width: 100%; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-act="skip">Skip to content</a>
+<div id="app"></div>
+<input type="file" id="file-input" multiple data-change="files" hidden accept=".pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.html,.png,.jpg,.jpeg">
+<div class="veil" aria-hidden="true"><div><b>Drop to upload</b><p>Release anywhere. Files are encrypted as they arrive.</p></div></div>
+<p class="sr-only" id="sr-live" role="status" aria-live="polite"></p>
+<div id="snacks" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">This prototype needs JavaScript.</p></noscript>
+<script>
+"use strict";
+/* ---------- icons: Material Icons paths, one set ---------- */
+const ICONS = {
+  newchat: 'M22 4c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4V4zm-5 7h-4v4h-2v-4H7V9h4V5h2v4h4v2z',
+  chat: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.2L4 17.2V4h16v12z',
+  chatF: 'M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z',
+  docs: 'M8 16h8v2H8zm0-4h8v2H8zm6-10H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z',
+  docsF: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z',
+  upload: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 15.01l1.41 1.41L11 14.84V19h2v-4.16l1.59 1.59L16 15.01 12.01 11 8 15.01z',
+  uploadF: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm-1 13v4h-2v-4H8l4-4 4 4h-3zm0-6V3.5L18.5 9H13z',
+  shield: 'M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm7 10c0 4.52-2.98 8.69-7 9.93-4.02-1.24-7-5.41-7-9.93V6.3l7-3.11 7 3.11V11z',
+  shieldF: 'M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z',
+  forum: 'M15 4v7H5.17L4 12.17V4h11m1-2H3c-.55 0-1 .45-1 1v14l4-4h10c.55 0 1-.45 1-1V3c0-.55-.45-1-1-1zm5 4h-2v9H6v2c0 .55.45 1 1 1h11l4 4V7c0-.55-.45-1-1-1z',
+  search: 'M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  close: 'M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+  check: 'M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  checkc: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+  cancel: 'M12 2C6.47 2 2 6.47 2 12s4.47 10 10 10 10-4.47 10-10S17.53 2 12 2zm5 13.59L15.59 17 12 13.41 8.41 17 7 15.59 10.59 12 7 8.41 8.41 7 12 10.59 15.59 7 17 8.41 13.41 12 17 15.59z',
+  verified: 'M12 1 3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z',
+  info: 'M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z',
+  alert: 'M11 15h2v2h-2zm0-8h2v6h-2zm.99-5C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z',
+  clock: 'M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z',
+  send: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
+  stop: 'M6 6h12v12H6z',
+  more: 'M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z',
+  edit: 'M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z',
+  download: 'M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z',
+  trash: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM8 9h8v10H8V9zm7.5-5-1-1h-5l-1 1H5v2h14V4z',
+  copy: 'M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z',
+  like: 'M9 21h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.58 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2zM9 9l4.34-4.34L12 10h9v2l-3 7H9V9zM1 9h4v12H1z',
+  dislike: 'M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm0 12-4.34 4.34L12 14H3v-2l3-7h9v10zm4-12h4v12h-4z',
+  file: 'M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zM6 20V4h7v5h5v11H6z',
+  text: 'M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z',
+  pdf: 'M20 2H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-8.5 7.5c0 .83-.67 1.5-1.5 1.5H9v2H7.5V7H10c.83 0 1.5.67 1.5 1.5v1zm5 2c0 .83-.67 1.5-1.5 1.5h-2.5V7H15c.83 0 1.5.67 1.5 1.5v3zm4-3H19v1h1.5V11H19v2h-1.5V7h3v1.5zM9 9.5h1v-1H9v1zM4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm10 5.5h1v-3h-1v3z',
+  sheet: 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 5h-9v0H5V5h14v3zM5 19v-9h3v9H5zm5 0v-9h9v9h-9z',
+  lock: 'M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zM9 6c0-1.66 1.34-3 3-3s3 1.34 3 3v2H9V6zm9 14H6V10h12v10zm-6-3c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2z',
+  key: 'M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z',
+  laptop: 'M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z',
+  phone: 'M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z',
+  logout: 'M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z',
+  refresh: 'M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z',
+  offline: 'M19.35 10.04C18.67 6.59 15.64 4 12 4c-1.48 0-2.85.43-4.01 1.17l1.46 1.46C10.21 6.23 11.08 6 12 6c3.04 0 5.5 2.46 5.5 5.5v.5H19c1.66 0 3 1.34 3 3 0 1.13-.64 2.11-1.56 2.62l1.45 1.45C23.16 18.16 24 16.68 24 15c0-2.64-2.05-4.78-4.65-4.96zM3 5.27l2.75 2.74C2.56 8.15 0 10.77 0 14c0 3.31 2.69 6 6 6h11.73l2 2L21 20.73 4.27 4 3 5.27zM7.73 10l8 8H6c-2.21 0-4-1.79-4-4s1.79-4 4-4h1.73z',
+  cloud: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM19 18H6c-2.21 0-4-1.79-4-4 0-2.05 1.53-3.76 3.56-3.97l1.07-.11.5-.95C8.08 7.14 9.94 6 12 6c2.62 0 4.88 1.86 5.39 4.43l.3 1.5 1.53.11c1.56.1 2.78 1.41 2.78 2.96 0 1.65-1.35 3-3 3zM8 13h2.55v3h2.9v-3H16l-4-4z',
+  keyboard: 'M20 7v10H4V7h16m0-2H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2zm0 3h2v2h-2zM8 8h2v2H8zm0 3h2v2H8zm-3 0h2v2H5zm0-3h2v2H5zm3 6h8v2H8zm6-3h2v2h-2zm0-3h2v2h-2zm3 3h2v2h-2zm0-3h2v2h-2z',
+  why: 'M22 5.18 10.59 16.6l-4.24-4.24 1.41-1.41 2.83 2.83 10-10L22 5.18zm-2.21 5.04c.13.57.21 1.17.21 1.78 0 4.42-3.58 8-8 8s-8-3.58-8-8 3.58-8 8-8c1.58 0 3.04.46 4.28 1.25l1.44-1.44A9.9 9.9 0 0 0 12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10c0-1.19-.22-2.33-.6-3.39l-1.61 1.61z',
+  follow: 'm19 15-6 6-1.42-1.42L15.17 16H4V4h2v10h9.17l-3.59-3.58L13 9z',
+  eye: 'M12 6c3.79 0 7.17 2.13 8.82 5.5C19.17 14.87 15.79 17 12 17s-7.17-2.13-8.82-5.5C4.83 8.13 8.21 6 12 6m0-2C7 4 2.73 7.11 1 11.5 2.73 15.89 7 19 12 19s9.27-3.11 11-7.5C21.27 7.11 17 4 12 4zm0 5c1.38 0 2.5 1.12 2.5 2.5S13.38 14 12 14s-2.5-1.12-2.5-2.5S10.62 9 12 9m0-2c-2.48 0-4.5 2.02-4.5 4.5S9.52 16 12 16s4.5-2.02 4.5-4.5S14.48 7 12 7z',
+  eyeoff: 'M12 6c3.79 0 7.17 2.13 8.82 5.5-.59 1.22-1.42 2.27-2.41 3.12l1.41 1.41c1.39-1.23 2.49-2.77 3.18-4.53C21.27 7.11 17 4 12 4c-1.27 0-2.49.2-3.64.57l1.65 1.65C10.66 6.09 11.32 6 12 6zm-1.07 1.14L13 9.21c.57.25 1.03.71 1.28 1.28l2.07 2.07c.08-.34.14-.7.14-1.07C16.5 9.01 14.48 7 12 7c-.37 0-.72.05-1.07.14zM2.01 3.87l2.68 2.68C3.06 7.83 1.77 9.53 1 11.5 2.73 15.89 7 19 12 19c1.52 0 2.98-.29 4.32-.82l3.42 3.42 1.41-1.41L3.42 2.45 2.01 3.87zm7.5 7.5 2.61 2.61c-.04.01-.08.02-.12.02-1.38 0-2.5-1.12-2.5-2.5 0-.05.01-.08.01-.13zm-3.4-3.4 1.75 1.75a4.6 4.6 0 0 0-.36 1.78 4.5 4.5 0 0 0 6.27 4.14l.98.98c-.88.24-1.8.38-2.75.38-3.79 0-7.17-2.13-8.82-5.5.7-1.43 1.72-2.61 2.93-3.53z',
+  sun: 'M12 9c1.65 0 3 1.35 3 3s-1.35 3-3 3-3-1.35-3-3 1.35-3 3-3m0-2c-2.76 0-5 2.24-5 5s2.24 5 5 5 5-2.24 5-5-2.24-5-5-5zM2 13h2c.55 0 1-.45 1-1s-.45-1-1-1H2c-.55 0-1 .45-1 1s.45 1 1 1zm18 0h2c.55 0 1-.45 1-1s-.45-1-1-1h-2c-.55 0-1 .45-1 1s.45 1 1 1zM11 2v2c0 .55.45 1 1 1s1-.45 1-1V2c0-.55-.45-1-1-1s-1 .45-1 1zm0 18v2c0 .55.45 1 1 1s1-.45 1-1v-2c0-.55-.45-1-1-1s-1 .45-1 1zM5.99 4.58a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41L5.99 4.58zm12.37 12.37a1 1 0 0 0-1.41 1.41l1.06 1.06a1 1 0 0 0 1.41-1.41l-1.06-1.06zm1.06-10.96a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06zM7.05 18.36a1 1 0 0 0-1.41-1.41l-1.06 1.06a1 1 0 0 0 1.41 1.41l1.06-1.06z',
+  moon: 'M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.4 5.4 0 0 1-4.4 2.26 5.4 5.4 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1zm0 16c-3.86 0-7-3.14-7-7a7 7 0 0 1 4.9-6.67A7.4 7.4 0 0 0 16.5 14.9c.53 0 1.05-.06 1.56-.17A7 7 0 0 1 12 19z',
+  down: 'M16.59 8.59 12 13.17 7.41 8.59 6 10l6 6 6-6z',
+  left: 'M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z',
+  right: 'M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+  attach: 'M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.500z',
+};
+const icon = (n, s = 24, cls = '') => `<svg class="ic ${cls}" width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${ICONS[n]}"/></svg>`;
+const logo = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="22" height="22" rx="7" fill="var(--primary)"/><path d="M7 8h10M7 12h10M7 16h6" stroke="var(--on-primary)" stroke-width="2" stroke-linecap="round" fill="none"/></svg>`;
+const LOGO = logo(32), LOGO_BIG = logo(48);
+/* ---------- shared helpers ---------- */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const fmt = (n) => n.toLocaleString('en-US');
+
+/* ---------- sample documents ---------- */
+const DOCS0 = [
+  { id: 'hb', name: 'Employee Handbook.docx', kind: 'word', type: 'Word', ext: 'DOCX', unit: 'page', pages: 24, size: '412 KB', v: 2, updated: '9 Dec', status: 'ready', openPage: 4, versions: [{ v: 2, date: '9 Dec' }, { v: 1, date: '3 Mar' }] },
+  { id: 'va', name: 'Vendor Agreement.pdf', kind: 'pdf', type: 'PDF', ext: 'PDF', unit: 'page', pages: 12, size: '1.1 MB', v: 1, updated: '5 Dec', status: 'ready', openPage: 7, versions: [{ v: 1, date: '5 Dec' }] },
+  { id: 'sx', name: 'Sales 2026.xlsx', kind: 'sheet', type: 'Spreadsheet', ext: 'XLSX', unit: 'sheet', pages: 3, size: '86 KB', v: 3, updated: '28 Nov', status: 'ready', openPage: 1, versions: [{ v: 3, date: '28 Nov' }, { v: 2, date: '6 Oct' }, { v: 1, date: '8 Jul' }] },
+  { id: 'sp', name: 'Security Policy.pdf', kind: 'pdf', type: 'PDF', ext: 'PDF', unit: 'page', pages: 6, size: '238 KB', v: 1, updated: '14 Nov', status: 'ready', openPage: 2, versions: [{ v: 1, date: '14 Nov' }] },
+  { id: 'ol', name: 'Office Lease.pdf', kind: 'pdf', type: 'PDF', ext: 'PDF', unit: 'page', pages: 31, size: '2.4 MB', v: 1, updated: 'Today', status: 'processing', note: 'Reading page 14 of 31', openPage: 1, versions: [{ v: 1, date: 'Today' }] },
+  { id: 'nd', name: 'Supplier NDA (signed).pdf', kind: 'pdf', type: 'PDF', ext: 'PDF', unit: 'page', pages: null, size: '640 KB', v: 1, updated: 'Today', status: 'failed', note: 'Password-protected, so it can’t be read.', openPage: 1, versions: [{ v: 1, date: 'Today' }] },
+];
+/* Each line: [type, text, id?]  type: h = heading, p = paragraph */
+const PAGES = {
+  hb: {
+    3: { head: '3. Hours and place of work', lines: [['h', '3.1 Working hours'], ['p', 'The standard week is forty hours, Monday to Friday. Core hours are from 10:00 to 16:00 in your local office.'], ['h', '3.2 Remote work'], ['p', 'You may work remotely up to three days a week by agreement with your manager. Equipment is provided by the company and remains its property.']] },
+    4: { head: '4. Joining and probation', lines: [['h', '4.1 Probation period'], ['p', 'Every new employee serves a probation period of six months from the start date.', 'len'], ['p', 'The company may extend probation once, by up to three months, by giving written notice before the initial period ends.', 'ext'], ['p', 'During probation either side may end employment with two weeks’ notice.'], ['h', '4.2 Reviews'], ['p', 'Your manager holds a review at the end of month three and again before the probation period ends. Both are recorded in your file.']] },
+    5: { head: '5. After probation', lines: [['h', '5.1 Confirmation'], ['p', 'If probation is extended, HR confirms the new end date and the reasons in writing.', 'conf'], ['p', 'Once probation is complete you receive written confirmation of your permanent appointment.'], ['h', '5.2 Benefits'], ['p', 'Private health cover and the pension contribution start on the first day of the month after confirmation.']] },
+  },
+  va: {
+    6: { head: '11. Fees and payment', lines: [['h', '11.1 Invoicing'], ['p', 'The Supplier invoices monthly in arrears. Payment is due within thirty (30) days of a valid invoice.'], ['h', '11.2 Disputes'], ['p', 'Disputed amounts must be raised in writing before the due date. Undisputed amounts remain payable.']] },
+    7: { head: '12. Term and termination', lines: [['h', '12.1 Initial term'], ['p', 'This agreement runs for an initial term of twenty-four months from the effective date and then renews yearly.'], ['h', '12.2 Termination for convenience'], ['p', 'Either party may terminate this agreement by giving sixty (60) days’ written notice to the other party.', 'notice'], ['h', '12.3 Termination for breach'], ['p', 'Either party may terminate immediately if the other commits a material breach and does not remedy it within thirty days of being told in writing.']] },
+    8: { head: '13. Notices', lines: [['h', '13.1 Form of notice'], ['p', 'Notices under this agreement must be in writing and delivered by hand, recorded post or email to the address in Schedule 1.', 'form'], ['h', '13.2 When notice takes effect'], ['p', 'A notice sent by email takes effect on the next business day.']] },
+  },
+  sp: {
+    1: { head: '1. Purpose and scope', lines: [['p', 'This policy applies to everyone who uses company devices, accounts or data, including contractors.'], ['h', '2. Accounts'], ['p', 'Two-factor sign-in is required on email, payroll and source control.']] },
+    2: { head: '3. Lost or stolen devices', lines: [['h', '3.1 Reporting'], ['p', 'If a company laptop or phone is lost or stolen, report it to IT within one hour of noticing.', 'report'], ['h', '3.2 What happens next'], ['p', 'IT locks and wipes the device remotely and records the incident.', 'wipe'], ['p', 'Where personal data may be exposed, the privacy lead is told the same day.']] },
+    3: { head: '4. After an incident', lines: [['h', '4.1 Credentials'], ['p', 'Passwords for affected accounts are reset the same day.', 'reset'], ['h', '4.2 Review'], ['p', 'Every incident is reviewed within five working days.']] },
+  },
+  sx: {
+    1: { head: 'Sheet: EMEA by quarter', table: { cols: ['City', 'Q1', 'Q2', 'Q3'], rows: [['Berlin', '41,900', '45,350', '48,200'], ['London', '38,400', '39,100', '40,750'], ['Paris', '29,800', '31,200', '30,600'], ['Madrid', '22,150', '24,000', '25,900']] } },
+    2: { head: 'Sheet: Monthly', table: { cols: ['Month', 'Orders', 'Returns'], rows: [['July', '1,204', '31'], ['August', '1,188', '27'], ['September', '1,342', '36']] } },
+    3: { head: 'Sheet: Notes', lines: [['p', 'Figures are in EUR. Q3 figures are final as of 5 October.']] },
+  },
+};
+const PAGE_TOTAL = { hb: 24, va: 12, sp: 6, sx: 3 };
+const SHEETS = { 1: 'EMEA', 2: 'Monthly', 3: 'Notes' };
+const pageLabel = (docId, page) => (docId === 'sx' ? `sheet ${SHEETS[page] || page}` : `p. ${page}`);
+const num = (s) => +String(s).replace(/,/g, '');
+
+/** The page as it looks in the file, with cited lines marked. hl = ids of lines, or 'r:c' table cells. */
+function pageHTML(docId, page, hl = []) {
+  const d = S.docs.find((x) => x.id === docId) || DOCS0.find((x) => x.id === docId);
+  const pg = PAGES[docId] && PAGES[docId][page];
+  const mark = (t, on) => (on ? `<mark class="hl">${esc(t)}</mark>` : esc(t));
+  let body;
+  if (!pg) body = `<div class="pg-blank">This prototype includes sample text for the cited pages only. In the product this is page ${page} of the original file.</div>`;
+  else if (pg.table) {
+    const t = pg.table;
+    body = `<table class="pg-table"><thead><tr>${t.cols.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr>${r.map((c, j) => (j === 0 ? `<th scope="row">${c}</th>` : `<td class="${hl.includes(i + ':' + j) ? 'cell-hl' : ''}">${mark(c, hl.includes(i + ':' + j))}</td>`)).join('')}</tr>`).join('')}</tbody></table>`;
+  } else body = pg.lines.map(([k, text, id]) => (k === 'h' ? `<div class="pg-h">${esc(text)}</div>` : `<p>${mark(text, id && hl.includes(id))}</p>`)).join('');
+  return `<div class="pg ${docId === 'sx' ? 'pg-sheet' : ''}"><div class="pg-run"><span>${esc(d.name.replace(/\.\w+$/, ''))}</span><span>Version ${d.v}</span></div>${pg ? `<div class="pg-title">${esc(pg.head)}</div>` : ''}${body}<div class="pg-num">${docId === 'sx' ? pageLabel(docId, page) : page}</div></div>`;
+}
+
+/* ---------- answering (canned, but refuses like the product) ---------- */
+/* Every answer carries its own record: what was searched, what was kept, what was removed, what was computed. */
+const P = (doc, page, text, used, note) => ({ doc, page, text, used, note });
+function answerFor(question, available) {
+  const s = question.toLowerCase();
+  const has = (id) => available.includes(id);
+  const count = () => available.reduce((n, id) => n + ({ hb: 41, va: 22, sx: 9, sp: 12 }[id] || 8), 0);
+  const refuse = (searched = [], removed = []) => ({ kind: 'insufficient', text: [], sources: [], follow: [], why: { total: count(), searched: searched.filter((p) => has(p.doc)), removed, calc: [] } });
+  const why = (searched, removed = [], calc = []) => ({ total: count(), searched: searched.filter((p) => has(p.doc)), removed, calc });
+
+  if (/parental|maternity|paternity/.test(s)) {
+    return refuse([P('hb', 5, 'Private health cover and the pension contribution start on the first day of the month after confirmation.', false, 'About benefits, but says nothing about parental leave.'), P('hb', 3, 'You may work remotely up to three days a week by agreement with your manager.', false, 'About where you work, not leave.'), P('sp', 1, 'This policy applies to everyone who uses company devices, accounts or data.', false, 'Unrelated to leave.')],
+      [{ claim: 'Parental leave follows the statutory minimum.', reason: 'No passage in your files mentions parental leave.' }]);
+  }
+  if (/probation/.test(s) && /(long|length|period|extend|extension|duration|month)/.test(s) && !/(salary|pay\b|leave|sick|holiday|bonus|review)/.test(s)) {
+    if (!has('hb')) return refuse();
+    return { kind: 'supported',
+      text: [{ t: 'The probation period is six months from the start date.', c: [1] }, { t: 'It can be extended once, by up to three months, if the company gives written notice before the six months end.', c: [1] }, { t: 'HR then confirms the new end date and the reasons in writing.', c: [2] }],
+      sources: [{ n: 1, doc: 'hb', page: 4, hl: ['len', 'ext'], quote: 'Every new employee serves a probation period of six months from the start date.' }, { n: 2, doc: 'hb', page: 5, hl: ['conf'], quote: 'If probation is extended, HR confirms the new end date and the reasons in writing.' }],
+      follow: ['When are probation reviews held?', 'How much notice do we need to end the vendor agreement?', 'How soon must a lost laptop be reported?'],
+      why: why([P('hb', 4, 'Every new employee serves a probation period of six months from the start date.', true), P('hb', 5, 'If probation is extended, HR confirms the new end date and the reasons in writing.', true), P('hb', 3, 'The standard week is forty hours, Monday to Friday.', false, 'About working hours.'), P('va', 7, 'This agreement runs for an initial term of twenty-four months.', false, 'A contract term, not employee probation.')],
+        [{ claim: 'Probation can be extended a second time if HR approves.', reason: 'Page 4 allows one extension only.' }]) };
+  }
+  if (/probation/.test(s) && /review/.test(s)) {
+    if (!has('hb')) return refuse();
+    return { kind: 'supported', text: [{ t: 'Your manager holds a review at the end of month three and again before probation ends.', c: [1] }],
+      sources: [{ n: 1, doc: 'hb', page: 4, hl: [], quote: 'Your manager holds a review at the end of month three and again before the probation period ends.' }], follow: ['How long is the probation period?', 'What happens if probation is extended?'],
+      why: why([P('hb', 4, 'Your manager holds a review at the end of month three and again before the probation period ends.', true), P('hb', 5, 'Once probation is complete you receive written confirmation.', false, 'Does not mention reviews.')]) };
+  }
+  if (/probation/.test(s) && /extended/.test(s)) {
+    if (!has('hb')) return refuse();
+    return { kind: 'supported', text: [{ t: 'HR confirms the new end date and the reasons in writing.', c: [1] }],
+      sources: [{ n: 1, doc: 'hb', page: 5, hl: ['conf'], quote: 'If probation is extended, HR confirms the new end date and the reasons in writing.' }], follow: ['How long is the probation period?', 'When are probation reviews held?'],
+      why: why([P('hb', 5, 'If probation is extended, HR confirms the new end date and the reasons in writing.', true)]) };
+  }
+  if (/(vendor|supplier|agreement|contract)/.test(s) && /(notice|terminat|cancel|\bend(ing)?\b)/.test(s) && !/(lease|nda|employ|breach)/.test(s)) {
+    if (!has('va')) return refuse();
+    return { kind: 'supported',
+      text: [{ t: 'Either party can end the agreement by giving 60 days’ written notice.', c: [1] }, { t: 'The notice must be delivered by hand, recorded post or email to the address in Schedule 1.', c: [2] }],
+      sources: [{ n: 1, doc: 'va', page: 7, hl: ['notice'], quote: 'Either party may terminate this agreement by giving sixty (60) days’ written notice to the other party.' }, { n: 2, doc: 'va', page: 8, hl: ['form'], quote: 'Notices under this agreement must be in writing and delivered by hand, recorded post or email.' }],
+      follow: ['What happens if one side breaches the vendor agreement?', 'How long is the probation period?', 'What were Berlin sales in Q3?'],
+      why: why([P('va', 7, 'Either party may terminate this agreement by giving sixty (60) days’ written notice.', true), P('va', 8, 'Notices must be in writing and delivered by hand, recorded post or email.', true), P('va', 6, 'Payment is due within thirty (30) days of a valid invoice.', false, 'A payment term, not a notice period.'), P('hb', 4, 'During probation either side may end employment with two weeks’ notice.', false, 'Employment notice, not this agreement.')],
+        [{ claim: 'The notice period is 30 days.', reason: 'The only 30-day term found is for invoice payment (p. 6), not termination.' }]) };
+  }
+  if (/(vendor|supplier|agreement|contract)/.test(s) && /breach/.test(s)) {
+    if (!has('va')) return refuse();
+    return { kind: 'supported', text: [{ t: 'The other party may terminate immediately if a material breach is not remedied within thirty days of being told in writing.', c: [1] }],
+      sources: [{ n: 1, doc: 'va', page: 7, hl: [], quote: 'Either party may terminate immediately if the other commits a material breach and does not remedy it within thirty days.' }], follow: ['How much notice do we need to end the vendor agreement?'],
+      why: why([P('va', 7, 'Either party may terminate immediately if the other commits a material breach.', true), P('va', 6, 'Disputed amounts must be raised in writing before the due date.', false, 'About invoices.')]) };
+  }
+  if (/(laptop|phone|device)/.test(s) && /(lost|lose|stolen|missing|report)/.test(s)) {
+    if (!has('sp')) return refuse();
+    return { kind: 'supported',
+      text: [{ t: 'Report a lost or stolen laptop to IT within one hour of noticing.', c: [1] }, { t: 'IT then locks and wipes the device remotely, and passwords for affected accounts are reset the same day.', c: [1, 2] }],
+      sources: [{ n: 1, doc: 'sp', page: 2, hl: ['report', 'wipe'], quote: 'If a company laptop or phone is lost or stolen, report it to IT within one hour of noticing.' }, { n: 2, doc: 'sp', page: 3, hl: ['reset'], quote: 'Passwords for affected accounts are reset the same day.' }],
+      follow: ['How long is the probation period?', 'What were Berlin sales in Q3?'],
+      why: why([P('sp', 2, 'Report it to IT within one hour of noticing.', true), P('sp', 3, 'Passwords for affected accounts are reset the same day.', true), P('sp', 1, 'This policy applies to everyone who uses company devices.', false, 'Scope only.')],
+        [{ claim: 'You must also file a police report.', reason: 'No passage mentions the police.' }]) };
+  }
+  const table = PAGES.sx[1].table;
+  const city = table.rows.findIndex((r) => s.includes(r[0].toLowerCase()));
+  const emea = /emea/.test(s) && !/(q4|fourth|2025|2027|forecast|profit|margin)/.test(s);
+  if ((emea || (city >= 0 && /(sales|revenue|\bq[1-4]\b|quarter)/.test(s))) && !/(q4|fourth|2025|2027|forecast|profit|margin)/.test(s)) {
+    if (!has('sx')) return refuse();
+    const q = /\bq([123])\b/.exec(s);
+    const text = [], hl = [], calc = [];
+    let quote = '';
+    if (city >= 0) {
+      const row = table.rows[city];
+      text.push({ t: q ? `${row[0]} recorded ${row[+q[1]]} in sales in Q${q[1]} 2026.` : `${row[0]} recorded ${row[1]} in Q1, ${row[2]} in Q2 and ${row[3]} in Q3 2026.`, c: [1] });
+      hl.push(...(q ? [city + ':' + q[1]] : [city + ':1', city + ':2', city + ':3']));
+      quote = `EMEA sheet, row ${row[0]}: ${q ? `Q${q[1]} = ${row[+q[1]]}` : `Q1 ${row[1]}, Q2 ${row[2]}, Q3 ${row[3]}`}`;
+    }
+    if (emea) {
+      const totals = [1, 2, 3].map((c) => table.rows.reduce((n, r) => n + num(r[c]), 0));
+      const all = totals.reduce((a, b) => a + b, 0);
+      totals.forEach((t, i) => calc.push({ label: `Q${i + 1} 2026`, expr: table.rows.map((r) => r[i + 1]).join(' + '), result: fmt(t) }));
+      calc.push({ label: 'EMEA, Q1 to Q3', expr: totals.map(fmt).join(' + '), result: fmt(all), total: true });
+      text.push({ t: `Across EMEA, sales for Q1 to Q3 2026 total ${fmt(all)}.`, c: [1] });
+      table.rows.forEach((r, i) => [1, 2, 3].forEach((c) => hl.push(i + ':' + c)));
+      quote = quote || 'EMEA sheet, four city rows for Q1, Q2 and Q3';
+    }
+    return { kind: 'supported', text,
+      sources: [{ n: 1, doc: 'sx', page: 1, hl, quote }],
+      follow: emea ? ['What were London sales in Q3?', 'How much notice do we need to end the vendor agreement?'] : ['What is the EMEA total so far in 2026?', 'What were London sales in Q3?'],
+      why: why([P('sx', 1, 'EMEA by quarter: Berlin 41,900 · 45,350 · 48,200; London 38,400 · 39,100 · 40,750; Paris and Madrid rows.', true), P('sx', 3, 'Figures are in EUR. Q3 figures are final as of 5 October.', false, 'Confirms the currency; not needed for the figure.'), P('sx', 2, 'Monthly orders and returns for July to September.', false, 'Counts of orders, not sales.')],
+        [{ claim: 'EMEA is on track to pass 560,000 for the full year.', reason: 'A forecast. No cell or note states one.' }], calc) };
+  }
+  const near = [P('hb', 4, 'Every new employee serves a probation period of six months.', false, 'Does not answer this question.'), P('va', 7, 'Either party may terminate this agreement by giving sixty (60) days’ written notice.', false, 'Does not answer this question.'), P('sp', 2, 'Report a lost or stolen device to IT within one hour.', false, 'Does not answer this question.')];
+  return refuse(near);
+}
+const PHASES = { searching: 'Searching your documents', drafting: 'Drafting from the passages found', verifying: 'Checking every claim against its source' };
+const answerPlain = (a) => (a.kind === 'supported' ? a.text.map((b) => b.t).join(' ') : 'I couldn’t find that in your documents, so I won’t guess.');
+
+/* ---------- state ---------- */
+let turnSeq = 0;
+const mkTurn = (q, avail) => ({ id: 't' + ++turnSeq, q, a: answerFor(q, avail), state: 'done', shown: 1e9, fb: 0 });
+const ALL = ['hb', 'va', 'sx', 'sp'];
+const S = {
+  docs: DOCS0.map((d) => ({ ...d, versions: d.versions.map((v) => ({ ...v })) })),
+  threads: null,
+  thread: 'main', scopeOff: new Set(), busy: null, banner: null, why: null,
+  focus: { turn: null, n: 1, doc: 'hb', page: 4 },
+  lib: { q: '', type: 'all', status: 'all', sel: new Set(), open: 'hb', insp: false },
+  singleKeys: true,
+  uploadSel: 'u2', uploadInsp: false,
+  uploads: [
+    { id: 'u1', name: 'Travel Policy.pdf', size: '320 KB', stage: 'uploading', pct: 62 },
+    { id: 'u2', name: 'Office Lease.pdf', size: '2.4 MB', stage: 'reading', page: 14, of: 31, doc: 'ol' },
+    { id: 'u3', name: 'Board Pack Q4.pdf', size: '8.4 MB', stage: 'failed', failStep: 0, retry: true, reason: 'The connection dropped at 38%. Nothing partial was kept.' },
+    { id: 'u4', name: 'Supplier NDA (signed).pdf', size: '640 KB', stage: 'failed', failStep: 3, doc: 'nd', reason: 'This PDF is password-protected, so it can’t be read. Remove the password, then upload it again.' },
+    { id: 'u5', name: 'Security Policy.pdf', size: '238 KB', stage: 'duplicate', doc: 'sp' },
+    { id: 'u6', name: 'Employee Handbook.docx', size: '412 KB', stage: 'ready', of: 24, replaces: 1, doc: 'hb' },
+  ],
+  account: { name: 'Alex Rivera', email: 'alex.rivera@northwind.example', twofa: true, codes: 8, devices: [{ id: 'd1', name: 'Chrome on Windows', where: 'Berlin, Germany', seen: 'Active now', current: true, icon: 'laptop' }, { id: 'd2', name: 'Safari on iPhone', where: 'Berlin, Germany', seen: '2 hours ago', icon: 'phone' }, { id: 'd3', name: 'Firefox on macOS', where: 'Hamburg, Germany', seen: '6 days ago', icon: 'laptop' }] },
+  activity: [
+    { t: 'Signed in on Chrome, Windows', w: 'Today 10:38', i: 'laptop' },
+    { t: 'Employee Handbook.docx replaced with version 2', w: '9 Dec', i: 'upload' },
+    { t: 'Vendor Agreement.pdf downloaded', w: '5 Dec', i: 'download' },
+    { t: 'Old draft.docx deleted, files erased', w: '3 Dec', i: 'trash' },
+    { t: 'Conversation exported', w: '28 Nov', i: 'download' },
+    { t: 'Two-factor sign-in turned on', w: '21 Nov', i: 'shield' },
+    { t: 'Password changed', w: '21 Nov', i: 'key' },
+  ],
+};
+S.threads = {
+  main: { title: 'Probation and vendor notice', when: 'Today', turns: [mkTurn('How long is the probation period, and can it be extended?', ALL), mkTurn('How much notice do we need to end the vendor agreement?', ALL)] },
+  leave: { title: 'Parental leave', when: 'Today', turns: [mkTurn('What is our parental leave policy?', ALL)] },
+  berlin: { title: 'Berlin Q3 and EMEA total', when: 'Yesterday', turns: [mkTurn('What were Berlin sales in Q3, and what is the EMEA total for 2026 so far?', ALL)] },
+  laptop: { title: 'Reporting a lost laptop', when: 'Previous 7 days', turns: [mkTurn('How soon must a lost laptop be reported?', ALL)] },
+};
+S.why = S.threads.berlin.turns[0].id;
+
+const thread = () => S.threads[S.thread] || S.threads.main;
+const readyDocs = () => S.docs.filter((d) => d.status === 'ready');
+const scopeIds = () => readyDocs().map((d) => d.id).filter((id) => !S.scopeOff.has(id));
+const docById = (id) => S.docs.find((d) => d.id === id);
+const docIcon = (d) => (d.kind === 'sheet' ? 'sheet' : d.kind === 'word' ? 'text' : 'file');
+const scopeLabel = () => { const all = readyDocs().length, on = scopeIds().length; return on === all ? `All documents (${all})` : `${on} of ${all} documents`; };
+/** An answer is withdrawn when something it cited has been deleted. */
+const redacted = (turn) => turn.a.sources.some((s) => !docById(s.doc));
+const findTurn = (id) => { for (const t of Object.values(S.threads)) { const f = t.turns.find((x) => x.id === id); if (f) return f; } return null; };
+const threadOf = (turnId) => (Object.entries(S.threads).find(([, th]) => th.turns.some((t) => t.id === turnId)) || [])[0];
+
+const HOOK = { render() {}, turnAdded() {}, turnUpdated() {}, libraryChanged() {}, uploadsChanged() {}, uploadProgress() {}, askFrom() {}, threadCreated() {} };
+
+function say(msg) { const el = $('#sr-live'); if (el) { el.textContent = ''; setTimeout(() => (el.textContent = msg), 30); } }
+const stamp = () => 'Today ' + new Date().toTimeString().slice(0, 5);
+const logActivity = (t, i) => S.activity.unshift({ t, w: stamp(), i });
+
+/* ---------- asking ---------- */
+function ask(question) {
+  const q = question.trim().slice(0, 500);
+  if (!q || S.busy || S.banner) return false;
+  let th = thread();
+  if (S.thread === 'new') { const id = 'c' + Date.now(); S.threads = { [id]: { title: q.length > 42 ? q.slice(0, 40) + '…' : q, when: 'Today', turns: [] }, ...S.threads }; delete S.threads.new; S.thread = id; th = S.threads[id]; HOOK.threadCreated(); }
+  const turn = { id: 't' + ++turnSeq, q, a: answerFor(q, scopeIds()), state: 'searching', shown: 0, fb: 0 };
+  th.turns.push(turn);
+  HOOK.turnAdded(turn);
+  say(PHASES.searching);
+  const words = turn.a.text.reduce((n, b) => n + b.t.split(' ').length, 0);
+  const timers = [];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const finish = () => { turn.state = 'done'; turn.shown = 1e9; S.busy = null; HOOK.turnUpdated(turn, 'state'); say((turn.a.kind === 'supported' ? 'Answer verified. ' : 'Not found. ') + answerPlain(turn.a)); };
+  S.busy = { turn, stop() { timers.forEach(clearTimeout); clearInterval(this.iv); turn.state = 'stopped'; S.busy = null; HOOK.turnUpdated(turn, 'state'); say('Stopped.'); }, iv: 0 };
+  later(650, () => {
+    if (turn.a.kind !== 'supported') { turn.state = 'verifying'; HOOK.turnUpdated(turn, 'state'); later(700, finish); return; }
+    turn.state = 'drafting'; turn.shown = reduced() ? words : 0; HOOK.turnUpdated(turn, 'state');
+    const busy = S.busy;
+    busy.iv = setInterval(() => {
+      turn.shown += 2;
+      if (turn.shown >= words) { clearInterval(busy.iv); turn.state = 'verifying'; HOOK.turnUpdated(turn, 'state'); later(700, finish); }
+      else HOOK.turnUpdated(turn, 'text');
+    }, 70);
+  });
+  return true;
+}
+
+/** Answer body with numbered citations. While drafting, citations are not yet clickable. */
+function answerHTML(turn) {
+  let left = turn.state === 'done' ? 1e9 : turn.shown;
+  const out = [];
+  for (const b of turn.a.text) {
+    if (left <= 0) break;
+    const words = b.t.split(' ');
+    const part = words.slice(0, left).join(' ');
+    left -= words.length;
+    const cites = left >= 0 ? b.c.map((n) => { const s = turn.a.sources[n - 1]; const d = docById(s.doc); return turn.state === 'done'
+      ? `<button type="button" class="cite" data-act="cite" data-turn="${turn.id}" data-n="${n}" aria-label="Source ${n}: ${esc(d.name)}, ${pageLabel(s.doc, s.page)}" title="${esc(d.name)}, ${pageLabel(s.doc, s.page)}">${n}</button>`
+      : `<span class="cite is-draft" aria-hidden="true">${n}</span>`; }).join('') : '';
+    out.push(`<span class="claim">${esc(part)}${cites}</span>`);
+  }
+  return out.join(' ');
+}
+/** Make sure the source view has something to show, e.g. when #source is opened directly. */
+function ensureFocus() {
+  let turn = S.focus.turn && findTurn(S.focus.turn);
+  if (!turn || redacted(turn) || !thread().turns.includes(turn)) turn = thread().turns.find((t) => t.a.sources.length && !redacted(t)) || Object.values(S.threads).flatMap((t) => t.turns).find((t) => t.a.sources.length && !redacted(t));
+  if (!turn) return null;
+  if (S.focus.turn !== turn.id) { const s = turn.a.sources[0]; S.focus = { turn: turn.id, n: 1, doc: s.doc, page: s.page }; }
+  return turn;
+}
+const focusHl = (turn) => { const src = turn.a.sources.find((s) => s.doc === S.focus.doc && s.page === S.focus.page && s.n === S.focus.n) || turn.a.sources.find((s) => s.doc === S.focus.doc && s.page === S.focus.page); return src ? src.hl : []; };
+
+/* ---------- library ---------- */
+const STATUS = { ready: 'Ready', processing: 'Reading', failed: 'Failed' };
+const docText = (id) => Object.entries(PAGES[id] || {}).flatMap(([p, pg]) => (pg.table ? [{ p: +p, t: [pg.table.cols.join(' '), ...pg.table.rows.map((r) => r.join(' · '))].join('. ') }] : pg.lines.map(([, t]) => ({ p: +p, t }))));
+/** Matches in names and inside contents. */
+function libraryRows() {
+  const q = S.lib.q.trim().toLowerCase();
+  return S.docs.filter((d) => (S.lib.type === 'all' || d.kind === S.lib.type) && (S.lib.status === 'all' || d.status === S.lib.status)).map((d) => {
+    if (!q) return { d };
+    const name = d.name.toLowerCase().includes(q);
+    const hit = q.length > 1 && d.status === 'ready' ? docText(d.id).find((l) => l.t.toLowerCase().includes(q)) : null;
+    if (!name && !hit) return null;
+    let snippet = '';
+    if (hit) { const i = hit.t.toLowerCase().indexOf(q); const a = Math.max(0, i - 36), b = Math.min(hit.t.length, i + q.length + 48); snippet = `<span class="snip-page">${pageLabel(d.id, hit.p)}</span> ${a ? '…' : ''}${esc(hit.t.slice(a, i))}<mark class="hl">${esc(hit.t.slice(i, i + q.length))}</mark>${esc(hit.t.slice(i + q.length, b))}${b < hit.t.length ? '…' : ''}`; }
+    return { d, snippet, hit };
+  }).filter(Boolean);
+}
+function removeDocs(ids) {
+  const docs = ids.map(docById).filter(Boolean);
+  S.docs = S.docs.filter((d) => !ids.includes(d.id)); ids.forEach((i) => S.lib.sel.delete(i));
+  S.uploads = S.uploads.filter((u) => !ids.includes(u.doc));
+  docs.forEach((d) => logActivity(`${d.name} deleted, files erased`, 'trash'));
+  if (!docById(S.lib.open)) S.lib.open = S.docs[0] && S.docs[0].id;
+}
+
+/* ---------- uploads ---------- */
+const uploadUnit = (u) => (/\.(xlsx|csv)$/i.test(u.name) ? 'sheet' : 'page');
+const uploadMeta = (u) => {
+  if (u.stage === 'uploading') return `Uploading to private storage · ${u.pct}% of ${u.size}`;
+  if (u.stage === 'reading') return `Reading ${uploadUnit(u)} ${u.page} of ${u.of}`;
+  if (u.stage === 'indexing') return 'Indexing for search';
+  if (u.stage === 'ready') return `${plural(u.of, uploadUnit(u))}${u.replaces ? ` · replaced version ${u.replaces}, answers now use version ${u.replaces + 1} only` : ' · ready to ask'}`;
+  if (u.stage === 'duplicate') { const d = u.doc && docById(u.doc); return d ? `You already uploaded this file. It matches version ${d.v} from ${d.updated}, so nothing changed.` : 'You already uploaded this file, so nothing changed.'; }
+  return u.reason;
+};
+const uploadPct = (u) => (u.stage === 'uploading' ? u.pct : u.stage === 'reading' ? Math.round((u.page / u.of) * 100) : 100);
+const uploadActive = (u) => u.stage === 'uploading' || u.stage === 'reading' || u.stage === 'indexing';
+const uploadGroups = () => [['In progress', S.uploads.filter(uploadActive)], ['Needs attention', S.uploads.filter((u) => u.stage === 'failed' || u.stage === 'duplicate')], ['Finished', S.uploads.filter((u) => u.stage === 'ready')]].filter(([, l]) => l.length);
+const uploadSummary = () => { const a = S.uploads.filter(uploadActive).length, f = S.uploads.filter((u) => u.stage === 'failed').length; return S.uploads.length ? `${a} in progress · ${f} failed` : 'Nothing uploading'; };
+const STEPS = ['Uploaded to private storage', 'File type and checksum verified', 'Sealed as an immutable copy', 'Pages read', 'Indexed for search', 'Ready to ask'];
+function uploadSteps(u) {
+  const at = u.stage === 'uploading' ? 0 : u.stage === 'reading' ? 3 : u.stage === 'indexing' ? 4 : u.stage === 'ready' ? 6 : u.stage === 'duplicate' ? 1 : u.failStep;
+  return STEPS.map((label, i) => {
+    let state = i < at ? 'done' : i === at ? 'now' : 'todo', detail = '';
+    if (u.stage === 'failed' && i === at) { state = 'fail'; detail = u.retry ? 'Connection lost at 38%' : i === 3 ? 'Password-protected' : 'Not accepted'; }
+    else if (u.stage === 'duplicate') { if (i === 1) { state = 'done'; detail = 'Identical to a file you have'; } else if (i > 1) { state = 'skipped'; detail = i === 2 ? 'Not needed' : ''; } }
+    else if (state === 'now') detail = u.stage === 'uploading' ? `${u.pct}% of ${u.size}` : u.stage === 'reading' ? `${uploadUnit(u) === 'sheet' ? 'Sheet' : 'Page'} ${u.page} of ${u.of}` : 'Writing the search index';
+    return { label, state, detail };
+  });
+}
+const uploadKind = (name) => { const x = (name.split('.').pop() || '').toLowerCase(); return /xlsx|csv/.test(x) ? ['sheet', 'Spreadsheet'] : /docx/.test(x) ? ['word', 'Word'] : x === 'pdf' ? ['pdf', 'PDF'] : ['other', 'Other']; };
+function addFiles(files) {
+  const list = Array.from(files || []); if (!list.length) return 0;
+  let dup = 0;
+  for (const f of list) {
+    const size = f.size > 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((f.size || 180000) / 1024))} KB`;
+    const u = { id: 'u' + Date.now() + Math.random().toString(36).slice(2, 6), name: f.name || 'Pasted file.png', size, stage: 'uploading', pct: 4 };
+    const same = S.docs.find((d) => d.name === u.name && d.status === 'ready');
+    if (!/\.(pdf|docx|pptx|xlsx|csv|txt|md|html?|png|jpe?g)$/i.test(u.name)) { u.stage = 'failed'; u.failStep = 1; u.reason = 'This file type isn’t supported. Try PDF, Word, Excel, text or an image.'; }
+    else if (f.size > 25 * 1048576) { u.stage = 'failed'; u.failStep = 0; u.reason = 'This file is larger than the 25 MB limit.'; }
+    else if (same) { u.stage = 'duplicate'; u.doc = same.id; dup++; }
+    S.uploads.unshift(u); S.uploadSel = u.id;
+  }
+  say(dup ? 'You already uploaded this file.' : `${plural(list.length, 'file')} added to uploads`);
+  return dup;
+}
+function tickUploads() {
+  let regroup = false, moved = false;
+  for (const u of S.uploads) {
+    if (u.stage === 'uploading') { u.pct = Math.min(100, u.pct + 2); moved = true; if (u.pct >= 100) { u.stage = 'reading'; u.page = 1; u.of = u.of || 8; } }
+    else if (u.stage === 'reading') {
+      moved = true;
+      if (u.page >= u.of) u.stage = 'indexing'; else u.page += 1;
+      const d = u.doc && docById(u.doc); if (d && d.status === 'processing') d.note = `Reading page ${u.page} of ${u.of}`;
+    } else if (u.stage === 'indexing') {
+      u.stage = 'ready'; regroup = true; say(`${u.name} is ready`);
+      const ex = S.docs.find((d) => d.name === u.name);
+      if (ex) { if (ex.status === 'ready') { u.replaces = ex.v; ex.v += 1; ex.versions.unshift({ v: ex.v, date: 'Today' }); } ex.status = 'ready'; ex.updated = 'Today'; ex.pages = u.of; u.doc = ex.id; delete ex.note; }
+      else { const [kind, type] = uploadKind(u.name); S.docs.unshift({ id: u.id, name: u.name, kind, type, ext: (u.name.split('.').pop() || '').toUpperCase(), unit: kind === 'sheet' ? 'sheet' : 'page', pages: u.of, size: u.size, v: 1, updated: 'Today', status: 'ready', openPage: 1, versions: [{ v: 1, date: 'Today' }] }); u.doc = u.id; }
+      logActivity(`${u.name} ${u.replaces ? 'replaced with a new version' : 'uploaded'}`, 'upload');
+    }
+  }
+  if (regroup) { HOOK.libraryChanged(); HOOK.uploadsChanged(); }
+  else if (moved) HOOK.uploadProgress();
+}
+setInterval(() => { if (/^#(upload|documents)$/.test(location.hash) && !S.banner) tickUploads(); }, 2000);
+
+/* ---------- downloads and export (mock content, real download) ---------- */
+function saveFile(name, text, type) { const url = URL.createObjectURL(new Blob([text], { type })); const l = document.createElement('a'); l.href = url; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
+function downloadOriginal(id) {
+  const d = docById(id); if (!d) return '';
+  const body = docText(id).map((l) => `[${pageLabel(id, l.p)}] ${l.t}`).join('\n') || '(no sample text)';
+  saveFile(`${d.name}.prototype.txt`, `Prototype stand-in for ${d.name}, version ${d.v}.\nThe product returns your original file, unchanged.\n\n${body}\n`, 'text/plain');
+  logActivity(`${d.name} downloaded`, 'download');
+  return d.name;
+}
+const slug = (s) => s.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'conversation';
+function exportThread(id) {
+  const t = S.threads[id]; if (!t) return;
+  const md = [`# ${t.title}`, '', ...t.turns.flatMap((x) => [`## ${x.q}`, '', redacted(x) ? '_Answer removed: a cited document was deleted._' : answerPlain(x.a), '', ...(redacted(x) ? [] : x.a.sources.map((s) => `- [${s.n}] ${docById(s.doc).name}, ${pageLabel(s.doc, s.page)}: "${s.quote}"`)), ''])].join('\n');
+  saveFile(`${slug(t.title)}.md`, md, 'text/markdown');
+  logActivity('Conversation exported', 'download');
+}
+function exportAll() {
+  const data = { exportedAt: new Date().toISOString(), account: S.account.email, documents: S.docs.map(({ name, v, status }) => ({ name, version: v, status })), conversations: Object.values(S.threads).map((t) => ({ title: t.title, turns: t.turns.map((x) => ({ question: x.q, answer: answerPlain(x.a), sources: x.a.sources.map((s) => ({ document: (docById(s.doc) || {}).name, page: s.page })) })) })) };
+  saveFile('virallens-export.json', JSON.stringify(data, null, 2), 'application/json');
+  logActivity('All data exported', 'download');
+}
+const fakeQR = () => { let c = ''; const N = 25; const finder = (x, y) => (x < 7 && y < 7) || (x > N - 8 && y < 7) || (x < 7 && y > N - 8); let seed = 7; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { seed = (seed * 75 + 74) % 65537; if (!finder(x, y) && seed % 2) c += `M${x} ${y}h1v1h-1z`; } for (const [x, y] of [[0, 0], [N - 7, 0], [0, N - 7]]) c += `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`; return `<svg class="qr" viewBox="-2 -2 ${N + 4} ${N + 4}" role="img" aria-label="Sample QR code for an authenticator app"><rect x="-2" y="-2" width="${N + 4}" height="${N + 4}" fill="#fff"/><path d="${c}" fill="#111" fill-rule="evenodd"/></svg>`; };
+const RECOVERY = ['7KQ2-M9XD', 'P4RT-6HWN', '3VZL-8CJF', 'Y5BN-1QGS', 'H8DM-4TKP', '2WXC-7LRA', 'N6JF-9VEY', 'R1SG-5BZH', 'T9LA-3MQD', 'C4PY-2NXK'];
+
+/* ---------- theme ---------- */
+const THEME_KEY = 'vl5-theme';
+const mql = window.matchMedia('(prefers-color-scheme: dark)');
+const themePref = () => { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return S.themeMem || 'system'; } };
+function applyTheme() { const p = themePref(); document.documentElement.dataset.theme = p === 'system' ? (mql.matches ? 'dark' : 'light') : p; }
+function setTheme(p) { S.themeMem = p; try { p === 'system' ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, p); } catch {} applyTheme(); $$('input[name="theme"]').forEach((r) => (r.checked = r.value === p)); }
+mql.addEventListener('change', applyTheme);
+
+/* ---------- connection and session banners ---------- */
+const BANNERS = {
+  offline: { title: 'You’re offline', text: 'You can read what is already open. Asking and uploading resume when you reconnect.', action: 'Try again', act: 'banner-retry', icon: 'offline' },
+  expired: { title: 'Your session expired', text: 'Sign in again to continue. Your draft question is kept.', action: 'Sign in', act: 'signout', icon: 'lock' },
+};
+
+/* ---------- keyboard shortcuts ---------- */
+const SHORTCUTS = [
+  ['Ask', [['/', 'Go to the question box'], ['Enter', 'Send the question'], ['Shift + Enter', 'New line'], ['N', 'New chat'], ['1 to 9', 'Open that source'], ['W', 'Why this answer']]],
+  ['Go to', [['G then C', 'Chat'], ['G then D', 'Documents'], ['G then U', 'Uploads'], ['G then S', 'Security']]],
+  ['Anywhere', [['U', 'Choose files to upload'], ['Ctrl + V', 'Upload a copied file'], ['Esc', 'Close a panel or dialog'], ['?', 'Show this list']]],
+];
+let gPending = 0;
+/** Single-key shortcuts never fire while typing, and can be switched off (WCAG 2.1.4). */
+function handleShortcut(e, h) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.target.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]')) return false;
+  if (/^#(signin|signup)$/.test(location.hash) || !location.hash) return false;
+  const k = e.key.toLowerCase();
+  if (e.key === '?') { h.help(); return true; }
+  if (!S.singleKeys) return false;
+  if (gPending && Date.now() - gPending < 1200) { gPending = 0; const to = { c: 'chat', d: 'documents', u: 'upload', s: 'settings' }[k]; if (to) { h.go(to); return true; } }
+  if (k === 'g') { gPending = Date.now(); return true; }
+  if (k === '/') { h.ask(); return true; }
+  if (k === 'n') { h.newChat(); return true; }
+  if (k === 'u') { h.pick(); return true; }
+  if (k === 'w') { h.why(); return true; }
+  if (/^[1-9]$/.test(k)) { h.source(+k); return true; }
+  return false;
+}
+
+/* ============================================================
+   Material 3: navigation rail / bar, top app bar, list-detail
+   panes, side sheets, FAB, dialogs, snackbars.
+   ============================================================ */
+const root = () => $('#app');
+const ui = { opener: null, pendingVersion: null, sort: { by: null, dir: 'ascending' } };
+
+/* ---------- snackbar ---------- */
+function snack(msg, action, fn) {
+  const box = $('#snacks'); if (!box) return;
+  box.innerHTML = '';
+  const t = document.createElement('div'); t.className = 'snack'; t.innerHTML = `<span>${esc(msg)}</span>${action ? `<button type="button" class="btn text state">${action}</button>` : ''}`;
+  if (action) t.querySelector('button').addEventListener('click', () => { t.remove(); fn(); });
+  box.appendChild(t);
+  let timer = setTimeout(() => t.remove(), action ? 7000 : 4000);
+  t.addEventListener('focusin', () => clearTimeout(timer));
+  t.addEventListener('focusout', () => (timer = setTimeout(() => t.remove(), 4000)));
+}
+
+/* ---------- form fields and dialogs ---------- */
+const field = (id, label, type, autocomplete, extra = '', value = '', support = '') => `<div class="tf"><input id="${id}" type="${type}" autocomplete="${autocomplete}" placeholder=" " ${extra} value="${esc(value)}" aria-describedby="${id}-msg"><label for="${id}">${label}</label></div><p class="support" id="${id}-msg">${support}</p>`;
+const pwField = (id, label, autocomplete, support = '') => `<div class="tf trail"><input id="${id}" type="password" autocomplete="${autocomplete}" placeholder=" " spellcheck="false" aria-describedby="${id}-msg"><label for="${id}">${label}</label><button type="button" class="ib state" data-act="eye" data-for="${id}" aria-label="Show password" aria-pressed="false">${icon('eye')}</button></div><p class="support" id="${id}-msg">${support}</p>`;
+function fieldError(id, msg) {
+  const el = document.getElementById(id), m = document.getElementById(id + '-msg');
+  if (!el || !m) return !msg;
+  if (msg) { el.setAttribute('aria-invalid', 'true'); m.textContent = msg; m.classList.add('is-error'); }
+  else { el.removeAttribute('aria-invalid'); if (m.classList.contains('is-error')) m.textContent = ''; m.classList.remove('is-error'); }
+  return !msg;
+}
+function dialog({ title, body = '', fields = '', ok, danger, cancel = 'Cancel', check, hero, wide }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog'); dlg.className = 'dlg' + (wide ? ' wide' : ''); dlg.setAttribute('aria-labelledby', 'dlg-title');
+    dlg.innerHTML = `<form method="dialog" novalidate>${hero ? icon(hero, 24, 'hero-ic') : ''}<h2 id="dlg-title">${title}</h2>${body ? `<div class="dlg-body">${body}</div>` : ''}${fields}<div class="dlg-actions"><button type="button" class="btn text state" data-dlg="cancel">${cancel}</button>${ok ? `<button type="submit" class="btn text state ${danger ? 'danger' : ''}">${ok}</button>` : ''}</div></form>`;
+    document.body.appendChild(dlg);
+    let result = false;
+    dlg.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); if (check && !check(dlg)) return; result = { value: $('input[type="text"]', dlg)?.value }; dlg.close(); });
+    dlg.querySelector('[data-dlg="cancel"]').addEventListener('click', () => dlg.close());
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(result); });
+    dlg.showModal();
+    (dlg.querySelector('input:not([type="checkbox"])') || dlg.querySelector('[data-dlg="cancel"]')).focus();
+  });
+}
+async function deleteDocs(ids) {
+  const docs = ids.map(docById).filter(Boolean); if (!docs.length) return;
+  const one = docs.length === 1;
+  const ok = await dialog({ hero: 'trash', danger: true, ok: 'Delete',
+    title: one ? `Delete “${esc(docs[0].name)}”?` : `Delete ${docs.length} documents?`,
+    body: `${one ? '' : `<ul class="dlg-list">${docs.map((d) => `<li>${fileIcon(d)}<span>${esc(d.name)}</span></li>`).join('')}</ul>`}<p>${one ? 'The file, its text and every version are erased. Answers that cited it are removed.' : 'The files, their text and every version are erased. Answers that cited them are removed.'} <strong>This can’t be undone.</strong></p>` });
+  if (!ok) return;
+  removeDocs(ids); S.lib.insp = false;
+  HOOK.libraryChanged();
+  snack(one ? 'Document deleted' : `${docs.length} documents deleted`);
+  $('#page-title')?.focus();
+}
+function helpDialog() {
+  if ($('dialog[open]')) return;
+  const group = ([h, list]) => `<div><h3>${h}</h3><ul>${list.map(([k, v]) => `<li><span>${v}</span><kbd>${k}</kbd></li>`).join('')}</ul></div>`;
+  dialog({ title: 'Keyboard shortcuts', wide: true, cancel: 'Close',
+    body: `<div class="keys keys-cols">${group(SHORTCUTS[0])}<div>${group(SHORTCUTS[1])}${group(SHORTCUTS[2])}</div></div>
+      <label class="row-switch">Single-key shortcuts <input type="checkbox" role="switch" class="switch" data-change="single-keys" ${S.singleKeys ? 'checked' : ''}></label>
+      <div class="proto-row"><span>Prototype only, preview a state:</span><button type="button" class="link" data-act="preview-banner" data-v="offline">Offline</button><button type="button" class="link" data-act="preview-banner" data-v="expired">Session expired</button></div>` });
+}
+
+/* ---------- navigation ---------- */
+const SECTION = (r) => (isChatRoute(r) || r === 'home' ? 'chat' : r);
+const destinations = (r) => [['chat', 'Chat', 'chat'], ['documents', 'Documents', 'docs'], ['upload', 'Uploads', 'upload'], ['settings', 'Security', 'shield']].map(([to, label, ic]) => {
+  const on = SECTION(r) === to; const n = to === 'upload' && r !== 'home' ? S.uploads.filter((u) => u.stage === 'failed').length : 0;
+  return `<a class="dest" href="#${to}" ${on ? 'aria-current="page"' : ''}><span class="pill">${icon(on ? ic + 'F' : ic, 24)}${n ? `<span class="badge" aria-hidden="true">${n}</span>` : ''}</span>${label}${n ? `<span class="sr-only">, ${n} failed</span>` : ''}</a>`;
+}).join('');
+const rail = (r) => `<nav class="rail" aria-label="Main"><span class="brandmark">${LOGO}<span class="sr-only">ViralLens</span></span>
+  <div class="fab-slot">${isChatRoute(r) || r === 'home' ? `<button type="button" class="fab state" data-act="new-chat" aria-label="New chat" title="New chat (N)">${icon('newchat', 24)}</button>` : ''}</div>${destinations(r)}</nav>`;
+const navbar = (r) => `<nav class="navbar" aria-label="Main">${destinations(r)}</nav>`;
+const accountMenu = () => `<span class="anchor"><button type="button" class="ib state" data-act="menu" data-menu="acct" aria-label="AR, account menu for ${esc(S.account.name)}" aria-haspopup="true" aria-expanded="false"><span class="avatar" aria-hidden="true">AR</span></button>
+  <div class="menu" data-pop="acct" hidden><p class="head"><b>${esc(S.account.name)}</b><span>${esc(S.account.email)}</span></p><a class="state" href="#settings">${icon('shield')} Security settings</a><button type="button" class="state" data-act="help">${icon('keyboard')} Keyboard shortcuts</button><button type="button" class="state" data-act="signout">${icon('logout')} Sign out</button></div></span>`;
+const convMenu = () => `<span class="anchor"><button type="button" class="ib state" data-act="menu" data-menu="conv" aria-label="Conversation options" title="Conversation options" aria-haspopup="true" aria-expanded="false">${icon('more')}</button>
+  <div class="menu" data-pop="conv" hidden><button type="button" class="state" data-act="rename">${icon('edit')} Rename</button><button type="button" class="state" data-act="export-thread">${icon('download')} Export as Markdown</button></div></span>`;
+const appbar = (title, r) => `<header class="appbar">${isChatRoute(r) ? `<button type="button" class="ib state lead-btn" data-act="list" aria-label="Conversations" aria-expanded="false">${icon('forum')}</button>` : ''}
+  <h1 id="page-title" tabindex="-1">${esc(title)}</h1>
+  ${isChatRoute(r) ? `${convMenu()}<button type="button" class="ib state show-s" data-act="new-chat" aria-label="New chat" title="New chat">${icon('newchat')}</button>` : ''}
+  <button type="button" class="ib state hide-s" data-act="help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">${icon('keyboard')}</button>
+  <button type="button" class="ib state" data-act="theme" aria-label="Switch between light and dark" title="Switch between light and dark"><span class="only-light">${icon('moon')}</span><span class="only-dark">${icon('sun')}</span></button>
+  ${accountMenu()}</header>`;
+const bannerHTML = () => { const b = BANNERS[S.banner]; return b ? `<div class="banner" role="alert">${icon(b.icon, 24)}<div><b>${b.title}</b>${b.text}</div><button type="button" class="btn text state" data-act="${b.act}">${b.action}</button></div>` : ''; };
+const frame = (r, title, panes) => `<div class="app">${rail(r)}<div class="frame">${appbar(title, r)}${bannerHTML()}<div class="panes">${panes}</div></div><button type="button" class="scrim" data-act="scrim" aria-label="Close panel" tabindex="-1"></button>${navbar(r)}</div>`;
+
+/* ---------- chat ---------- */
+const threadList = (empty) => {
+  const groups = {};
+  if (!empty) Object.entries(S.threads).forEach(([id, t]) => { if (id !== 'new') (groups[t.when] ||= []).push([id, t]); });
+  return empty ? '<h2>Conversations</h2><p class="empty">Your questions will be kept here.</p>' : Object.entries(groups).map(([when, list]) => `<h2>${when}</h2><ul>${list.map(([id, t]) => { const last = t.turns[t.turns.length - 1]; const sub = !last ? '' : redacted(last) ? 'Answer removed' : last.a.kind === 'supported' ? last.a.text[0].t : 'Not found in your documents';
+    return `<li><button type="button" class="thread state" data-act="open-thread" data-id="${id}" ${S.thread === id ? 'aria-current="page"' : ''}><b>${esc(t.title)}</b><span>${esc(sub)}</span></button></li>`; }).join('')}</ul>`).join('');
+};
+const listPane = (empty) => `<aside class="listpane" aria-label="Conversations"><div class="drawer-head"><b>Conversations</b><button type="button" class="ib state" data-act="list" aria-label="Close conversations">${icon('close')}</button></div><div class="threads" tabindex="0" role="region" aria-label="Conversation list">${threadList(empty)}</div></aside>`;
+const scopeMenu = () => `<span class="anchor"><button type="button" class="chip state" data-act="menu" data-menu="scope" aria-haspopup="true" aria-expanded="false">${icon('docs', 18)}<span class="scope-label">${scopeLabel()}</span>${icon('down', 18)}</button>
+  <div class="menu up" data-pop="scope" role="group" aria-label="Answer only from these documents" hidden>${readyDocs().map((d) => `<label class="state"><input type="checkbox" class="cb" value="${d.id}" data-change="scope" ${S.scopeOff.has(d.id) ? '' : 'checked'}><span>${esc(d.name)}</span></label>`).join('')}</div></span>`;
+const sendButton = (ready) => (S.busy ? `<button type="button" class="ib filled state send" data-act="stop" aria-label="Stop answering">${icon('stop')}</button>` : `<button type="submit" class="ib filled state send" aria-label="Send question" ${ready && !S.banner ? '' : 'disabled'}>${icon('send')}</button>`);
+const composer = (disabled) => `<div class="composer-wrap"><form class="composer" data-form="ask">
+  <label class="sr-only" for="composer">Ask a question about your documents</label>
+  <textarea id="composer" rows="1" data-input="composer" maxlength="500" placeholder="${S.banner === 'offline' ? 'Reconnect to ask' : S.banner === 'expired' ? 'Sign in again to ask' : disabled ? 'Add a document to start asking' : 'Ask about your documents'}" ${disabled ? 'disabled' : ''}></textarea>
+  <div class="composer-bar"><button type="button" class="ib state" data-act="pick-files" aria-label="Attach files" title="Attach files (U)">${icon('attach')}</button>${disabled ? '' : scopeMenu()}<span class="grow"></span>${sendButton(false)}</div>
+  </form><p class="hint">Answers come only from your files, each with the page it came from.</p></div>`;
+
+const spinner = `<svg class="cp" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/></svg>`;
+const whyButton = (t) => `<button type="button" class="btn tonal state why-btn" data-act="why" data-turn="${t.id}" aria-pressed="${route() === 'why' && S.why === t.id}">${icon('why', 18)} Why this answer</button>`;
+const fileIcon = (d, s = 24) => `<span class="ft ft-${d.kind === 'sheet' ? 'sheet' : d.kind === 'word' ? 'text' : d.kind === 'pdf' ? 'pdf' : 'file'}">${icon(d.kind === 'sheet' ? 'sheet' : d.kind === 'word' ? 'text' : d.kind === 'pdf' ? 'pdf' : 'file', s)}</span>`;
+function turnInner(t) {
+  let a;
+  if (redacted(t)) a = `<p class="verdict bad">${icon('alert', 18)} Answer removed</p><p class="note">A document this answer cited has been deleted, so the answer was removed with it.</p>`;
+  else if (t.state === 'searching') a = `<p class="verdict">${spinner} ${PHASES.searching}</p><div class="lp wait" aria-hidden="true" style="margin-top:12px"><i></i></div>`;
+  else if (t.state === 'drafting' || (t.state === 'verifying' && t.a.kind === 'supported')) a = `<p class="verdict">${spinner} ${PHASES[t.state]}</p><p class="ans draft">${answerHTML(t)}</p>`;
+  else if (t.state === 'verifying') a = `<p class="verdict">${spinner} ${PHASES.verifying}</p>`;
+  else if (t.state === 'stopped') a = `<p class="verdict">${icon('stop', 18)} Stopped</p><p class="note">Nothing unverified was kept. <button type="button" class="link" data-act="suggest" data-q="${esc(t.q)}">Ask again</button></p>`;
+  else if (t.a.kind === 'insufficient') {
+    const scope = scopeIds().map(docById);
+    a = `<div class="card refusal"><div class="verdict">${icon('info', 18)} Not found in your documents</div>
+      <p>I couldn’t find that in your documents, so I won’t guess.</p><p class="sub">No passage below states an answer. If it lives in another file, add it and ask again.</p>
+      <h3>Searched ${plural(scope.length, 'document')}</h3><ul>${scope.map((d) => `<li>${fileIcon(d)}<span>${esc(d.name)}</span><small>${plural(d.pages, d.unit)}</small></li>`).join('')}</ul>
+      <div class="chips"><a class="btn filled state" href="#upload">${icon('upload', 18)} Add a document</a><a class="btn outlined state" href="#documents">${icon('search', 18)} Search text</a>${whyButton(t)}</div></div>`;
+  } else {
+    const active = route() === 'source' && S.focus.turn === t.id;
+    const last = thread().turns[thread().turns.length - 1] === t;
+    a = `<p class="verdict ok">${icon('verified', 18)} Supported by your documents</p><p class="ans">${answerHTML(t)}</p>
+      <ul class="chips srcs" aria-label="Sources">${t.a.sources.map((s) => { const d = docById(s.doc); return `<li><button type="button" class="chip state source" data-act="cite" data-turn="${t.id}" data-n="${s.n}" aria-pressed="${active && S.focus.n === s.n}"><span class="n">${s.n}</span><span class="trunc">${esc(d.name)}</span><small>${pageLabel(s.doc, s.page)} · v${d.v}</small></button></li>`; }).join('')}</ul>
+      <div class="actions"><button type="button" class="ib state" data-act="copy" data-turn="${t.id}" aria-label="Copy answer with sources" title="Copy with sources">${icon('copy', 20)}</button><button type="button" class="ib state" data-act="feedback" data-turn="${t.id}" data-v="1" aria-pressed="${t.fb === 1}" aria-label="Helpful">${icon('like', 20)}</button><button type="button" class="ib state" data-act="feedback" data-turn="${t.id}" data-v="-1" aria-pressed="${t.fb === -1}" aria-label="Wrong or unhelpful">${icon('dislike', 20)}</button>${whyButton(t)}</div>
+      ${last && t.a.follow.length ? `<div class="follow"><h3>Suggested follow-ups</h3><ul class="chips">${t.a.follow.map((q) => `<li><button type="button" class="chip state" data-act="suggest" data-q="${esc(q)}">${icon('follow', 18)}<span>${esc(q)}</span></button></li>`).join('')}</ul></div>` : ''}`;
+  }
+  return `<h2 class="q">${esc(t.q)}</h2><div class="a">${a}</div>`;
+}
+const turnHTML = (t) => `<article class="turn" data-turn="${t.id}">${turnInner(t)}</article>`;
+const SAMPLE_QS = [['How long is the probation period, and can it be extended?', 'Employee Handbook'], ['How much notice do we need to end the vendor agreement?', 'Vendor Agreement'], ['What were Berlin sales in Q3, and what is the EMEA total?', 'Sales 2026'], ['How soon must a lost laptop be reported?', 'Security Policy']];
+const samples = () => `<div class="samples">${SAMPLE_QS.map(([q, d]) => `<button type="button" class="sample state" data-act="suggest" data-q="${q}">${q}<small>${d}</small></button>`).join('')}</div>`;
+const starter = () => `<div class="hero"><h2>What would you like to check?</h2><p>Ask in plain words. If your files don’t say it, you’ll be told that.</p>${samples()}</div>`;
+
+function chatScreen(r) {
+  const t = S.threads[S.thread] || S.threads.main;
+  return frame(r, t.title, `${listPane(false)}<main class="pane" id="main" data-screen="chat" data-thread="${S.thread}" data-banner="${S.banner || ''}">
+    <div class="scroll" id="scroll" tabindex="0" role="region" aria-label="Conversation"><div class="col" id="turns">${t.turns.length ? t.turns.map(turnHTML).join('') : starter()}</div></div>${composer(false)}</main>`);
+}
+const homeScreen = () => frame('home', 'New workspace', `<main class="pane" id="main"><div class="scroll" tabindex="0" role="region" aria-label="Get started"><div class="hero">
+    <h2>Ask your documents</h2><p>Add contracts, policies or spreadsheets. Every answer cites the exact page, and if nothing supports an answer you are told so.</p>
+    <div class="dropcard">${icon('cloud', 40)}<div><b>Drop or paste files anywhere</b><p>PDF, Word, Excel, CSV, text or images, up to 25 MB each. Encrypted as soon as they arrive.</p></div><button type="button" class="btn filled state" data-act="pick-files">Choose files</button></div>
+    <h3>No files to hand? Ask about sample documents</h3>${samples()}</div></div>${composer(true)}</main>`);
+
+/* ---------- side sheets ---------- */
+const sheetClose = `<button type="button" class="ib state sheet-close" data-act="close-panel" id="panel-close" aria-label="Close panel">${icon('close')}</button>`;
+function sourcePanel() {
+  const t = ensureFocus();
+  if (!t) return `<div class="sheet-head"><div><h2>No source</h2></div>${sheetClose}</div><p class="empty">The cited document was deleted.</p>`;
+  const d = docById(S.focus.doc), page = S.focus.page, hl = focusHl(t), total = PAGE_TOTAL[d.id] || d.pages;
+  return `<div class="sheet-head">${fileIcon(d)}<div><h2>${esc(d.name)}</h2><p>Version ${d.v} · current version</p></div><button type="button" class="ib state" data-act="download" data-id="${d.id}" aria-label="Download original" title="Download original">${icon('download')}</button>${sheetClose}</div>
+    <div class="sheet-tools">${t.a.sources.map((s) => `<button type="button" class="chip state" data-act="cite" data-turn="${t.id}" data-n="${s.n}" aria-pressed="${S.focus.n === s.n && S.focus.page === s.page && S.focus.doc === s.doc}">Source ${s.n}</button>`).join('')}
+      <span class="pager"><button type="button" class="ib state" data-act="page" data-d="-1" aria-label="Previous ${d.unit}" ${page <= 1 ? 'disabled' : ''}>${icon('left')}</button><span>${page} of ${total}</span><button type="button" class="ib state" data-act="page" data-d="1" aria-label="Next ${d.unit}" ${page >= total ? 'disabled' : ''}>${icon('right')}</button></span></div>
+    <div class="desk" tabindex="0" role="region" aria-label="${esc(d.name)}, ${pageLabel(d.id, page)}">${pageHTML(d.id, page, hl)}</div>
+    <p class="sheet-foot">${hl.length ? '<span class="swatch" aria-hidden="true"></span><span>Highlighted text is what the answer rests on.</span>' : `${icon('info', 18)}<span>Nothing on this ${d.unit} is cited by the answer.</span>`}</p>`;
+}
+function whyPanel() {
+  const t = findTurn(S.why);
+  const head = `<div class="sheet-head"><div><h2>Why this answer</h2><p>Checked before you saw it</p></div>${sheetClose}</div>`;
+  if (!t || redacted(t)) return `${head}<p class="empty">This answer was removed with its source.</p>`;
+  const w = t.a.why, kept = t.a.text;
+  return `${head}<div class="sheet-body" tabindex="0" role="region" aria-label="How this answer was checked">
+    <p class="why-q">“${esc(t.q)}”</p>
+    <dl class="tally"><div><dt>Passages searched</dt><dd>${w.total}</dd></div><div><dt>Claims kept</dt><dd>${kept.length}</dd></div><div><dt>Claims removed</dt><dd>${w.removed.length}</dd></div></dl>
+    <h3>Claims kept</h3>${kept.length ? `<ul class="wl">${kept.map((c) => `<li>${icon('checkc', 20)}<div>${esc(c.t)}<span class="sup">Matches ${c.c.map((n) => { const s = t.a.sources[n - 1]; return `<button type="button" class="link" data-act="cite" data-turn="${t.id}" data-n="${n}">${esc(docById(s.doc).name)}, ${pageLabel(s.doc, s.page)}</button>`; }).join(' and ')}</span></div></li>`).join('')}</ul>` : '<p class="foot-note">No claim could be supported, so no answer was written.</p>'}
+    <h3>Claims removed</h3>${w.removed.length ? `<ul class="wl">${w.removed.map((c) => `<li class="cut">${icon('cancel', 20)}<div>One statement removed<span class="sup">${esc(c.reason)} Text that could not be verified is never shown.</span></div></li>`).join('')}</ul>` : '<p class="foot-note">Nothing was drafted that had to be removed.</p>'}
+    <h3>Calculations</h3>${w.calc.length ? `<dl class="sum">${w.calc.map((c) => `<div class="${c.total ? 'total' : ''}"><dt>${c.label}</dt><dd>${c.expr}</dd><dd class="r">= ${c.result}</dd></div>`).join('')}</dl><p class="foot-note">Added up by the server from the cells, not written by the model.</p>` : '<p class="foot-note">No arithmetic. Figures are quoted as they appear in the file.</p>'}
+    <h3>Closest passages</h3><ul class="wl">${w.searched.map((p) => `<li><div><p class="where"><span>${esc((docById(p.doc) || {}).name || 'Deleted file')}, ${pageLabel(p.doc, p.page)}</span><span class="status plain ${p.used ? 'ok' : ''}">${p.used ? 'Used' : 'Not used'}</span></p><span class="sup">${esc(p.text)}</span>${p.note ? `<span class="sup">Why not: ${esc(p.note)}</span>` : ''}</div></li>`).join('')}</ul>
+  </div>`;
+}
+const statusChip = (d) => (d.status === 'ready' ? `<span class="status ok">${icon('check', 16)} Ready</span>` : d.status === 'failed' ? `<span class="status bad">${icon('alert', 16)} Failed</span>` : `<span class="status busy">${icon('clock', 16)} Reading</span>`);
+function docPanel() {
+  const d = docById(S.lib.open);
+  if (!d) return `<div class="sheet-head"><div><h2>No document selected</h2></div>${sheetClose}</div>`;
+  const ready = d.status === 'ready';
+  return `<div class="sheet-head">${fileIcon(d)}<div><h2>${esc(d.name)}</h2><p>${ready ? `Version ${d.v} is used for answers` : d.status === 'failed' ? 'Not used for answers' : 'Not searchable yet'}</p></div>${sheetClose}</div>
+  <div class="sheet-body" tabindex="0" role="region" aria-label="Details of ${esc(d.name)}">
+    ${d.note ? `<p class="note">${esc(d.note)}</p>` : ''}
+    <div class="sheet-actions">
+      ${ready ? `<button type="button" class="btn filled state" data-act="open-page" data-id="${d.id}">${icon('file', 18)} Open ${pageLabel(d.id, d.openPage)}</button>` : ''}
+      ${d.status === 'failed' ? `<button type="button" class="btn filled state" data-act="doc-retry" data-id="${d.id}">${icon('refresh', 18)} Retry</button>` : ''}
+      ${d.status === 'processing' ? `<button type="button" class="btn filled state" data-act="doc-retry" data-id="${d.id}">${icon('clock', 18)} See progress</button>` : ''}
+      <button type="button" class="btn tonal state" data-act="download" data-id="${d.id}">${icon('download', 18)} Download original</button>
+      <button type="button" class="btn outlined state" data-act="new-version" data-id="${d.id}">${icon('upload', 18)} New version</button>
+      <button type="button" class="btn text state danger" data-act="delete-doc" data-id="${d.id}">${icon('trash', 18)} Delete</button>
+    </div>
+    <h3>Details</h3>
+    <dl class="facts">
+      <div><dt>Status</dt><dd>${statusChip(d)}</dd></div>
+      <div><dt>Type</dt><dd>${d.type}</dd></div>
+      <div><dt>Size</dt><dd>${d.size}</dd></div>
+      <div><dt>${d.unit === 'sheet' ? 'Sheets' : 'Pages'}</dt><dd>${d.pages || 'Not read'}</dd></div>
+      <div><dt>Updated</dt><dd>${d.updated}</dd></div>
+      <div><dt>Encryption</dt><dd>AES-256-GCM, own key</dd></div>
+    </dl>
+    <h3>Versions</h3>
+    <ul class="versions">${d.versions.map((v, i) => `<li class="${i === 0 && ready ? 'cur' : ''}"><span class="v">v${v.v}</span><div><b>${i === 0 ? (ready ? 'Current' : d.status === 'failed' ? 'Could not be read' : 'Being read') : 'Replaced'}</b><small>${i === 0 ? (ready ? 'Used for answers' : 'Not used for answers') : 'Kept in history, never used'}</small></div><time>${v.date}</time></li>`).join('')}</ul>
+  </div>`;
+}
+const uploadFile = (u) => { const [kind] = uploadKind(u.name); return fileIcon({ kind: /\.pptx$|\.png$|\.jpe?g$|\.txt$|\.md$|\.html?$/i.test(u.name) ? 'other' : kind }); };
+function uploadPanel() {
+  const u = S.uploads.find((x) => x.id === S.uploadSel) || S.uploads[0];
+  if (!u) return `<div class="sheet-head"><div><h2>No uploads</h2></div>${sheetClose}</div>`;
+  const d = u.doc && docById(u.doc);
+  return `<div class="sheet-head">${uploadFile(u)}<div><h2>${esc(u.name)}</h2><p>${u.stage === 'ready' ? 'Finished' : u.stage === 'failed' ? 'Stopped' : u.stage === 'duplicate' ? 'Already in your library' : 'Processing'}</p></div>${sheetClose}</div>
+  <div class="sheet-body" tabindex="0" role="region" aria-label="Processing steps for ${esc(u.name)}">
+    <h3>Processing steps</h3>
+    <ol class="stepper">${uploadSteps(u).map((s, i) => `<li class="${s.state}"><span class="dot">${s.state === 'done' ? icon('check', 16) : s.state === 'fail' ? icon('close', 16) : s.state === 'now' ? spinner : i + 1}</span><span>${s.label}${s.detail ? `<small>${esc(s.detail)}</small>` : ''}<span class="sr-only">${{ done: ', done', now: ', in progress', fail: ', failed', todo: ', waiting', skipped: ', skipped' }[s.state]}</span></span></li>`).join('')}</ol>
+    <h3>File</h3>
+    <dl class="facts"><div><dt>Size</dt><dd>${u.size}</dd></div><div><dt>Searchable</dt><dd>${u.stage === 'ready' ? 'Yes' : u.stage === 'duplicate' && d && d.status === 'ready' ? 'Yes, as the copy you already had' : 'Not yet. Questions skip this file.'}</dd></div></dl>
+  </div>`;
+}
+const PANELS = { source: ['Source page', sourcePanel], why: ['Why this answer', whyPanel], doc: ['Document details', docPanel], upload: ['Upload details', uploadPanel] };
+const wide = () => window.matchMedia('(min-width: 1200px)').matches;
+/* null = follow the window: docked when wide, closed when narrow. */
+const docOpen = () => S.lib.insp ?? wide();
+const upOpen = () => S.uploadInsp ?? wide();
+const inspKind = (r) => (r === 'documents' && docOpen() ? 'doc' : r === 'upload' && upOpen() ? 'upload' : null);
+S.lib.insp = null; S.uploadInsp = null;
+const panelFor = (r) => (r === 'source' ? 'source' : r === 'why' ? 'why' : inspKind(r));
+/** Docked beside the content when there is room, a modal sheet when there isn't. */
+function syncPanel(kind, focusIn) {
+  const app = $('.app'); if (!app) return;
+  let p = $('#panel');
+  if (!kind) { if (p) p.remove(); app.classList.remove('has-sheet'); }
+  else {
+    const scroller = p && p.dataset.kind === kind ? $('.sheet-body', p) : null, keep = scroller ? scroller.scrollTop : 0;
+    const active = p && p.contains(document.activeElement) ? document.activeElement : null, key = active && [active.dataset.act, active.dataset.id, active.dataset.n, active.dataset.d];
+    if (!p) { p = document.createElement('aside'); p.id = 'panel'; p.className = 'sheet'; $('.panes').appendChild(p); }
+    p.dataset.kind = kind; p.setAttribute('aria-label', PANELS[kind][0]);
+    p.innerHTML = PANELS[kind][1](); app.classList.add('has-sheet');
+    if (kind === 'source') revealHighlight();
+    if (keep) { const s = $('.sheet-body', p); if (s) s.scrollTop = keep; }
+    if (focusIn) $('#panel-close')?.focus();
+    else if (key && key[0]) { const again = $$(`[data-act="${key[0]}"]`, p).find((b) => b.dataset.id === key[1] && b.dataset.n === key[2] && b.dataset.d === key[3]); (again && !again.disabled ? again : $('#panel-close'))?.focus(); }
+  }
+  modal();
+  $$('.source').forEach((b) => b.setAttribute('aria-pressed', kind === 'source' && b.dataset.turn === S.focus.turn && +b.dataset.n === S.focus.n));
+  $$('.ans .cite').forEach((b) => b.setAttribute('aria-pressed', kind === 'source' && b.dataset.turn === S.focus.turn && +b.dataset.n === S.focus.n));
+  $$('.why-btn').forEach((b) => b.setAttribute('aria-pressed', kind === 'why' && b.dataset.turn === S.why));
+}
+/** Everything behind a modal sheet or drawer is inert, so focus and screen readers stay inside it. */
+function modal() {
+  const app = $('.app'); if (!app) return;
+  const sheet = !wide() && $('#panel'), list = !wide() && app.classList.contains('list-open');
+  [$('.rail'), $('.appbar'), $('.navbar'), $('.banner'), $('#main'), $('.activity')].forEach((el) => { if (el) el.inert = !!(sheet || list); });
+}
+function revealHighlight() {
+  const desk = $('.desk'); const m = desk && ($('.cell-hl', desk) || $('mark.hl', desk)); if (!m) return;
+  const top = m.getBoundingClientRect().top - desk.getBoundingClientRect().top + desk.scrollTop;
+  if (top > desk.clientHeight * .7) desk.scrollTop = top - desk.clientHeight * .35;
+}
+
+/* ---------- documents ---------- */
+const ORDER = (d) => (d.updated === 'Today' ? 1e6 : (d.updated.endsWith('Dec') ? 1200 : 1100) + parseInt(d.updated, 10));
+function sortedRows() {
+  const rows = libraryRows(); const { by, dir } = ui.sort; if (!by) return rows;
+  const k = dir === 'ascending' ? 1 : -1;
+  return [...rows].sort((a, b) => k * (by === 'name' ? a.d.name.localeCompare(b.d.name) : ORDER(a.d) - ORDER(b.d)));
+}
+const sortHead = (by, label, cls) => `<th class="${cls}" scope="col" ${ui.sort.by === by ? `aria-sort="${ui.sort.dir}"` : ''}><button type="button" class="sort state" data-act="sort" data-id="${by}">${label}${ui.sort.by === by ? icon('down', 16) : ''}</button></th>`;
+function docsBody() {
+  const rows = sortedRows(); const sel = S.lib.sel;
+  if (!rows.length) return `<div class="empty"><b>${S.docs.length ? 'No documents match' : 'No documents yet'}</b>${S.docs.length ? 'Try a different word, or clear the filters.' : 'Upload a file to start asking questions.'}<br><button type="button" class="btn tonal state" data-act="${S.docs.length ? 'clear-filters' : 'pick-files'}">${S.docs.length ? 'Clear search and filters' : 'Upload files'}</button></div>`;
+  const all = rows.every(({ d }) => sel.has(d.id));
+  return `<div class="tablebox"><table class="dt"><thead><tr><th class="c-check" scope="col"><input type="checkbox" class="cb" id="selall" data-change="selall" aria-label="Select all shown documents" ${all ? 'checked' : ''}></th>${sortHead('name', 'Name', 'c-name')}<th class="c-ver" scope="col">Version</th><th class="c-len" scope="col">Pages</th><th class="c-status" scope="col">Status</th>${sortHead('updated', 'Updated', 'c-up')}</tr></thead><tbody>
+    ${rows.map(({ d, snippet }) => `<tr data-row="${d.id}" class="${sel.has(d.id) ? 'is-sel' : ''} ${S.lib.open === d.id && docOpen() ? 'is-open' : ''}"><td class="c-check"><input type="checkbox" class="cb" value="${d.id}" data-change="sel" aria-label="Select ${esc(d.name)}" ${sel.has(d.id) ? 'checked' : ''}></td>
+      <td class="c-name"><div class="cellname">${fileIcon(d)}<div><button type="button" class="rowbtn" data-act="open-row" data-id="${d.id}" aria-current="${S.lib.open === d.id}">${esc(d.name)}</button>${snippet ? `<span class="sup">${snippet}</span>` : ''}${d.note ? `<span class="sup ${d.status === 'failed' ? 'bad' : ''}">${esc(d.note)}</span>` : ''}<span class="sup m-only">${d.note ? '' : STATUS[d.status] + ' · '}v${d.v} · ${d.pages ? plural(d.pages, d.unit) + ' · ' : ''}${d.updated}</span></div></div></td>
+      <td class="c-ver">v${d.v}</td><td class="c-len">${d.pages || '–'}</td><td class="c-status">${statusChip(d)}</td><td class="c-up">${d.updated}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+const TYPES = [['pdf', 'PDF'], ['word', 'Word'], ['sheet', 'Spreadsheet']];
+const STATES = [['ready', 'Ready'], ['processing', 'Reading'], ['failed', 'Failed']];
+const filterBar = () => {
+  if (S.lib.sel.size) return `<div class="selbar"><b>${S.lib.sel.size} selected</b><button type="button" class="btn text state" data-act="clear-selection">Clear</button><button type="button" class="btn text state" data-act="delete-selected">${icon('trash', 18)} Delete</button></div>`;
+  const chip = (key, v, l) => `<button type="button" class="chip state" data-act="filter" data-key="${key}" data-id="${v}" aria-pressed="${S.lib[key] === v}">${S.lib[key] === v ? icon('check', 18) : ''}${l}</button>`;
+  return `${TYPES.map(([v, l]) => chip('type', v, l)).join('')}<span class="sep" aria-hidden="true"></span>${STATES.map(([v, l]) => chip('status', v, l)).join('')}`;
+};
+const docsSub = () => `${plural(S.docs.length, 'document')}, ${readyDocs().length} ready. A new version replaces the old one.`;
+const uploadFab = (cls = '') => `<button type="button" class="fab extended state page-fab ${cls}" data-act="pick-files">${icon('upload', 24)} Upload</button>`;
+const docsScreen = () => frame('documents', 'Documents', `<main class="pane" id="main"><div class="scroll" tabindex="0" role="region" aria-label="Library"><div class="block">
+    <div class="searchbar">${icon('search')}<label class="sr-only" for="libq">Search names and contents</label><input id="libq" type="search" placeholder="Search names and contents" data-input="libq" value="${esc(S.lib.q)}" autocomplete="off"></div>
+    <div class="filters" id="filters" role="group" aria-label="Filters">${filterBar()}</div>
+    <div id="docs-body">${docsBody()}</div>
+    <p class="privacy" id="docs-sub">${docsSub()}</p><p class="sr-only" id="docs-count" role="status"></p></div></div>${uploadFab()}</main>`);
+
+/* ---------- uploads ---------- */
+function uploadRow(u) {
+  const chip = { uploading: ['busy', 'Uploading'], reading: ['busy', 'Reading'], indexing: ['busy', 'Indexing'], ready: ['ok', 'Ready'], failed: ['bad', 'Failed'], duplicate: ['', 'Duplicate'] }[u.stage];
+  const b = (cls, act, label, ic) => `<button type="button" class="btn ${cls} state" data-act="${act}" data-id="${u.id}">${ic ? icon(ic, 18) : ''}${label}</button>`;
+  const actions = u.stage === 'failed' ? `${u.retry ? b('text', 'u-retry', 'Retry', 'refresh') : b('text', 'u-replace', 'Replace file', 'upload')}${b('text', 'u-remove', 'Dismiss')}`
+    : u.stage === 'duplicate' ? `${b('text', 'u-view', 'View document')}${b('text', 'u-replace', 'Upload a newer file')}${b('text', 'u-remove', 'Dismiss')}`
+    : u.stage === 'ready' ? b('text', 'u-ask', 'Ask about it', 'chat') : '';
+  const pct = uploadPct(u);
+  return `<li class="${S.uploadSel === u.id && upOpen() ? 'is-open' : ''}" data-u="${u.id}" data-stage="${u.stage}">${uploadFile(u)}<div><button type="button" class="rowbtn" data-act="u-select" data-id="${u.id}" aria-current="${S.uploadSel === u.id}">${esc(u.name)}</button></div>
+    <div class="u-side"><span class="status plain ${chip[0]}">${chip[1]}</span>${uploadActive(u) ? `<button type="button" class="ib state" data-act="u-remove" data-id="${u.id}" aria-label="Cancel ${esc(u.name)}">${icon('close', 20)}</button>` : ''}</div>
+    <p class="u-meta">${esc(uploadMeta(u))}</p>
+    ${uploadActive(u) ? (u.stage === 'indexing' ? `<div class="lp wait" role="progressbar" aria-label="Progress of ${esc(u.name)}"><i></i></div>` : `<div class="lp" role="progressbar" aria-label="Progress of ${esc(u.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><i style="width:${pct}%"></i><b></b></div>`) : ''}
+    ${actions ? `<div class="u-actions">${actions}</div>` : ''}</li>`;
+}
+const uploadsBody = () => uploadGroups().map(([h, list]) => `<h2 class="group">${h}</h2><ul class="ulist">${list.map(uploadRow).join('')}</ul>`).join('') || '<div class="empty"><b>Nothing uploading</b>Files you add appear here with each processing step.</div>';
+const uploadScreen = () => frame('upload', 'Uploads', `<main class="pane" id="main"><div class="scroll" tabindex="0" role="region" aria-label="Uploads"><div class="block">
+    <div class="dropcard">${icon('cloud', 40)}<div><b>Drop or paste files anywhere</b><p>PDF, Word, Excel, CSV, text or images, up to 25 MB. A file with the same name replaces the old version once it is ready.</p></div><button type="button" class="btn tonal state" data-act="pick-files">Choose files</button></div>
+    <p class="sr-only" id="upload-summary" role="status">${uploadSummary()}</p>
+    <div id="uploads-body">${uploadsBody()}</div>
+    <p class="privacy">${icon('lock', 18)} Files are encrypted at rest. A file can be asked about only after it shows Ready.</p></div></div>${uploadFab('show-s')}</main>`);
+
+/* ---------- security ---------- */
+const activityList = () => `<h2>Activity</h2><ul>${S.activity.map((a) => `<li>${icon(a.i, 20)}<div>${esc(a.t)}<time>${a.w}</time></div></li>`).join('')}</ul><p class="foot-note">Sign-ins, replacements, downloads, exports and deletions are recorded here.</p>`;
+function settingsBody() {
+  const a = S.account;
+  const item = (ic, title, sup, end = '') => `<div class="item">${icon(ic, 24)}<div><h3>${title}</h3><p>${sup}</p></div>${end}</div>`;
+  return `<h2>Protection</h2><div class="group-card">
+      ${item('lock', 'Encryption at rest', 'Every file is sealed with its own AES-256-GCM key. Deleting a document destroys its key.', `<span class="status ok">${icon('check', 16)} On</span>`)}
+      ${item('shield', '<label for="twofa">Two-factor sign-in</label>', a.twofa ? `On. A code from your authenticator app is required. ${a.codes} recovery codes left.` : 'Off. Add a second step so a stolen password is not enough.', `<input type="checkbox" role="switch" class="switch" id="twofa" data-change="twofa" ${a.twofa ? 'checked' : ''}>`)}
+      ${item('key', 'Password', 'Changing it signs out every other device.', '<button type="button" class="btn outlined state" data-act="password">Change</button>')}</div>
+    <h2>Devices</h2><div class="group-card">${a.devices.map((d) => item(d.icon, d.name, `${d.where} · ${d.seen}`, d.current ? '<span class="status plain">This device</span>' : `<button type="button" class="btn text state" data-act="revoke" data-id="${d.id}" aria-label="Sign out ${d.name}">Sign out</button>`)).join('')}
+      ${a.devices.length > 1 ? item('logout', 'Other devices', `${plural(a.devices.length - 1, 'other device')} signed in.`, '<button type="button" class="btn outlined state" data-act="revoke-all">Sign out all</button>') : ''}</div>
+    <h2>Your data</h2><div class="group-card">
+      ${item('download', 'Export your data', 'Documents, questions, answers and citations as one JSON file.', '<button type="button" class="btn tonal state" data-act="export">Download</button>')}
+      ${item('trash', 'Delete account', 'Erases every document, file, answer and your login. This can’t be undone.', '<button type="button" class="btn text state danger" data-act="delete-account">Delete account</button>')}</div>
+    <h2>Preferences</h2><div class="group-card">
+      ${item('sun', 'Theme', 'System follows your device.', `<fieldset class="seg"><legend class="sr-only">Theme</legend>${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" data-change="theme" ${themePref() === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>`)}
+      ${item('keyboard', 'Keyboard shortcuts', 'Press ? anywhere to see the list.', '<button type="button" class="btn text state" data-act="help">Show list</button>')}</div>`;
+}
+const settingsScreen = () => frame('settings', 'Security', `<main class="pane" id="main"><div class="scroll" tabindex="0" role="region" aria-label="Security settings"><div class="settings" id="settings-body">${settingsBody()}</div><section class="activity inline" aria-label="Account activity">${activityList()}</section></div></main>
+  <aside class="activity side" tabindex="0" aria-label="Recent account activity">${activityList()}</aside>`);
+function refreshSettings() {
+  const body = $('#settings-body'); if (!body) return;
+  keepFocus(() => { body.innerHTML = settingsBody(); $$('.activity').forEach((a) => (a.innerHTML = activityList())); });
+  if (document.activeElement === document.body) $('#page-title')?.focus({ preventScroll: true });
+}
+
+/* ---------- sign in ---------- */
+function authForm(mode) {
+  if (mode === 'code') return `<form data-form="code" novalidate><p>Enter the 6-digit code from your authenticator app. In this prototype any six digits work.</p><div>${field('code', 'Verification code', 'text', 'one-time-code', 'inputmode="numeric" maxlength="6"')}</div><div class="auth-actions"><button type="button" class="btn text state" data-act="auth-back">Back</button><button type="submit" class="btn filled state">Verify</button></div></form>`;
+  const up = mode === 'signup';
+  return `<nav class="tabs" aria-label="Sign in or sign up"><a class="state" href="#signin" ${up ? '' : 'aria-current="page"'}><span>Sign in</span></a><a class="state" href="#signup" ${up ? 'aria-current="page"' : ''}><span>Sign up</span></a></nav>
+    <form data-form="${mode}" novalidate><div>${field('email', 'Email', 'email', 'email')}</div><div>${pwField('password', 'Password', up ? 'new-password' : 'current-password', up ? 'Use at least 10 characters.' : '')}</div>
+    <div class="auth-actions"><button type="submit" class="btn filled state">${up ? 'Create account' : 'Sign in'}</button></div></form>`;
+}
+const authIntro = (mode) => { const [h, p] = mode === 'signup' ? ['Create your workspace', 'Private to you. Add documents and ask questions about them.'] : mode === 'code' ? ['2-step verification', 'One more step to keep your documents yours.'] : ['Sign in', 'Ask questions about your documents and check every answer against the page.']; return `${LOGO_BIG}<h1 id="page-title" tabindex="-1">${h}</h1><p>${p}</p>`; };
+const authScreen = (mode) => `<div class="auth">
+  <header class="auth-top"><button type="button" class="ib state" data-act="theme" aria-label="Switch between light and dark"><span class="only-light">${icon('moon')}</span><span class="only-dark">${icon('sun')}</span></button></header>
+  <main id="main"><div class="auth-card"><div class="auth-intro" id="auth-intro">${authIntro(mode)}</div><div class="auth-form" id="auth-slot">${authForm(mode)}</div></div></main>
+  <footer><ul class="auth-foot"><li>${icon('lock', 16)} Encrypted at rest</li><li>${icon('shield', 16)} Two-factor sign-in</li><li>${icon('trash', 16)} Delete means gone</li></ul></footer></div>`;
+const authStep = (mode) => { $('#auth-intro').innerHTML = authIntro(mode); $('#auth-slot').innerHTML = authForm(mode); $(mode === 'code' ? '#code' : '#email').focus(); };
+
+/* ---------- router ---------- */
+const TITLES = { signin: 'Sign in', signup: 'Sign up', home: 'Get started', chat: 'Ask', source: 'Source', why: 'Why this answer', refusal: 'Not found', documents: 'Documents', upload: 'Uploads', settings: 'Security', offline: 'Offline', expired: 'Session expired' };
+const route = () => { const r = location.hash.slice(1); return TITLES[r] ? r : 'signin'; };
+function isChatRoute(r) { return ['chat', 'source', 'why', 'refusal', 'offline', 'expired'].includes(r); }
+let lastRoute = null;
+function go(r) { if (location.hash === '#' + r) render(); else location.hash = r; }
+function render() {
+  const r = route();
+  if (S.busy && !isChatRoute(r) && r !== 'home') S.busy.stop();
+  if (r === 'offline' || r === 'expired') S.banner = r;
+  else if (lastRoute === 'offline' || lastRoute === 'expired') S.banner = navigator.onLine === false ? 'offline' : null;
+  if (r === 'refusal') S.thread = 'leave';
+  else if (r === 'why' && findTurn(S.why)) S.thread = threadOf(S.why);
+  else if (isChatRoute(r) && ((lastRoute === 'refusal' && S.thread === 'leave') || !S.threads[S.thread])) S.thread = 'main';
+  $$('dialog.dlg').forEach((d) => d.close());
+  document.title = `${TITLES[r]} · ViralLens`;
+  if (r === 'signin' || r === 'signup') { root().innerHTML = authScreen(r); return; }
+  const chat = isChatRoute(r);
+  const existing = $('[data-screen="chat"]');
+  if (chat && existing && existing.dataset.thread === S.thread && existing.dataset.banner === (S.banner || '')) {
+    const was = $('#panel')?.dataset.kind, now = panelFor(r);
+    $('.app').classList.remove('list-open');
+    syncPanel(now, !!now && was !== now);
+    if (was && !now) (ui.opener && ui.opener.isConnected ? ui.opener : $('#composer'))?.focus();
+    return;
+  }
+  root().innerHTML = chat ? chatScreen(r) : r === 'home' ? homeScreen() : r === 'documents' ? docsScreen() : r === 'upload' ? uploadScreen() : settingsScreen();
+  if (r === 'source' || r === 'why') {
+    syncPanel(r, false);
+    const s = $('#scroll'); const act = $(`.turn[data-turn="${r === 'why' ? S.why : S.focus.turn}"]`); if (s && act) s.scrollTop = Math.max(0, act.getBoundingClientRect().top - s.getBoundingClientRect().top + s.scrollTop - 8);
+  } else if (r === 'documents' || r === 'upload') syncPanel(inspKind(r), false);
+  if (r === 'documents') markIndeterminate();
+  if (chat && (r === 'chat' || r === 'refusal')) { const s = $('#scroll'); if (s && thread().turns.length > 1) s.scrollTop = s.scrollHeight; }
+}
+window.addEventListener('hashchange', () => {
+  const from = lastRoute, r = route();
+  if (from !== r && from === 'documents') S.lib.insp = null;
+  if (from !== r && from === 'upload') S.uploadInsp = null;
+  render(); lastRoute = r;
+  const same = ['chat', 'source', 'why'];
+  if (from !== r && !(same.includes(from) && same.includes(r))) { window.scrollTo(0, 0); const h = $('#page-title'); if (h) h.focus({ preventScroll: true }); }
+});
+window.matchMedia('(min-width: 1200px)').addEventListener('change', () => { if (!/^#sign/.test(location.hash)) render(); });
+
+/* ---------- live updates ---------- */
+function markIndeterminate() { const a = $('#selall'); if (a) { const rows = libraryRows(); const n = rows.filter(({ d }) => S.lib.sel.has(d.id)).length; a.indeterminate = n > 0 && n < rows.length; } }
+function keepFocus(fn) {
+  const el = document.activeElement, d = el && el.dataset, id = el && el.id;
+  const sel = d && d.act ? `[data-act="${d.act}"]${d.id ? `[data-id="${d.id}"]` : ''}` : d && d.change === 'sel' ? `[data-change="sel"][value="${el.value}"]` : null;
+  fn();
+  if (el && !el.isConnected) ((id && document.getElementById(id)) || (sel && $(sel)))?.focus({ preventScroll: true });
+}
+function refreshNav() { const r = route(); const a = $('.rail'), b = $('.navbar'); if (a) a.outerHTML = rail(r); if (b) b.outerHTML = navbar(r); modal(); }
+HOOK.libraryChanged = () => {
+  if (route() !== 'documents') return;
+  keepFocus(() => {
+    $('#docs-body').innerHTML = docsBody(); $('#filters').innerHTML = filterBar(); $('#docs-sub').textContent = docsSub();
+    markIndeterminate(); syncPanel(inspKind('documents'), false);
+    const n = libraryRows().length; $('#docs-count').textContent = `${plural(n, 'document')} shown`;
+  });
+};
+HOOK.uploadsChanged = () => {
+  if (route() !== 'upload') return;
+  keepFocus(() => { refreshNav(); $('#uploads-body').innerHTML = uploadsBody(); $('#upload-summary').textContent = uploadSummary(); syncPanel(inspKind('upload'), false); });
+};
+HOOK.uploadProgress = () => {
+  if (route() === 'documents') return HOOK.libraryChanged();
+  if (route() !== 'upload') return;
+  for (const u of S.uploads.filter(uploadActive)) {
+    const el = $(`[data-u="${u.id}"]`); if (!el) continue;
+    if (el.dataset.stage !== u.stage) return HOOK.uploadsChanged();
+    $('.u-meta', el).textContent = uploadMeta(u); const bar = $('[role="progressbar"]', el); if (bar.hasAttribute('aria-valuenow')) { bar.setAttribute('aria-valuenow', uploadPct(u)); bar.firstElementChild.style.width = uploadPct(u) + '%'; }
+  }
+  if ($('#panel')) keepFocus(() => syncPanel('upload', false));
+};
+function setSend() { const old = $('.composer .send'); if (old) old.outerHTML = sendButton(!!$('#composer').value.trim()); }
+const scrollEnd = () => { const s = $('#scroll'); if (s) s.scrollTop = s.scrollHeight; };
+const refreshThreads = () => { const t = $('.threads'); if (t) t.innerHTML = threadList(false); };
+HOOK.turnAdded = (t) => {
+  const c = $('#turns'); if (!c) return;
+  if ($('.hero', c)) c.innerHTML = '';
+  $$('.follow', c).forEach((f) => f.remove());
+  c.insertAdjacentHTML('beforeend', turnHTML(t)); setSend(); scrollEnd(); refreshThreads();
+};
+HOOK.turnUpdated = (t, kind) => {
+  const el = $(`.turn[data-turn="${t.id}"]`); if (!el) return;
+  const s = $('#scroll'); const stick = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
+  if (kind === 'text') { const p = $('.ans', el); if (p) p.innerHTML = answerHTML(t); }
+  else el.innerHTML = turnInner(t);
+  if (kind === 'state') { setSend(); if (t.state === 'done') refreshThreads(); }
+  if (stick) scrollEnd();
+};
+HOOK.threadCreated = () => { const m = $('[data-screen="chat"]'); if (!m) return; m.dataset.thread = S.thread; $('#page-title').textContent = thread().title; refreshThreads(); };
+HOOK.askFrom = (q) => {
+  if (isChatRoute(route())) {
+    if (route() === 'why' || route() === 'source') { window.addEventListener('hashchange', () => ask(q), { once: true }); location.hash = 'chat'; return; }
+    return ask(q);
+  }
+  if (route() === 'home') { S.thread = 'new'; S.threads.new = { title: 'New conversation', when: 'Today', turns: [] }; }
+  window.addEventListener('hashchange', () => ask(q), { once: true }); location.hash = 'chat';
+};
+
+/* ---------- actions ---------- */
+function filesAdded(list) {
+  if (!list.length) return;
+  if (S.banner) return snack(S.banner === 'offline' ? 'You’re offline. Nothing was uploaded.' : 'Sign in again to upload.');
+  let dup = 0;
+  if (ui.pendingVersion) {
+    const d = docById(ui.pendingVersion); ui.pendingVersion = null;
+    if (d) { const u = { id: 'u' + Date.now(), name: d.name, size: d.size, stage: 'uploading', pct: 4, of: d.pages || 8, doc: d.id }; S.uploads.unshift(u); S.uploadSel = u.id; say(`New version of ${d.name} uploading from ${list[0].name}`); }
+  } else dup = addFiles(list);
+  if (route() === 'upload') HOOK.uploadsChanged(); else go('upload');
+  if (dup) snack('You already uploaded this file');
+}
+const selectDoc = (id) => { S.lib.open = id; S.lib.insp = true; HOOK.libraryChanged(); if (!wide()) $('#panel-close')?.focus(); };
+const selectUpload = (id) => { S.uploadSel = id; S.uploadInsp = true; HOOK.uploadsChanged(); if (!wide()) $('#panel-close')?.focus(); };
+const openSource = (turn, n) => {
+  const s = turn.a.sources[n - 1]; if (!s) return;
+  S.focus = { turn: turn.id, n: s.n, doc: s.doc, page: s.page };
+  if (route() === 'source') syncPanel('source', false); else { if (route() === 'refusal') lastRoute = 'chat'; location.hash = 'source'; }
+};
+const latestTurn = (needSources) => [...thread().turns].reverse().find((t) => t.state === 'done' && !redacted(t) && (!needSources || t.a.sources.length));
+function closeMenus() { let had = null; $$('.menu').forEach((m) => { if (!m.hidden) { m.hidden = true; const b = m.parentElement.querySelector('[data-menu]'); b.setAttribute('aria-expanded', 'false'); had = b; } }); return had; }
+function newThread() { S.busy && S.busy.stop(); S.thread = 'new'; S.threads.new = { title: 'New conversation', when: 'Today', turns: [] }; }
+
+const ACT = {
+  skip: () => { const m = document.getElementById('main'); if (m) { m.tabIndex = -1; m.focus(); } },
+  theme: () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'),
+  eye: (b) => { const i = document.getElementById(b.dataset.for); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); b.innerHTML = icon(show ? 'eyeoff' : 'eye'); },
+  'auth-back': () => authStep('signin'),
+  signout: () => { S.banner = null; go('signin'); },
+  menu: (b) => { const m = $(`[data-pop="${b.dataset.menu}"]`); const open = m.hidden; closeMenus(); m.hidden = !open; b.setAttribute('aria-expanded', open); if (open) $('button, a, input', m).focus(); },
+  list: () => { const app = $('.app'); const open = !app.classList.contains('list-open'); app.classList.toggle('list-open', open); const b = $('.lead-btn'); b.setAttribute('aria-expanded', open); modal(); (open ? $('.drawer-head .ib') : b).focus(); },
+  scrim: () => { if ($('.app.list-open')) return ACT.list(); ACT['close-panel'](); },
+  'new-chat': () => { newThread(); go('chat'); setTimeout(() => $('#composer')?.focus(), 30); },
+  'open-thread': (b) => { S.busy && S.busy.stop(); S.thread = b.dataset.id; go(b.dataset.id === 'leave' ? 'refusal' : 'chat'); },
+  stop: () => S.busy && S.busy.stop(),
+  suggest: (b) => HOOK.askFrom(b.dataset.q),
+  help: () => { closeMenus(); helpDialog(); },
+  rename: async () => {
+    closeMenus(); const t = thread(), before = t.title;
+    const res = await dialog({ title: 'Rename conversation', fields: field('rename', 'Name', 'text', 'off', 'maxlength="80"', t.title), ok: 'Save', check: (d) => fieldError('rename', $('#rename', d).value.trim() ? '' : 'Enter a name.') });
+    const set = (v) => { t.title = v; if (thread() === t) $('#page-title').textContent = v; refreshThreads(); };
+    if (res) { set(res.value.trim()); snack('Conversation renamed', 'Undo', () => set(before)); }
+    $('[data-menu="conv"]')?.focus();
+  },
+  'export-thread': () => { closeMenus(); exportThread(S.thread); snack('Conversation exported as Markdown'); },
+  'preview-banner': (b) => { $$('dialog.dlg').forEach((d) => d.close()); go(b.dataset.v); },
+  'banner-retry': () => { if (navigator.onLine === false) return snack('Still offline'); S.banner = null; go('chat'); snack('Back online'); },
+  cite: (b) => { if (!b.closest('#panel')) ui.opener = b; openSource(findTurn(b.dataset.turn), +b.dataset.n); },
+  why: (b) => { ui.opener = b; if (route() === 'why' && S.why === b.dataset.turn) return go('chat'); S.why = b.dataset.turn; if (route() === 'why') syncPanel('why', false); else { if (route() === 'refusal') lastRoute = 'chat'; location.hash = 'why'; } },
+  'close-panel': () => {
+    const r = route();
+    if (r === 'source' || r === 'why') return go('chat');
+    if (r === 'documents') { S.lib.insp = false; HOOK.libraryChanged(); $(`[data-act="open-row"][data-id="${S.lib.open}"]`)?.focus(); }
+    if (r === 'upload') { S.uploadInsp = false; HOOK.uploadsChanged(); $(`[data-act="u-select"][data-id="${S.uploadSel}"]`)?.focus(); }
+  },
+  page: (b) => { S.focus.page += +b.dataset.d; syncPanel('source', false); },
+  'open-page': (b) => {
+    const t = Object.values(S.threads).flatMap((x) => x.turns).find((x) => x.a.sources.some((s) => s.doc === b.dataset.id));
+    if (!t) return snack('No answer cites this document yet');
+    const s = t.a.sources.find((x) => x.doc === b.dataset.id);
+    S.thread = threadOf(t.id); ui.opener = null; S.focus = { turn: t.id, n: s.n, doc: s.doc, page: s.page }; go('source');
+  },
+  'open-row': (b) => selectDoc(b.dataset.id),
+  sort: (b) => { const by = b.dataset.id; ui.sort = { by, dir: ui.sort.by === by && ui.sort.dir === 'ascending' ? 'descending' : 'ascending' }; HOOK.libraryChanged(); },
+  filter: (b) => { const { key, id } = b.dataset; S.lib[key] = S.lib[key] === id ? 'all' : id; HOOK.libraryChanged(); $(`[data-act="filter"][data-key="${key}"][data-id="${id}"]`)?.focus(); },
+  download: (b) => { const n = downloadOriginal(b.dataset.id); snack(`Downloaded a prototype copy of ${n}`); },
+  'new-version': (b) => { ui.pendingVersion = b.dataset.id; $('#file-input').click(); },
+  'doc-retry': (b) => { const u = S.uploads.find((x) => x.doc === b.dataset.id); if (u) { S.uploadSel = u.id; S.uploadInsp = true; } go('upload'); },
+  'delete-doc': (b) => deleteDocs([b.dataset.id]),
+  'delete-selected': () => deleteDocs([...S.lib.sel]),
+  'clear-selection': () => { S.lib.sel.clear(); HOOK.libraryChanged(); $('#page-title').focus(); },
+  'clear-filters': () => { S.lib.q = ''; S.lib.type = 'all'; S.lib.status = 'all'; render(); $('#libq').focus(); },
+  'pick-files': () => { ui.pendingVersion = null; $('#file-input').click(); },
+  'u-select': (b) => selectUpload(b.dataset.id),
+  'u-remove': (b) => {
+    const i = S.uploads.findIndex((x) => x.id === b.dataset.id); const [u] = S.uploads.splice(i, 1); HOOK.uploadsChanged(); $('#page-title')?.focus();
+    if (uploadActive(u)) snack('Upload cancelled. Nothing was kept.'); else snack('Removed from this list', 'Undo', () => { S.uploads.splice(i, 0, u); HOOK.uploadsChanged(); });
+  },
+  'u-retry': (b) => { const u = S.uploads.find((x) => x.id === b.dataset.id); Object.assign(u, { stage: 'uploading', pct: 8 }); S.uploadSel = u.id; HOOK.uploadsChanged(); say(`Retrying ${u.name}`); $(`[data-act="u-select"][data-id="${u.id}"]`)?.focus(); },
+  'u-replace': (b) => { const u = S.uploads.find((x) => x.id === b.dataset.id); ui.pendingVersion = u.doc || null; if (!ui.pendingVersion) S.uploads = S.uploads.filter((x) => x !== u); $('#file-input').click(); },
+  'u-view': (b) => { const u = S.uploads.find((x) => x.id === b.dataset.id); S.lib.open = u.doc; S.lib.insp = true; go('documents'); },
+  'u-ask': (b) => { const u = S.uploads.find((x) => x.id === b.dataset.id); const d = u.doc && docById(u.doc); newThread(); if (d) S.scopeOff = new Set(readyDocs().map((x) => x.id).filter((x) => x !== d.id)); go('chat'); setTimeout(() => $('#composer')?.focus(), 30); },
+  feedback: (b) => { const t = findTurn(b.dataset.turn); t.fb = t.fb === +b.dataset.v ? 0 : +b.dataset.v; $$(`[data-act="feedback"][data-turn="${t.id}"]`).forEach((x) => x.setAttribute('aria-pressed', +x.dataset.v === t.fb)); if (t.fb) snack('Thanks. Your feedback was saved.'); },
+  copy: async (b) => { const t = findTurn(b.dataset.turn); const src = t.a.sources.map((s) => `[${s.n}] ${docById(s.doc).name}, ${pageLabel(s.doc, s.page)}`).join('\n'); try { await navigator.clipboard.writeText(`${answerPlain(t.a)}\n\nSources\n${src}`); snack('Copied with sources'); } catch { snack('Your browser blocked copying'); } },
+  password: async () => {
+    const ok = await dialog({ title: 'Change password', body: '<p>Every other device is signed out.</p>', fields: pwField('cur-pw', 'Current password', 'current-password') + pwField('new-pw', 'New password', 'new-password', 'At least 10 characters.'), ok: 'Update', check: (d) => { const a = fieldError('cur-pw', $('#cur-pw', d).value ? '' : 'Enter your current password.'); const c = fieldError('new-pw', $('#new-pw', d).value.length >= 10 ? '' : 'Use at least 10 characters.'); return a && c; } });
+    if (ok) { S.account.devices = S.account.devices.filter((d) => d.current); logActivity('Password changed', 'key'); refreshSettings(); snack('Password updated. Other devices were signed out.'); }
+  },
+  revoke: (b) => { const d = S.account.devices.find((x) => x.id === b.dataset.id); S.account.devices = S.account.devices.filter((x) => x !== d); logActivity(`Signed out ${d.name}`, 'logout'); refreshSettings(); snack('Device signed out'); },
+  'revoke-all': () => { S.account.devices = S.account.devices.filter((d) => d.current); logActivity('Signed out all other devices', 'logout'); refreshSettings(); snack('Other devices signed out'); },
+  export: () => { exportAll(); refreshSettings(); snack('Export downloaded'); },
+  'delete-account': async () => {
+    const ok = await dialog({ hero: 'trash', title: 'Delete your account?', danger: true, ok: 'Delete everything', body: '<p>Every document, file, answer and your login are erased. <strong>This can’t be undone.</strong></p>', fields: pwField('dlg-pw', 'Password', 'current-password') + field('dlg-word', 'Type DELETE to confirm', 'text', 'off', 'spellcheck="false"'), check: (d) => { const a = fieldError('dlg-pw', $('#dlg-pw', d).value ? '' : 'Enter your password.'); const c = fieldError('dlg-word', $('#dlg-word', d).value === 'DELETE' ? '' : 'Type DELETE in capitals.'); return a && c; } });
+    if (ok) { snack('Account deleted (prototype)'); go('signup'); }
+  },
+};
+async function toggleTwofa(input) {
+  const on = input.checked; input.checked = S.account.twofa;
+  if (on) {
+    const ok = await dialog({ title: 'Set up two-factor', body: `${fakeQR()}<p>Scan with an authenticator app, or enter the key <code>JBSW Y3DP EHPK 3PXP</code>, then type the code it shows.</p>`, fields: field('otp', '6-digit code', 'text', 'one-time-code', 'inputmode="numeric" maxlength="6"'), ok: 'Turn on', check: () => fieldError('otp', /^\d{6}$/.test($('#otp').value.trim()) ? '' : 'Enter all six digits.') });
+    if (ok) { S.account.twofa = true; S.account.codes = 10; logActivity('Two-factor sign-in turned on', 'shield'); refreshSettings(); await dialog({ title: 'Save your recovery codes', body: `<p>Each works once if you lose your phone. They are shown only now.</p><ul class="codes">${RECOVERY.map((c) => `<li>${c}</li>`).join('')}</ul>`, cancel: 'I saved them' }); snack('Two-factor is on'); }
+  } else {
+    const ok = await dialog({ hero: 'shield', title: 'Turn off two-factor?', body: '<p>Your password alone will be enough to sign in. Enter it to confirm.</p>', fields: pwField('dlg-pw', 'Password', 'current-password'), ok: 'Turn off', danger: true, check: (d) => fieldError('dlg-pw', $('#dlg-pw', d).value ? '' : 'Enter your password.') });
+    if (ok) { S.account.twofa = false; logActivity('Two-factor sign-in turned off', 'shield'); refreshSettings(); snack('Two-factor is off'); }
+  }
+  $('#twofa')?.focus();
+}
+const FORM = {
+  signin: () => { const e = /^\S+@\S+\.\S+$/.test($('#email').value.trim()); const a = fieldError('email', e ? '' : 'Enter a valid email address.'); const b = fieldError('password', $('#password').value ? '' : 'Enter your password.'); if (a && b) authStep('code'); else $('[aria-invalid="true"]').focus(); },
+  signup: () => { const e = /^\S+@\S+\.\S+$/.test($('#email').value.trim()); const a = fieldError('email', e ? '' : 'Enter a valid email address.'); const b = fieldError('password', $('#password').value.length >= 10 ? '' : 'Use at least 10 characters.'); if (a && b) go('home'); else $('[aria-invalid="true"]').focus(); },
+  code: () => { if (fieldError('code', /^\d{6}$/.test($('#code').value.trim()) ? '' : 'Enter all six digits.')) { S.thread = 'main'; go('chat'); } },
+  ask: (f) => { const t = $('textarea', f); if (!t.value.trim() || S.busy || S.banner) return; const v = t.value; t.value = ''; grow(t); HOOK.askFrom(v); },
+};
+function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; }
+const INPUT = {
+  composer: (t) => { grow(t); const b = $('.send', t.form); if (b && !S.busy) b.disabled = !t.value.trim() || !!S.banner; },
+  libq: (t) => { S.lib.q = t.value; HOOK.libraryChanged(); },
+};
+const CHANGE = {
+  theme: (r) => setTheme(r.value),
+  files: (i) => { const list = Array.from(i.files); i.value = ''; filesAdded(list); },
+  sel: (c) => { c.checked ? S.lib.sel.add(c.value) : S.lib.sel.delete(c.value); HOOK.libraryChanged(); },
+  selall: (c) => { libraryRows().forEach(({ d }) => (c.checked ? S.lib.sel.add(d.id) : S.lib.sel.delete(d.id))); HOOK.libraryChanged(); },
+  scope: (c) => { c.checked ? S.scopeOff.delete(c.value) : S.scopeOff.add(c.value); $$('.scope-label').forEach((e) => (e.textContent = scopeLabel())); },
+  twofa: toggleTwofa,
+  'single-keys': (c) => { S.singleKeys = c.checked; },
+};
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.anchor')) closeMenus();
+  const el = e.target.closest('[data-act]');
+  if (el) { if (!el.disabled && ACT[el.dataset.act]) { e.preventDefault(); ACT[el.dataset.act](el, e); } return; }
+  if (e.target.closest('input, label, a')) return;
+  const row = e.target.closest('tr[data-row]'); if (row) return selectDoc(row.dataset.row);
+  const q = e.target.closest('li[data-u]'); if (q) selectUpload(q.dataset.u);
+});
+/* ripple from the point of contact */
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.state'); if (!el || el.disabled || reduced()) return;
+  const r = el.getBoundingClientRect(), size = 2 * Math.hypot(Math.max(e.clientX - r.left, r.right - e.clientX), Math.max(e.clientY - r.top, r.bottom - e.clientY));
+  const box = document.createElement('span'); box.className = 'ripple-box'; box.setAttribute('aria-hidden', 'true');
+  box.innerHTML = `<span class="ripple" style="width:${size}px;height:${size}px;left:${e.clientX - r.left - size / 2}px;top:${e.clientY - r.top - size / 2}px"></span>`;
+  el.appendChild(box); setTimeout(() => box.remove(), 500);
+});
+document.addEventListener('submit', (e) => { const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault(); FORM[f.dataset.form](f); });
+document.addEventListener('input', (e) => { const k = e.target.dataset.input; if (k) INPUT[k](e.target); if (e.target.getAttribute('aria-invalid')) fieldError(e.target.id, ''); });
+document.addEventListener('change', (e) => { const k = e.target.dataset.change; if (k) CHANGE[k](e.target); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.matches('textarea[data-input="composer"]')) { e.preventDefault(); e.target.form.requestSubmit(); return; }
+  if (e.key === 'Escape') {
+    const b = closeMenus(); if (b) { b.focus(); return; }
+    if ($('dialog[open]')) return;
+    if ($('.app.list-open')) return ACT.list();
+    if ($('#panel')) ACT['close-panel']();
+    return;
+  }
+  if (handleShortcut(e, {
+    help: helpDialog,
+    go: (to) => go(to),
+    ask: () => { if (!$('#composer')) go('chat'); setTimeout(() => $('#composer')?.focus(), 30); },
+    newChat: () => ACT['new-chat'](),
+    pick: () => ACT['pick-files'](),
+    why: () => { if (!isChatRoute(route())) return; const t = latestTurn(); if (t) { S.why = route() === 'source' && findTurn(S.focus.turn) ? S.focus.turn : t.id; go('why'); } },
+    source: (n) => { if (!isChatRoute(route())) return; const t = route() === 'source' || route() === 'why' ? findTurn(route() === 'why' ? S.why : S.focus.turn) : latestTurn(true); if (t && t.a.sources[n - 1]) openSource(t, n); },
+  })) e.preventDefault();
+});
+
+/* drag or paste anywhere */
+const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+let dragTimer = 0;
+document.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); document.body.classList.add('dragging'); clearTimeout(dragTimer); dragTimer = setTimeout(() => document.body.classList.remove('dragging'), 220); });
+document.addEventListener('drop', (e) => { document.body.classList.remove('dragging'); if (!hasFiles(e)) return; e.preventDefault(); ui.pendingVersion = null; filesAdded(Array.from(e.dataTransfer.files)); });
+document.addEventListener('paste', (e) => { const files = e.clipboardData && Array.from(e.clipboardData.files); if (!files || !files.length || /^#sign/.test(location.hash)) return; e.preventDefault(); ui.pendingVersion = null; filesAdded(files); });
+window.addEventListener('offline', () => { S.banner = 'offline'; if (!/^#sign/.test(location.hash)) render(); });
+window.addEventListener('online', () => { if (S.banner === 'offline') { S.banner = null; if (route() === 'offline') go('chat'); else render(); snack('Back online'); } });
+
+applyTheme();
+render(); lastRoute = route();
+</script>
+</body>
+</html>

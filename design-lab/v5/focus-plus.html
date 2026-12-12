@@ -1,0 +1,1696 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>ViralLens · Focus+</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='1' y='1' width='22' height='22' rx='6' fill='%231d1c1a'/%3E%3Cpath d='M7 12h10' stroke='%23f4d35e' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<script>try{var p=localStorage.getItem('vl5-theme');document.documentElement.dataset.theme=p||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){document.documentElement.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&display=swap">
+<style>
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }
+h1, h2, h3, p, ul, ol, figure, fieldset { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+fieldset { border: 0; min-width: 0; }
+a { color: var(--accent); }
+button, input, textarea, select { font: inherit; color: inherit; margin: 0; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+svg.ic { flex: none; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#page-title:focus { outline: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.muted { color: var(--text-3); }
+.skip { position: fixed; left: 12px; top: -60px; z-index: 100; background: var(--surface); color: var(--text); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-strong); }
+.skip:focus { top: 12px; }
+.only-dark { display: none; }
+[data-theme="dark"] .only-dark { display: inline-flex; }
+[data-theme="dark"] .only-light { display: none; }
+.only-light { display: inline-flex; }
+
+/* ---- inputs: text colour and background always set together ---- */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), textarea, select { color: var(--text); background-color: var(--field); caret-color: var(--text); }
+::placeholder { color: var(--text-3); opacity: 1; }
+input:-webkit-autofill, input:-webkit-autofill:hover, input:-webkit-autofill:focus { -webkit-text-fill-color: var(--text); box-shadow: 0 0 0 100px var(--field) inset; }
+option { color: var(--text); background: var(--field); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--check); width: 17px; height: 17px; cursor: pointer; }
+.field { width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); font-size: 15px; }
+.field:hover { border-color: var(--text-3); }
+.field:focus { border-color: var(--focus); outline: 3px solid var(--focus-ring); outline-offset: 0; }
+.field[aria-invalid="true"] { border-color: var(--danger); }
+.fgroup { display: grid; gap: 6px; text-align: left; }
+.fgroup label { font-size: 13.5px; font-weight: 600; }
+.fmsg { font-size: 12.5px; color: var(--text-3); min-height: 0; }
+.fmsg:empty { display: none; }
+.fmsg.is-error { color: var(--danger); }
+.pw { position: relative; }
+.pw .field { padding-right: 46px; }
+.eye { position: absolute; right: 4px; top: 4px; width: 34px; height: 34px; display: grid; place-items: center; border: 0; background: transparent; color: var(--text-3); border-radius: 6px; }
+.eye:hover { color: var(--text); background: var(--hover); }
+input::-ms-reveal { display: none; }
+
+/* ---- dialog and toast ---- */
+dialog.modal { width: min(440px, calc(100vw - 32px)); padding: 24px; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); color: var(--text); box-shadow: 0 24px 64px -16px rgba(10, 14, 20, .35); }
+dialog.modal::backdrop { background: rgba(12, 14, 18, .48); }
+.modal h2 { font-size: 17px; line-height: 1.35; margin-bottom: 10px; overflow-wrap: anywhere; }
+.modal-body { color: var(--text-2); font-size: 14px; display: grid; gap: 12px; }
+.modal-body strong { color: var(--text); }
+.modal-list { border: 1px solid var(--border); border-radius: var(--r-ctl); max-height: 180px; overflow: auto; }
+.modal-list li { display: flex; gap: 8px; align-items: center; padding: 8px 12px; color: var(--text); }
+.modal-list li + li { border-top: 1px solid var(--border); }
+.modal .fgroup { margin-top: 14px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; flex-wrap: wrap; }
+#toasts { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 90; display: grid; gap: 8px; pointer-events: none; width: max-content; max-width: calc(100vw - 32px); }
+.toast { display: flex; align-items: center; gap: 8px; background: var(--toast-bg); color: var(--toast-fg); padding: 10px 16px; border-radius: 999px; font-size: 13.5px; box-shadow: 0 12px 32px -12px rgba(0, 0, 0, .4); animation: rise .22s ease-out; }
+
+/* ---- the document page ---- */
+.pg { background: var(--paper); color: var(--paper-ink); font-family: 'Source Serif 4', Georgia, serif; font-size: 14.5px; line-height: 1.66; padding: 34px 40px 24px; border-radius: 3px; box-shadow: var(--paper-shadow); aspect-ratio: 8.5 / 11; display: flex; flex-direction: column; width: 100%; max-width: 600px; margin: 0 auto; }
+.pg-run { display: flex; justify-content: space-between; gap: 12px; font-family: var(--font); font-size: 11px; color: #5d6168; border-bottom: 1px solid #e2e3e6; padding-bottom: 8px; }
+.pg-title { font-size: 19px; font-weight: 700; line-height: 1.3; margin: 24px 0 8px; }
+.pg-h { font-weight: 600; margin: 14px 0 3px; }
+.pg p { margin: 0 0 8px; }
+.pg-num { margin-top: auto; padding-top: 20px; text-align: center; font-family: var(--font); font-size: 11px; color: #5d6168; }
+.pg-blank { margin-top: 24px; color: #5d6168; font-family: var(--font); font-size: 13px; }
+mark.hl { background: var(--mark); color: var(--mark-ink); padding: 1px 2px; border-radius: 2px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.pg mark.hl { color: inherit; }
+.pg-table { width: 100%; border-collapse: collapse; font-family: var(--font); font-size: 13px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+.pg-table th, .pg-table td { border: 1px solid #d9dbe0; padding: 7px 8px; text-align: right; font-weight: 400; }
+.pg-table thead th { background: #f1f2f4; font-weight: 600; }
+.pg-table th:first-child { text-align: left; }
+.pg-table tfoot th, .pg-table tfoot td { font-weight: 600; }
+.pg-table td.cell-hl { background: var(--mark); outline: 2px solid #b88a00; outline-offset: -2px; }
+.pg-table td.cell-hl mark { background: transparent; font-weight: 700; }
+.pg-sheet { padding-left: 24px; padding-right: 24px; }
+
+.spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
+.skeleton { display: grid; gap: 10px; margin-top: 12px; }
+.skeleton i { display: block; height: 11px; border-radius: 6px; background: var(--hover); animation: breathe 1.4s ease-in-out infinite; }
+.scope { position: relative; min-width: 0; }
+.scope summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border-radius: 8px; font-size: 13px; color: var(--text-2); cursor: pointer; white-space: nowrap; }
+.scope summary::-webkit-details-marker { display: none; }
+.scope summary:hover, .scope[open] summary { background: var(--hover); color: var(--text); }
+.scope-pop { position: absolute; bottom: calc(100% + 8px); left: 0; z-index: 30; width: min(290px, 80vw); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 8px; box-shadow: 0 18px 40px -16px rgba(10, 14, 20, .3); }
+.scope-pop p { font-size: 12px; font-weight: 600; color: var(--text-3); padding: 4px 8px 6px; }
+.scope-pop label { display: flex; gap: 10px; align-items: center; padding: 7px 8px; border-radius: 8px; font-size: 13.5px; cursor: pointer; min-width: 0; }
+.scope-pop label span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scope-pop label:hover { background: var(--hover); }
+.codes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+.codes li { background: var(--hover); border-radius: 6px; padding: 6px 10px; user-select: all; }
+.wide-panel p { font-size: 13.5px; color: var(--text-2); }
+.wide-panel strong { color: var(--text); display: block; }
+.qr { width: 148px; height: 148px; border-radius: 8px; flex: none; }
+.seg { display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--r-ctl); padding: 2px; gap: 2px; }
+.seg label { position: relative; }
+.seg input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; }
+.seg span { display: block; padding: 5px 14px; border-radius: calc(var(--r-ctl) - 3px); font-size: 13.5px; color: var(--text-2); }
+.seg input:checked + span { background: var(--hover-strong); color: var(--text); font-weight: 600; }
+.seg input:focus-visible + span { outline: 2px solid var(--focus); }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes breathe { 50% { opacity: .45; } }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+  .spinner { border-top-color: var(--accent); }
+}
+
+:root {
+  --font: 'Figtree', 'Segoe UI', system-ui, sans-serif;
+  --bg: #ffffff; --side: #f7f7f5; --surface: #ffffff; --field: #ffffff; --desk: #eeeeea;
+  --border: #e6e5e0; --border-strong: #cfcdc6;
+  --text: #1d1c1a; --text-2: #4f4d48; --text-3: #6a6861;
+  --accent: #17614d; --accent-soft: #e6f1ec; --on-accent: #ffffff;
+  --hover: #efeeea; --hover-strong: #e6e5df; --bubble: #f2f1ed;
+  --primary: #1d1c1a; --on-primary: #ffffff;
+  --danger: #ac2b20; --danger-soft: #fcebe9; --warn: #855300; --warn-soft: #fbf0da;
+  --focus: #17614d; --focus-ring: rgba(23, 97, 77, .18); --check: #17614d;
+  --paper: #ffffff; --paper-ink: #1f2024; --mark: #fbe59a; --mark-ink: #1f2024;
+  --paper-shadow: 0 1px 2px rgba(20, 20, 16, .08), 0 8px 28px -12px rgba(20, 20, 16, .18);
+  --toast-bg: #1d1c1a; --toast-fg: #ffffff;
+  --logo-bg: #1d1c1a; --logo-fg: #ffffff; --logo-hl: #f4d35e;
+  --r-ctl: 10px; --r-card: 16px;
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #1b1b19; --side: #151514; --surface: #232321; --field: #232321; --desk: #111110;
+  --border: #30302c; --border-strong: #474641;
+  --text: #edecE8; --text-2: #c0beb6; --text-3: #9d9b93;
+  --accent: #79cdb2; --accent-soft: #1b362e; --on-accent: #0c211b;
+  --hover: #262623; --hover-strong: #33322e; --bubble: #2a2a27;
+  --primary: #edece8; --on-primary: #1b1b19;
+  --danger: #f49b92; --danger-soft: #3a201e; --warn: #e6b862; --warn-soft: #35290f;
+  --focus: #79cdb2; --focus-ring: rgba(121, 205, 178, .22); --check: #79cdb2;
+  --paper: #e9e8e3; --paper-ink: #1f2024; --mark: #f5d565; --mark-ink: #1f2024;
+  --paper-shadow: 0 10px 34px -12px rgba(0, 0, 0, .7);
+  --toast-bg: #edece8; --toast-fg: #1b1b19;
+  --logo-bg: #edece8; --logo-fg: #1b1b19; --logo-hl: #b8911c;
+  color-scheme: dark;
+}
+
+/* ---- buttons ---- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: var(--r-ctl); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none; transition: background-color .15s, border-color .15s; }
+.btn:hover { background: var(--hover); }
+.btn-primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.btn-primary:hover { background: var(--primary); opacity: .88; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+.btn-danger:hover { background: var(--danger); opacity: .9; }
+.btn-danger-quiet { color: var(--danger); }
+.btn-sm { min-height: 32px; padding: 0 11px; font-size: 13px; }
+.btn-block { width: 100%; min-height: 44px; }
+.icon-btn { display: inline-grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 8px; background: transparent; color: var(--text-3); flex: none; }
+.icon-btn:hover { background: var(--hover); color: var(--text); }
+.icon-btn[aria-pressed="true"] { color: var(--accent); background: var(--accent-soft); }
+.icon-btn:disabled { opacity: .35; background: transparent; }
+.link { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-size: inherit; }
+.badge { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--hover); color: var(--text-2); white-space: nowrap; }
+.badge-ok { background: var(--accent-soft); color: var(--accent); }
+.badge-busy { background: var(--warn-soft); color: var(--warn); }
+.badge-bad { background: var(--danger-soft); color: var(--danger); }
+
+/* ---- auth ---- */
+.auth { min-height: 100vh; min-height: 100dvh; background: var(--side); display: grid; grid-template-rows: auto 1fr auto; }
+.auth-top { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; }
+.brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 700; font-size: 16px; letter-spacing: -.01em; color: var(--text); text-decoration: none; }
+.auth main { display: grid; place-items: center; padding: 16px; }
+.auth-card { width: 100%; max-width: 400px; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 32px; box-shadow: 0 1px 2px rgba(20, 20, 16, .04), 0 24px 48px -32px rgba(20, 20, 16, .18); }
+.auth-title { font-size: 24px; letter-spacing: -.02em; line-height: 1.2; }
+.auth-sub { color: var(--text-2); margin-top: 6px; font-size: 14.5px; }
+.auth-card form { display: grid; gap: 16px; margin-top: 20px; }
+.auth-alt { text-align: center; font-size: 13.5px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: var(--hover); border-radius: 12px; padding: 3px; margin-top: 22px; }
+.tabs a { text-align: center; padding: 7px 0; border-radius: 9px; text-decoration: none; color: var(--text-2); font-weight: 600; font-size: 14px; }
+.tabs a[aria-current="page"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, .1); }
+.auth-foot { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 22px; padding: 20px; color: var(--text-3); font-size: 13px; }
+.auth-foot li { display: flex; align-items: center; gap: 6px; }
+
+/* ---- shell ---- */
+.app { display: grid; grid-template-columns: 264px minmax(0, 1fr); height: 100vh; height: 100dvh; overflow: hidden; }
+.app.has-panel { grid-template-columns: 264px minmax(0, 1fr) minmax(400px, 480px); }
+.side { background: var(--side); border-right: 1px solid var(--border); display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.side-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 12px 10px 16px; }
+.side-close { display: none; }
+.side-actions { padding: 0 10px; display: grid; gap: 2px; }
+.new-chat { justify-content: flex-start; margin-bottom: 8px; }
+.nav-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 14px; font-weight: 500; text-align: left; text-decoration: none; }
+.nav-item:hover { background: var(--hover); color: var(--text); }
+.nav-item[aria-current="page"] { background: var(--hover-strong); color: var(--text); font-weight: 600; }
+.nav-item .count { margin-left: auto; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.nav-item .truncate { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.side-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 10px 16px; }
+.side-label { font-size: 12px; font-weight: 600; color: var(--text-3); padding: 14px 10px 4px; }
+.side-empty { padding: 4px 10px; font-size: 13px; color: var(--text-3); }
+.account { display: flex; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border-top: 1px solid var(--border); }
+.account a { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; text-decoration: none; color: var(--text); padding: 4px; border-radius: 8px; }
+.account a:hover, .account a[aria-current="page"] { background: var(--hover); }
+.avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; }
+.account strong { display: block; font-size: 13.5px; line-height: 1.3; }
+.account small { display: block; font-size: 12px; color: var(--text-3); line-height: 1.3; }
+.scrim { display: none; }
+
+.main { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg); }
+.top { display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 14px 0 20px; flex: none; }
+.top-title { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-btn { display: none; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; }
+.scroll:focus-visible { outline-offset: -2px; }
+.col { width: 100%; max-width: 732px; margin: 0 auto; padding: 8px 24px 28px; }
+
+/* ---- conversation ---- */
+.turn { padding-top: 16px; }
+.turn + .turn { margin-top: 16px; }
+.q { width: fit-content; max-width: 82%; margin-left: auto; background: var(--bubble); border-radius: 18px 18px 6px 18px; padding: 10px 16px; font-size: 15.5px; font-weight: 500; line-height: 1.5; overflow-wrap: anywhere; }
+.a { margin-top: 20px; min-width: 0; }
+.status { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.status-ok { color: var(--accent); }
+.status-none { color: var(--warn); }
+.ans { font-size: 16.5px; line-height: 1.75; margin-top: 8px; overflow-wrap: anywhere; }
+.ans.draft { color: var(--text-3); }
+.cite { display: inline-grid; place-items: center; min-width: 19px; height: 19px; padding: 0 5px; margin-left: 4px; vertical-align: 2px; border: 0; border-radius: 6px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; position: relative; }
+button.cite::after { content: ''; position: absolute; inset: -5px -3px; }
+button.cite:hover, .cite[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+.cite.is-draft { background: var(--hover); color: var(--text-3); }
+.sources { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.sources li { max-width: 100%; min-width: 0; }
+.source { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 46px; padding: 6px 14px 6px 8px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); text-align: left; }
+.source:hover { border-color: var(--border-strong); background: var(--side); }
+.source[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.source .n { width: 28px; height: 28px; border-radius: 8px; background: var(--hover); display: grid; place-items: center; font-size: 12px; font-weight: 700; flex: none; }
+.source span.t { min-width: 0; display: grid; line-height: 1.35; }
+.source strong { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.source small { font-size: 12px; color: var(--text-3); }
+.source[aria-pressed="true"] small { color: var(--text-2); }
+.turn-actions { display: flex; gap: 2px; margin-top: 10px; margin-left: -8px; }
+.refusal p { margin-top: 8px; }
+.refusal .lead { font-size: 16.5px; line-height: 1.65; }
+.refusal .why { color: var(--text-2); }
+.searched { margin-top: 16px; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.searched h3 { font-size: 12.5px; color: var(--text-3); padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--side); }
+.searched li { display: flex; align-items: center; gap: 10px; padding: 9px 14px; font-size: 13.5px; }
+.searched li + li { border-top: 1px solid var(--border); }
+.searched li span:nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.searched li small { color: var(--text-3); white-space: nowrap; }
+.next { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.notice { margin-top: 8px; padding: 12px 14px; border-radius: 12px; background: var(--hover); color: var(--text-2); font-size: 14px; }
+
+.composer-wrap { flex: none; padding: 0 24px 12px; }
+.composer { max-width: 684px; margin: 0 auto; border: 1px solid var(--border-strong); border-radius: 22px; background: var(--field); box-shadow: 0 2px 4px rgba(20, 20, 16, .04), 0 12px 32px -18px rgba(20, 20, 16, .22); padding: 8px; transition: border-color .15s, box-shadow .15s; }
+.composer:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px var(--focus-ring); }
+.composer textarea { display: block; width: 100%; border: 0; resize: none; padding: 8px 10px 6px; font-size: 16px; line-height: 1.5; min-height: 40px; max-height: 160px; outline: 0; }
+.composer-bar { display: flex; align-items: center; gap: 4px; }
+.composer-bar .spacer { flex: 1; }
+.send { width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--primary); color: var(--on-primary); flex: none; }
+.send:disabled { background: var(--hover-strong); color: var(--text-3); }
+.hint { text-align: center; font-size: 12px; color: var(--text-3); margin-top: 8px; }
+
+.starter { padding: 8vh 0 0; }
+.starter h2, .home h1 { font-size: 30px; letter-spacing: -.025em; line-height: 1.15; font-weight: 700; }
+.starter > p, .home .lede { color: var(--text-2); margin-top: 8px; font-size: 15.5px; }
+.suggest { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 20px; }
+.suggest button { display: grid; gap: 4px; text-align: left; padding: 13px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); font-size: 14px; line-height: 1.45; font-weight: 500; }
+.suggest button:hover { background: var(--side); border-color: var(--border-strong); }
+.suggest small { color: var(--text-3); font-size: 12px; font-weight: 400; }
+
+.drop { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 34px 20px; border: 1.5px dashed var(--border-strong); border-radius: 18px; background: var(--side); }
+.drop .drop-ic { width: 44px; height: 44px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); display: grid; place-items: center; margin-bottom: 8px; }
+.drop strong { font-size: 15.5px; }
+.drop p { font-size: 13px; color: var(--text-3); max-width: 46ch; }
+.drop .btn { margin-top: 12px; }
+body.dragging .drop { border-color: var(--accent); background: var(--accent-soft); }
+.home { padding-top: 6vh; }
+.home .drop { margin-top: 26px; }
+.home h2 { font-size: 13px; color: var(--text-3); margin-top: 30px; }
+.home .suggest { margin-top: 10px; }
+
+/* ---- source panel ---- */
+.panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--side); border-left: 1px solid var(--border); }
+.panel-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 18px; border-bottom: 1px solid var(--border); }
+.panel-head > div { flex: 1; min-width: 0; }
+.panel-head h2 { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#src-title:focus { outline: none; }
+.panel-head p { font-size: 12.5px; color: var(--text-3); }
+.panel-tools { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+.panel-tools .tab { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid transparent; background: transparent; font-size: 12.5px; font-weight: 600; color: var(--text-2); }
+.panel-tools .tab:hover { background: var(--hover); }
+.panel-tools .tab[aria-pressed="true"] { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+.pager { margin-left: auto; display: flex; align-items: center; gap: 2px; font-size: 12.5px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.desk { flex: 1; min-height: 0; overflow: auto; padding: 20px; background: var(--desk); }
+.desk:focus-visible { outline-offset: -3px; }
+.panel-foot { display: flex; gap: 10px; align-items: flex-start; padding: 12px 18px; border-top: 1px solid var(--border); font-size: 12.5px; color: var(--text-2); }
+.swatch { width: 14px; height: 14px; border-radius: 3px; background: var(--mark); border: 1px solid #a57c00; flex: none; margin-top: 2px; }
+
+/* ---- library, upload, settings ---- */
+.page { max-width: 980px; margin: 0 auto; padding: 16px 32px 48px; width: 100%; }
+.page.narrow { max-width: 732px; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.page-head h1 { font-size: 28px; letter-spacing: -.025em; line-height: 1.2; }
+.page-head p { color: var(--text-3); font-size: 14px; margin-top: 4px; }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.search { position: relative; flex: 1; min-width: 220px; }
+.search svg { position: absolute; left: 12px; top: 11px; color: var(--text-3); pointer-events: none; }
+.search .field { padding-left: 38px; height: 40px; }
+select.field { width: auto; height: 40px; padding: 0 32px 0 12px; appearance: none; font-size: 14px; background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%); background-position: calc(100% - 16px) 17px, calc(100% - 11px) 17px; background-size: 5px 5px; background-repeat: no-repeat; }
+.bulk { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; margin-bottom: 12px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; font-weight: 600; }
+.bulk span { flex: 1; }
+.table-wrap { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+table.docs { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.docs th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-3); padding: 10px 12px; background: var(--side); border-bottom: 1px solid var(--border); }
+.docs td { padding: 12px; border-bottom: 1px solid var(--border); font-size: 13.5px; color: var(--text-2); vertical-align: middle; }
+.docs tbody tr:last-child td { border-bottom: 0; }
+.docs tbody tr:hover td { background: var(--side); }
+.docs tbody tr.is-sel td { background: var(--accent-soft); }
+.docs tbody tr.is-sel .snip, .docs tbody tr.is-sel .meta { color: var(--text-2); }
+.docs .c-check { width: 46px; padding-left: 16px; padding-right: 0; }
+.docs .c-status { width: 132px; }
+.docs .c-len { width: 92px; }
+.docs .c-size { width: 84px; }
+.docs .c-up { width: 112px; }
+.docs .c-act { width: 52px; padding-left: 4px; padding-right: 10px; }
+.name { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.name > svg { margin-top: 1px; color: var(--text-3); }
+.name > div { min-width: 0; }
+.name strong { display: block; color: var(--text); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; line-height: 1.4; }
+.ver { font-size: 11.5px; font-weight: 600; color: var(--text-3); border: 1px solid var(--border-strong); border-radius: 5px; padding: 0 5px; margin-left: 6px; white-space: nowrap; }
+.snip, .meta { font-size: 12.5px; color: var(--text-3); margin-top: 2px; }
+.snip-page { font-weight: 700; color: var(--text-2); margin-right: 4px; }
+.meta.m-only { display: none; }
+.meta.is-bad { color: var(--danger); }
+.empty { text-align: center; padding: 48px 20px; color: var(--text-2); }
+.empty strong { display: block; color: var(--text); margin-bottom: 4px; }
+.empty .btn { margin-top: 14px; }
+
+.up-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: baseline; margin: 28px 0 10px; }
+.up-head h2 { font-size: 15px; }
+.up-head p { font-size: 13px; color: var(--text-3); }
+.uploads { border: 1px solid var(--border); border-radius: 14px; }
+.upload { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; }
+.upload + .upload { border-top: 1px solid var(--border); }
+.upload .u-ic { width: 36px; height: 36px; border-radius: 10px; background: var(--hover); color: var(--text-2); display: grid; place-items: center; flex: none; }
+.upload[data-stage="ready"] .u-ic { background: var(--accent-soft); color: var(--accent); }
+.upload[data-stage="failed"] .u-ic { background: var(--danger-soft); color: var(--danger); }
+.upload .u-body { flex: 1; min-width: 0; }
+.upload strong { display: block; font-size: 14px; overflow-wrap: anywhere; }
+.upload .u-meta { font-size: 13px; color: var(--text-3); }
+.upload[data-stage="failed"] .u-meta { color: var(--danger); }
+.upload .u-actions { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.bar { height: 4px; border-radius: 4px; background: var(--hover-strong); overflow: hidden; margin-top: 8px; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width .4s ease; }
+.fineprint { display: flex; gap: 10px; margin-top: 16px; font-size: 13px; color: var(--text-3); }
+
+.card { border: 1px solid var(--border); border-radius: 16px; margin-top: 10px; }
+.card > * + * { border-top: 1px solid var(--border); }
+.card > #twofa-panel:empty { display: none; }
+.section-h { font-size: 13px; color: var(--text-3); margin-top: 28px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; flex-wrap: wrap; }
+.row-text { flex: 1; min-width: 200px; }
+.row-text h3 { font-size: 14.5px; }
+.row-text p { font-size: 13.5px; color: var(--text-3); margin-top: 2px; max-width: 58ch; }
+.subpanel { padding: 18px 20px; display: grid; gap: 14px; max-width: 420px; justify-items: start; background: transparent; }
+.subpanel .fgroup { width: 100%; }
+.subpanel.twofa { max-width: none; display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+.subpanel.twofa > div { flex: 1; min-width: 220px; display: grid; gap: 12px; justify-items: start; }
+.subpanel code { background: var(--hover); padding: 1px 6px; border-radius: 6px; font-size: 13px; }
+.devices-block { padding: 4px 20px 16px; }
+.devices li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.devices .row-text { min-width: 0; }
+.devices strong { display: block; font-size: 14px; }
+.devices .row-text span { font-size: 12.5px; color: var(--text-3); }
+.devices + * { margin-top: 14px; }
+
+@media (max-width: 1240px) {
+  .app.has-panel { grid-template-columns: 264px minmax(0, 1fr); }
+  .panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 100%); z-index: 40; box-shadow: -24px 0 56px -24px rgba(0, 0, 0, .35); }
+}
+@media (max-width: 899px) {
+  .app, .app.has-panel { grid-template-columns: minmax(0, 1fr); }
+  .side { position: fixed; top: 0; bottom: 0; left: 0; width: min(290px, 86vw); z-index: 60; transform: translateX(-102%); visibility: hidden; transition: transform .22s ease, visibility 0s .22s; }
+  .app.nav-open .side { transform: none; visibility: visible; transition: transform .22s ease; }
+  .app.nav-open .scrim { display: block; position: fixed; inset: 0; z-index: 50; background: rgba(12, 14, 18, .45); border: 0; }
+  .side-close, .menu-btn { display: inline-grid; }
+  .top { padding: 0 8px; }
+  .nav-item { min-height: 40px; }
+}
+@media (max-width: 760px) {
+  .page { padding: 8px 16px 40px; }
+  .docs thead th:not(.c-check):not(.c-name):not(.c-act) { display: none; }
+  .docs .c-status, .docs .c-len, .docs .c-size, .docs .c-up { display: none; }
+  .meta.m-only { display: block; }
+  .toolbar .search { flex-basis: 100%; }
+  .toolbar select.field { flex: 1; }
+}
+@media (max-width: 560px) {
+  .col { padding: 4px 16px 24px; }
+  .composer-wrap { padding: 0 10px 10px; }
+  .hint { font-size: 11.5px; }
+  .suggest { grid-template-columns: minmax(0, 1fr); }
+  .q { max-width: 90%; }
+  .starter h2, .home h1 { font-size: 26px; }
+  .auth-card { padding: 24px 20px; border-radius: 16px; }
+  .sources li, .source { width: 100%; }
+  .panel { width: 100%; }
+  .desk { padding: 12px; }
+  .pg { padding: 24px 22px 18px; font-size: 14px; }
+}
+
+
+/* =================================================================
+   Focus+ additions: Documents / Uploads / Security (adapted from
+   Command), "Why this answer", menus, banners, shortcuts, drop veil.
+   Same tokens, radii and type as Focus.
+   ================================================================= */
+.top .icon-btn[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.menu-wrap { position: relative; }
+.menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 35; min-width: 232px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 6px; box-shadow: 0 18px 40px -16px rgba(10, 14, 20, .3); }
+.menu button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; text-align: left; font-size: 14px; white-space: nowrap; }
+.menu button:hover { background: var(--hover); }
+
+.banner { display: flex; align-items: center; gap: 12px; margin: 0 16px 8px; padding: 10px 10px 10px 14px; border-radius: 12px; background: var(--warn-soft); flex: none; }
+.banner > svg { color: var(--warn); }
+.banner div { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.45; }
+.banner strong { color: var(--warn); margin-right: 6px; }
+
+.turn-actions { align-items: center; flex-wrap: wrap; }
+.why-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 10px; margin-left: 6px; border: 0; border-radius: 8px; background: transparent; color: var(--text-2); font-size: 13px; font-weight: 600; }
+.why-btn:hover { background: var(--hover); color: var(--text); }
+.why-btn[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.followups { margin-top: 18px; border-top: 1px solid var(--border); }
+.followups h3 { font-size: 12.5px; color: var(--text-3); padding: 12px 0 2px; }
+.followups button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 6px 4px; border: 0; border-bottom: 1px solid var(--border); background: transparent; text-align: left; font-size: 14px; color: var(--text-2); }
+.followups li:last-child button { border-bottom: 0; }
+.followups button:hover { color: var(--text); background: var(--side); }
+.followups button svg { color: var(--text-3); }
+
+/* ---- why panel ---- */
+.why-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 18px 24px; }
+.why-body:focus-visible { outline-offset: -3px; }
+.why-q { font-size: 14px; color: var(--text-2); padding-top: 12px; }
+.tally { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.tally div { display: flex; flex-direction: column-reverse; padding: 10px 12px; }
+.tally div + div { border-left: 1px solid var(--border); }
+.tally dt { font-size: 12px; color: var(--text-3); }
+.tally dd { margin: 0; font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.why-body h3 { font-size: 12.5px; color: var(--text-3); margin: 22px 0 6px; }
+.why-list { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.why-list > li { display: flex; gap: 10px; padding: 11px 12px; font-size: 13.5px; line-height: 1.5; }
+.why-list > li + li { border-top: 1px solid var(--border); }
+.why-list > li > svg { margin-top: 2px; color: var(--accent); }
+.why-list > li.is-cut > svg { color: var(--danger); }
+.why-list > li > div { min-width: 0; flex: 1; }
+.why-list .reason { display: block; margin-top: 3px; color: var(--text-3); font-size: 12.5px; }
+.why-list .reason b { color: var(--danger); font-weight: 600; }
+.why-list .where { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 12.5px; font-weight: 600; flex-wrap: wrap; }
+.why-list .passage { margin-top: 3px; color: var(--text-2); }
+.calc { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-variant-numeric: tabular-nums; }
+.calc div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 12px; }
+.calc div + div { border-top: 1px solid var(--border); }
+.calc dt { grid-column: 1 / -1; font-size: 12px; font-weight: 600; color: var(--text-3); }
+.calc dd { margin: 0; font-size: 13px; color: var(--text-2); }
+.calc dd.r { font-weight: 700; color: var(--text); text-align: right; }
+.calc div.total { background: var(--accent-soft); border-radius: 0 0 11px 11px; }
+.calc div.total dt, .calc div.total dd { color: var(--text); }
+.why-note { font-size: 12.5px; color: var(--text-3); margin-top: 8px; }
+
+/* ---- shared page frame for library screens ---- */
+.work { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 24px 40px; }
+.work:focus-visible { outline-offset: -2px; }
+.work-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.work-head h1 { font-size: 24px; letter-spacing: -.022em; line-height: 1.2; }
+.work-head p { font-size: 13.5px; color: var(--text-3); margin-top: 2px; }
+
+/* ---- documents: dense table ---- */
+table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.grid th { text-align: left; font-size: 12px; font-weight: 600; color: var(--text-3); padding: 9px 10px; background: var(--side); border-bottom: 1px solid var(--border); }
+.grid td { padding: 7px 10px; height: 48px; border-bottom: 1px solid var(--border); font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.grid tbody tr:last-child td { border-bottom: 0; }
+.grid tbody tr { cursor: pointer; }
+.grid tbody tr:hover td { background: var(--side); }
+.grid tbody tr.is-open td, .grid tbody tr.is-sel td { background: var(--accent-soft); }
+.grid tbody tr.is-open td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.grid tbody tr.is-open .snip, .grid tbody tr.is-sel .snip, .grid tbody tr.is-open .meta, .grid tbody tr.is-sel .meta { color: var(--text-2); }
+.grid .c-check { width: 42px; padding-left: 14px; padding-right: 0; }
+.grid .c-ver { width: 66px; }
+.grid .c-len { width: 62px; }
+.grid .c-status { width: 108px; }
+.grid .c-up { width: 80px; }
+.fname { display: flex; gap: 10px; align-items: center; min-width: 0; }
+.fname > div { min-width: 0; }
+.tag { flex: none; width: 42px; height: 20px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .03em; color: var(--text-2); background: var(--surface); }
+.rowbtn { border: 0; background: none; padding: 0; text-align: left; font-weight: 600; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; border-radius: 4px; }
+.grid .meta.is-bad, .grid tbody tr.is-open .meta.is-bad { color: var(--danger); }
+
+/* ---- inspector ---- */
+.insp-body { flex: 1; min-height: 0; overflow: auto; padding: 0 18px 24px; }
+.insp-body:focus-visible { outline-offset: -3px; }
+.panel-head .insp-close { display: none; }
+.facts { margin: 0; padding: 14px 0 4px; display: grid; gap: 7px; font-size: 13.5px; }
+.facts div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 10px; align-items: center; }
+.facts dt { color: var(--text-3); }
+.facts dd { margin: 0; }
+.insp-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding: 12px 0 4px; }
+.insp-actions .btn-sm { padding: 0 8px; }
+@media (min-width: 1241px) { .app.has-panel[data-panel="doc"], .app.has-panel[data-panel="upload"], .app.has-panel[data-panel="activity"] { grid-template-columns: 264px minmax(0, 1fr) 360px; } }
+.insp-body h3 { font-size: 12.5px; color: var(--text-3); margin: 20px 0 8px; }
+.versions { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.versions li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 8px; padding: 10px 12px; font-size: 13.5px; align-items: center; }
+.versions li + li { border-top: 1px solid var(--border); }
+.versions b { font-weight: 700; color: var(--text-3); }
+.versions li.cur b { color: var(--accent); }
+.versions strong { display: block; font-size: 13.5px; }
+.versions small { display: block; font-size: 12px; color: var(--text-3); }
+.versions time { font-size: 12px; color: var(--text-3); }
+
+/* ---- uploads ---- */
+.strip { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 16px; border: 1.5px dashed var(--border-strong); border-radius: 14px; background: var(--side); }
+.strip > svg { color: var(--text-2); }
+.strip div { flex: 1; min-width: 200px; }
+.strip strong { display: block; font-size: 14.5px; }
+.strip p { font-size: 13px; color: var(--text-3); }
+body.dragging .strip { border-color: var(--accent); background: var(--accent-soft); }
+.group-h { font-size: 12.5px; color: var(--text-3); margin: 22px 0 8px; }
+.queue { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.qrow { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 14px; align-items: center; cursor: pointer; }
+.qrow + .qrow { border-top: 1px solid var(--border); }
+.qrow:hover { background: var(--side); }
+.qrow.is-open { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.qrow .q-side { display: flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.qrow .u-meta { grid-column: 2 / -1; font-size: 13px; color: var(--text-3); }
+.qrow.is-open .u-meta { color: var(--text-2); }
+.qrow[data-stage="failed"] .u-meta { color: var(--danger); }
+.qrow .u-actions { grid-column: 2 / -1; display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.qrow .bar { grid-column: 2 / -1; margin-top: 6px; }
+
+.steps { padding-top: 6px; }
+.steps li { position: relative; display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; padding-bottom: 14px; font-size: 13.5px; line-height: 1.35; }
+.steps li:not(:last-child)::before { content: ''; position: absolute; left: 8.5px; top: 19px; bottom: 1px; width: 1px; background: var(--border-strong); }
+.steps .dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--border-strong); display: grid; place-items: center; background: var(--side); }
+.steps li.done .dot { background: var(--accent-soft); border-color: var(--accent-soft); color: var(--accent); }
+.steps li.now .dot { border: 2px solid var(--border-strong); border-top-color: var(--accent); animation: spin .8s linear infinite; }
+.steps li.fail .dot { background: var(--danger-soft); border-color: var(--danger-soft); color: var(--danger); }
+.steps li.todo, .steps li.skipped { color: var(--text-3); }
+.steps li.now { font-weight: 600; }
+.steps small { display: block; font-size: 12px; color: var(--text-3); font-weight: 400; margin-top: 1px; }
+.steps li.fail small { color: var(--danger); }
+
+/* ---- security ---- */
+.sec .inner { max-width: 640px; margin: 0 auto; }
+.activity-list li { display: flex; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 13.5px; line-height: 1.4; }
+.activity-list li svg { color: var(--text-3); margin-top: 1px; }
+.activity-list li div { min-width: 0; overflow-wrap: anywhere; }
+.activity-list time { display: block; font-size: 12px; color: var(--text-3); }
+.activity-note { font-size: 12.5px; color: var(--text-3); margin-top: 12px; }
+.activity-inline { display: none; }
+.sec .section-h { margin-top: 22px; }
+.sec .section-h:first-of-type { margin-top: 0; }
+.sec .card { margin-top: 8px; }
+.sec .row { padding: 14px 16px; }
+.sec .devices-block { padding: 2px 16px 14px; }
+.sec .row-text h3 { display: flex; align-items: center; gap: 8px; }
+.switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; cursor: pointer; }
+
+/* ---- overlays ---- */
+.veil { position: fixed; inset: 0; z-index: 80; display: none; place-items: center; padding: 24px; background: rgba(12, 14, 18, .5); pointer-events: none; }
+body.dragging .veil { display: grid; }
+.veil div { display: grid; justify-items: center; gap: 6px; text-align: center; width: min(420px, 100%); padding: 36px 24px; border: 2px dashed var(--accent); border-radius: 20px; background: var(--surface); color: var(--text); }
+.veil strong { font-size: 18px; }
+.veil p { font-size: 13.5px; color: var(--text-2); }
+dialog.modal.wide { width: min(560px, calc(100vw - 32px)); }
+.keys h3 { font-size: 12.5px; color: var(--text-3); margin: 6px 0 2px; }
+.keys li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--border); color: var(--text); font-size: 14px; }
+.keys-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 24px; }
+kbd { font: 600 12px/1 var(--font); border: 1px solid var(--border-strong); border-bottom-width: 2px; border-radius: 6px; padding: 4px 7px; background: var(--surface); white-space: nowrap; color: var(--text-2); }
+.preview-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; font-size: 13px; }
+
+@media (max-width: 1240px) {
+  .panel-head .insp-close { display: inline-grid; }
+  .activity-inline { display: block; }
+}
+@media (max-width: 760px) {
+  .work { padding: 4px 16px 32px; }
+  .grid thead th:not(.c-check):not(.c-name) { display: none; }
+  .grid .c-ver, .grid .c-len, .grid .c-status, .grid .c-up { display: none; }
+  .grid td { padding-top: 10px; padding-bottom: 10px; }
+  .keys-cols { grid-template-columns: minmax(0, 1fr); }
+  .banner { margin: 0 10px 8px; flex-wrap: wrap; }
+  .top .hide-s { display: none; }
+}
+@media (max-width: 420px) {
+  .qrow { grid-template-columns: minmax(0, 1fr) auto; }
+  .qrow .tag { display: none; }
+  .qrow .u-meta, .qrow .u-actions, .qrow .bar { grid-column: 1 / -1; }
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main" data-act="skip">Skip to content</a>
+<div id="app"></div>
+<input type="file" id="file-input" multiple data-change="files" hidden accept=".pdf,.docx,.pptx,.xlsx,.csv,.txt,.md,.html,.png,.jpg,.jpeg">
+<div class="veil" aria-hidden="true"><div><strong>Drop to upload</strong><p>Release anywhere. Files are encrypted as they arrive.</p></div></div>
+<p class="sr-only" id="sr-live" role="status" aria-live="polite"></p>
+<div id="toasts" role="status" aria-live="polite"></div>
+<noscript><p style="padding:24px">This prototype needs JavaScript.</p></noscript>
+<script>
+"use strict";
+/* ---------- icons: one hand-written 24px line set ---------- */
+const ICONS = {
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/>',
+  file: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4"/>',
+  text: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+  sheet: '<path d="M7 3h7l4 4v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z"/><path d="M14 3v4h4M9 11.5h6v6H9zM9 14.5h6M12 11.5v6"/>',
+  upload: '<path d="M12 16V5M7.5 9 12 4.5 16.5 9M5 16v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/>',
+  download: '<path d="M12 4v11M7.5 11l4.5 4.5 4.5-4.5M5 19h14"/>',
+  up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="1.5"/>',
+  x: '<path d="M6 6l12 12M18 6 6 18"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  shield: '<path d="M12 3 5 6v5.5c0 4.3 2.9 7.8 7 9.5 4.1-1.7 7-5.2 7-9.5V6l-7-3Z"/>',
+  verified: '<path d="M12 3 5 6v5.5c0 4.3 2.9 7.8 7 9.5 4.1-1.7 7-5.2 7-9.5V6l-7-3Z"/><path d="m8.8 12 2.2 2.2 4.2-4.4"/>',
+  lock: '<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l2.5 2.5M14 9l2 2"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/>',
+  eyeoff: '<path d="M4 4l16 16M9.5 5.8A9 9 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-2.7 3.4M14.2 14.2a3 3 0 0 1-4.3-4.3M6.3 7.4A16 16 0 0 0 2.5 12S6 18.5 12 18.5a9 9 0 0 0 4-.9"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+  moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10Z"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+  trash: '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6.5 7l.8 12a1 1 0 0 0 1 1h7.4a1 1 0 0 0 1-1l.8-12M10 11v5M14 11v5"/>',
+  left: '<path d="m14.5 6-6 6 6 6"/>',
+  right: '<path d="m9.5 6 6 6-6 6"/>',
+  down: '<path d="m6 9.5 6 6 6-6"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 9V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h4"/>',
+  like: '<path d="M7 11v9H4v-9h3ZM7 11l4-7c1.3 0 2.2 1 2 2.3L12.5 10H18a2 2 0 0 1 2 2.4l-1.3 6A2 2 0 0 1 16.7 20H7"/>',
+  dislike: '<path d="M17 13V4h3v9h-3ZM17 13l-4 7c-1.3 0-2.2-1-2-2.3l.5-3.7H6a2 2 0 0 1-2-2.4l1.3-6A2 2 0 0 1 7.3 4H17"/>',
+  alert: '<path d="M12 4 3 19.5h18L12 4ZM12 10v4M12 17v.01"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8v.01"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  laptop: '<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 19h18"/>',
+  phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+  chat: '<path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 3.5V17H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/>',
+  library: '<path d="M5 4v16M9 4v16M13 5l5 14.5"/>',
+  logout: '<path d="M10 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9"/>',
+  refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4v4h-4"/>',
+  more: '<path d="M12 5.5v.01M12 12v.01M12 18.5v.01" stroke-width="2.6"/>',
+  keyboard: '<rect x="3" y="6" width="18" height="12" rx="2"/><path d="M7 10h.01M11 10h.01M15 10h.01M17 14h.01M7 14h.01M10 14h4"/>',
+  why: '<path d="M11 6h9M11 12h9M11 18h9M3.5 6l1.5 1.5L7.500 5M3.500 12l1.5 1.5L7.500 11M3.500 18l1.5 1.5L7.500 17"/>',
+  edit: '<path d="M4 20h4L19.500 8.500a2.1 2.100 0 0 0-3-3L5 17v3ZM14.500 7.500l3 3"/>',
+  follow: '<path d="M5 4v9a2 2 0 0 0 2 2h11M14 11l4 4-4 4"/>',
+  offline: '<path d="M4 4l16 16M8.500 16a5 5 0 0 1 6-.6M5 12.500a10 10 0 0 1 3.5-2.2M2 9a15 15 0 0 1 3.5-2.3M12 5a15 15 0 0 1 10 4M15.500 10.500a10 10 0 0 1 3.5 2M12 19.500v.01"/>',
+  history: '<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4v4h4M12 8v4.5l3 1.5"/>',
+};
+const icon = (n, s = 18) => `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[n]}</svg>`;
+const LOGO = `<svg class="logo-mark" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="1" y="1" width="22" height="22" rx="6.5" fill="var(--logo-bg)"/><path d="M7 8h10M7 16h6" stroke="var(--logo-fg)" stroke-width="1.8" stroke-linecap="round"/><path d="M7 12h10" stroke="var(--logo-hl)" stroke-width="3" stroke-linecap="round"/></svg>`;
+
+/* ---------- shared helpers ---------- */
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const fmt = (n) => n.toLocaleString('en-US');
+
+/* ---------- sample documents ---------- */
+const DOCS0 = [
+  { id: 'hb', name: 'Employee Handbook.docx', kind: 'word', type: 'Word', ext: 'DOCX', unit: 'page', pages: 24, size: '412 KB', v: 2, updated: '9 Dec', status: 'ready', openPage: 4, versions: [{ v: 2, date: '9 Dec' }, { v: 1, date: '3 Mar' }] },
+  { id: 'va', name: 'Vendor Agreement.pdf', kind: 'pdf', type: 'PDF', ext: 'PDF', unit: 'page', pages: 12, size: '1.1 MB', v: 1, updated: '5 Dec', status: 'ready', openPage: 7, versions: [{ v: 1, date: '5 Dec' }] },
+  { id: 'sx', name: 'Sales 2026.xlsx', kind: 'sheet', type: 'Spreadsheet', ext: 'XLSX', unit: 'sheet', pages: 3, size: '86 KB', v: 3, updated: '28 Nov', status: 'ready', openPage: 1, versions: [{ v: 3, date: '28 Nov' }, { v: 2, date: '6 Oct' }, { v: 1, date: '8 Jul' }] },
+  { id: 'sp', name: 'Security Policy.pdf', kind: 'pdf', type: 'PDF', ext: 'PDF', unit: 'page', pages: 6, size: '238 KB', v: 1, updated: '14 Nov', status: 'ready', openPage: 2, versions: [{ v: 1, date: '14 Nov' }] },
+  { id: 'ol', name: 'Office Lease.pdf', kind: 'pdf', type: 'PDF', ext: 'PDF', unit: 'page', pages: 31, size: '2.4 MB', v: 1, updated: 'Today', status: 'processing', note: 'Reading page 14 of 31', openPage: 1, versions: [{ v: 1, date: 'Today' }] },
+  { id: 'nd', name: 'Supplier NDA (signed).pdf', kind: 'pdf', type: 'PDF', ext: 'PDF', unit: 'page', pages: null, size: '640 KB', v: 1, updated: 'Today', status: 'failed', note: 'Password-protected, so it can’t be read.', openPage: 1, versions: [{ v: 1, date: 'Today' }] },
+];
+/* Each line: [type, text, id?]  type: h = heading, p = paragraph */
+const PAGES = {
+  hb: {
+    3: { head: '3. Hours and place of work', lines: [['h', '3.1 Working hours'], ['p', 'The standard week is forty hours, Monday to Friday. Core hours are from 10:00 to 16:00 in your local office.'], ['h', '3.2 Remote work'], ['p', 'You may work remotely up to three days a week by agreement with your manager. Equipment is provided by the company and remains its property.']] },
+    4: { head: '4. Joining and probation', lines: [['h', '4.1 Probation period'], ['p', 'Every new employee serves a probation period of six months from the start date.', 'len'], ['p', 'The company may extend probation once, by up to three months, by giving written notice before the initial period ends.', 'ext'], ['p', 'During probation either side may end employment with two weeks’ notice.'], ['h', '4.2 Reviews'], ['p', 'Your manager holds a review at the end of month three and again before the probation period ends. Both are recorded in your file.']] },
+    5: { head: '5. After probation', lines: [['h', '5.1 Confirmation'], ['p', 'If probation is extended, HR confirms the new end date and the reasons in writing.', 'conf'], ['p', 'Once probation is complete you receive written confirmation of your permanent appointment.'], ['h', '5.2 Benefits'], ['p', 'Private health cover and the pension contribution start on the first day of the month after confirmation.']] },
+  },
+  va: {
+    6: { head: '11. Fees and payment', lines: [['h', '11.1 Invoicing'], ['p', 'The Supplier invoices monthly in arrears. Payment is due within thirty (30) days of a valid invoice.'], ['h', '11.2 Disputes'], ['p', 'Disputed amounts must be raised in writing before the due date. Undisputed amounts remain payable.']] },
+    7: { head: '12. Term and termination', lines: [['h', '12.1 Initial term'], ['p', 'This agreement runs for an initial term of twenty-four months from the effective date and then renews yearly.'], ['h', '12.2 Termination for convenience'], ['p', 'Either party may terminate this agreement by giving sixty (60) days’ written notice to the other party.', 'notice'], ['h', '12.3 Termination for breach'], ['p', 'Either party may terminate immediately if the other commits a material breach and does not remedy it within thirty days of being told in writing.']] },
+    8: { head: '13. Notices', lines: [['h', '13.1 Form of notice'], ['p', 'Notices under this agreement must be in writing and delivered by hand, recorded post or email to the address in Schedule 1.', 'form'], ['h', '13.2 When notice takes effect'], ['p', 'A notice sent by email takes effect on the next business day.']] },
+  },
+  sp: {
+    1: { head: '1. Purpose and scope', lines: [['p', 'This policy applies to everyone who uses company devices, accounts or data, including contractors.'], ['h', '2. Accounts'], ['p', 'Two-factor sign-in is required on email, payroll and source control.']] },
+    2: { head: '3. Lost or stolen devices', lines: [['h', '3.1 Reporting'], ['p', 'If a company laptop or phone is lost or stolen, report it to IT within one hour of noticing.', 'report'], ['h', '3.2 What happens next'], ['p', 'IT locks and wipes the device remotely and records the incident.', 'wipe'], ['p', 'Where personal data may be exposed, the privacy lead is told the same day.']] },
+    3: { head: '4. After an incident', lines: [['h', '4.1 Credentials'], ['p', 'Passwords for affected accounts are reset the same day.', 'reset'], ['h', '4.2 Review'], ['p', 'Every incident is reviewed within five working days.']] },
+  },
+  sx: {
+    1: { head: 'Sheet: EMEA by quarter', table: { cols: ['City', 'Q1', 'Q2', 'Q3'], rows: [['Berlin', '41,900', '45,350', '48,200'], ['London', '38,400', '39,100', '40,750'], ['Paris', '29,800', '31,200', '30,600'], ['Madrid', '22,150', '24,000', '25,900']] } },
+    2: { head: 'Sheet: Monthly', table: { cols: ['Month', 'Orders', 'Returns'], rows: [['July', '1,204', '31'], ['August', '1,188', '27'], ['September', '1,342', '36']] } },
+    3: { head: 'Sheet: Notes', lines: [['p', 'Figures are in EUR. Q3 figures are final as of 5 October.']] },
+  },
+};
+const PAGE_TOTAL = { hb: 24, va: 12, sp: 6, sx: 3 };
+const SHEETS = { 1: 'EMEA', 2: 'Monthly', 3: 'Notes' };
+const pageLabel = (docId, page) => (docId === 'sx' ? `sheet ${SHEETS[page] || page}` : `p. ${page}`);
+const num = (s) => +String(s).replace(/,/g, '');
+
+/** The page as it looks in the file, with cited lines marked. hl = ids of lines, or 'r:c' table cells. */
+function pageHTML(docId, page, hl = []) {
+  const d = S.docs.find((x) => x.id === docId) || DOCS0.find((x) => x.id === docId);
+  const pg = PAGES[docId] && PAGES[docId][page];
+  const mark = (t, on) => (on ? `<mark class="hl">${esc(t)}</mark>` : esc(t));
+  let body;
+  if (!pg) body = `<div class="pg-blank">This prototype includes sample text for the cited pages only. In the product this is page ${page} of the original file.</div>`;
+  else if (pg.table) {
+    const t = pg.table;
+    body = `<table class="pg-table"><thead><tr>${t.cols.map((c) => `<th scope="col">${c}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r, i) => `<tr>${r.map((c, j) => (j === 0 ? `<th scope="row">${c}</th>` : `<td class="${hl.includes(i + ':' + j) ? 'cell-hl' : ''}">${mark(c, hl.includes(i + ':' + j))}</td>`)).join('')}</tr>`).join('')}</tbody></table>`;
+  } else body = pg.lines.map(([k, text, id]) => (k === 'h' ? `<div class="pg-h">${esc(text)}</div>` : `<p>${mark(text, id && hl.includes(id))}</p>`)).join('');
+  return `<div class="pg ${docId === 'sx' ? 'pg-sheet' : ''}"><div class="pg-run"><span>${esc(d.name.replace(/\.\w+$/, ''))}</span><span>Version ${d.v}</span></div>${pg ? `<div class="pg-title">${esc(pg.head)}</div>` : ''}${body}<div class="pg-num">${docId === 'sx' ? pageLabel(docId, page) : page}</div></div>`;
+}
+
+/* ---------- answering (canned, but refuses like the product) ---------- */
+/* Every answer carries its own record: what was searched, what was kept, what was removed, what was computed. */
+const P = (doc, page, text, used, note) => ({ doc, page, text, used, note });
+function answerFor(question, available) {
+  const s = question.toLowerCase();
+  const has = (id) => available.includes(id);
+  const count = () => available.reduce((n, id) => n + ({ hb: 41, va: 22, sx: 9, sp: 12 }[id] || 8), 0);
+  const refuse = (searched = [], removed = []) => ({ kind: 'insufficient', text: [], sources: [], follow: [], why: { total: count(), searched: searched.filter((p) => has(p.doc)), removed, calc: [] } });
+  const why = (searched, removed = [], calc = []) => ({ total: count(), searched: searched.filter((p) => has(p.doc)), removed, calc });
+
+  if (/parental|maternity|paternity/.test(s)) {
+    return refuse([P('hb', 5, 'Private health cover and the pension contribution start on the first day of the month after confirmation.', false, 'About benefits, but says nothing about parental leave.'), P('hb', 3, 'You may work remotely up to three days a week by agreement with your manager.', false, 'About where you work, not leave.'), P('sp', 1, 'This policy applies to everyone who uses company devices, accounts or data.', false, 'Unrelated to leave.')],
+      [{ claim: 'Parental leave follows the statutory minimum.', reason: 'No passage in your files mentions parental leave.' }]);
+  }
+  if (/probation/.test(s) && /(long|length|period|extend|extension|duration|month)/.test(s) && !/(salary|pay\b|leave|sick|holiday|bonus|review)/.test(s)) {
+    if (!has('hb')) return refuse();
+    return { kind: 'supported',
+      text: [{ t: 'The probation period is six months from the start date.', c: [1] }, { t: 'It can be extended once, by up to three months, if the company gives written notice before the six months end.', c: [1] }, { t: 'HR then confirms the new end date and the reasons in writing.', c: [2] }],
+      sources: [{ n: 1, doc: 'hb', page: 4, hl: ['len', 'ext'], quote: 'Every new employee serves a probation period of six months from the start date.' }, { n: 2, doc: 'hb', page: 5, hl: ['conf'], quote: 'If probation is extended, HR confirms the new end date and the reasons in writing.' }],
+      follow: ['When are probation reviews held?', 'How much notice do we need to end the vendor agreement?', 'How soon must a lost laptop be reported?'],
+      why: why([P('hb', 4, 'Every new employee serves a probation period of six months from the start date.', true), P('hb', 5, 'If probation is extended, HR confirms the new end date and the reasons in writing.', true), P('hb', 3, 'The standard week is forty hours, Monday to Friday.', false, 'About working hours.'), P('va', 7, 'This agreement runs for an initial term of twenty-four months.', false, 'A contract term, not employee probation.')],
+        [{ claim: 'Probation can be extended a second time if HR approves.', reason: 'Page 4 allows one extension only.' }]) };
+  }
+  if (/probation/.test(s) && /review/.test(s)) {
+    if (!has('hb')) return refuse();
+    return { kind: 'supported', text: [{ t: 'Your manager holds a review at the end of month three and again before probation ends.', c: [1] }],
+      sources: [{ n: 1, doc: 'hb', page: 4, hl: [], quote: 'Your manager holds a review at the end of month three and again before the probation period ends.' }], follow: ['How long is the probation period?', 'What happens if probation is extended?'],
+      why: why([P('hb', 4, 'Your manager holds a review at the end of month three and again before the probation period ends.', true), P('hb', 5, 'Once probation is complete you receive written confirmation.', false, 'Does not mention reviews.')]) };
+  }
+  if (/probation/.test(s) && /extended/.test(s)) {
+    if (!has('hb')) return refuse();
+    return { kind: 'supported', text: [{ t: 'HR confirms the new end date and the reasons in writing.', c: [1] }],
+      sources: [{ n: 1, doc: 'hb', page: 5, hl: ['conf'], quote: 'If probation is extended, HR confirms the new end date and the reasons in writing.' }], follow: ['How long is the probation period?', 'When are probation reviews held?'],
+      why: why([P('hb', 5, 'If probation is extended, HR confirms the new end date and the reasons in writing.', true)]) };
+  }
+  if (/(vendor|supplier|agreement|contract)/.test(s) && /(notice|terminat|cancel|\bend(ing)?\b)/.test(s) && !/(lease|nda|employ|breach)/.test(s)) {
+    if (!has('va')) return refuse();
+    return { kind: 'supported',
+      text: [{ t: 'Either party can end the agreement by giving 60 days’ written notice.', c: [1] }, { t: 'The notice must be delivered by hand, recorded post or email to the address in Schedule 1.', c: [2] }],
+      sources: [{ n: 1, doc: 'va', page: 7, hl: ['notice'], quote: 'Either party may terminate this agreement by giving sixty (60) days’ written notice to the other party.' }, { n: 2, doc: 'va', page: 8, hl: ['form'], quote: 'Notices under this agreement must be in writing and delivered by hand, recorded post or email.' }],
+      follow: ['What happens if one side breaches the vendor agreement?', 'How long is the probation period?', 'What were Berlin sales in Q3?'],
+      why: why([P('va', 7, 'Either party may terminate this agreement by giving sixty (60) days’ written notice.', true), P('va', 8, 'Notices must be in writing and delivered by hand, recorded post or email.', true), P('va', 6, 'Payment is due within thirty (30) days of a valid invoice.', false, 'A payment term, not a notice period.'), P('hb', 4, 'During probation either side may end employment with two weeks’ notice.', false, 'Employment notice, not this agreement.')],
+        [{ claim: 'The notice period is 30 days.', reason: 'The only 30-day term found is for invoice payment (p. 6), not termination.' }]) };
+  }
+  if (/(vendor|supplier|agreement|contract)/.test(s) && /breach/.test(s)) {
+    if (!has('va')) return refuse();
+    return { kind: 'supported', text: [{ t: 'The other party may terminate immediately if a material breach is not remedied within thirty days of being told in writing.', c: [1] }],
+      sources: [{ n: 1, doc: 'va', page: 7, hl: [], quote: 'Either party may terminate immediately if the other commits a material breach and does not remedy it within thirty days.' }], follow: ['How much notice do we need to end the vendor agreement?'],
+      why: why([P('va', 7, 'Either party may terminate immediately if the other commits a material breach.', true), P('va', 6, 'Disputed amounts must be raised in writing before the due date.', false, 'About invoices.')]) };
+  }
+  if (/(laptop|phone|device)/.test(s) && /(lost|lose|stolen|missing|report)/.test(s)) {
+    if (!has('sp')) return refuse();
+    return { kind: 'supported',
+      text: [{ t: 'Report a lost or stolen laptop to IT within one hour of noticing.', c: [1] }, { t: 'IT then locks and wipes the device remotely, and passwords for affected accounts are reset the same day.', c: [1, 2] }],
+      sources: [{ n: 1, doc: 'sp', page: 2, hl: ['report', 'wipe'], quote: 'If a company laptop or phone is lost or stolen, report it to IT within one hour of noticing.' }, { n: 2, doc: 'sp', page: 3, hl: ['reset'], quote: 'Passwords for affected accounts are reset the same day.' }],
+      follow: ['How long is the probation period?', 'What were Berlin sales in Q3?'],
+      why: why([P('sp', 2, 'Report it to IT within one hour of noticing.', true), P('sp', 3, 'Passwords for affected accounts are reset the same day.', true), P('sp', 1, 'This policy applies to everyone who uses company devices.', false, 'Scope only.')],
+        [{ claim: 'You must also file a police report.', reason: 'No passage mentions the police.' }]) };
+  }
+  const table = PAGES.sx[1].table;
+  const city = table.rows.findIndex((r) => s.includes(r[0].toLowerCase()));
+  const emea = /emea/.test(s) && !/(q4|fourth|2025|2027|forecast|profit|margin)/.test(s);
+  if ((emea || (city >= 0 && /(sales|revenue|\bq[1-4]\b|quarter)/.test(s))) && !/(q4|fourth|2025|2027|forecast|profit|margin)/.test(s)) {
+    if (!has('sx')) return refuse();
+    const q = /\bq([123])\b/.exec(s);
+    const text = [], hl = [], calc = [];
+    let quote = '';
+    if (city >= 0) {
+      const row = table.rows[city];
+      text.push({ t: q ? `${row[0]} recorded ${row[+q[1]]} in sales in Q${q[1]} 2026.` : `${row[0]} recorded ${row[1]} in Q1, ${row[2]} in Q2 and ${row[3]} in Q3 2026.`, c: [1] });
+      hl.push(...(q ? [city + ':' + q[1]] : [city + ':1', city + ':2', city + ':3']));
+      quote = `EMEA sheet, row ${row[0]}: ${q ? `Q${q[1]} = ${row[+q[1]]}` : `Q1 ${row[1]}, Q2 ${row[2]}, Q3 ${row[3]}`}`;
+    }
+    if (emea) {
+      const totals = [1, 2, 3].map((c) => table.rows.reduce((n, r) => n + num(r[c]), 0));
+      const all = totals.reduce((a, b) => a + b, 0);
+      totals.forEach((t, i) => calc.push({ label: `Q${i + 1} 2026`, expr: table.rows.map((r) => r[i + 1]).join(' + '), result: fmt(t) }));
+      calc.push({ label: 'EMEA, Q1 to Q3', expr: totals.map(fmt).join(' + '), result: fmt(all), total: true });
+      text.push({ t: `Across EMEA, sales for Q1 to Q3 2026 total ${fmt(all)}.`, c: [1] });
+      table.rows.forEach((r, i) => [1, 2, 3].forEach((c) => hl.push(i + ':' + c)));
+      quote = quote || 'EMEA sheet, four city rows for Q1, Q2 and Q3';
+    }
+    return { kind: 'supported', text,
+      sources: [{ n: 1, doc: 'sx', page: 1, hl, quote }],
+      follow: emea ? ['What were London sales in Q3?', 'How much notice do we need to end the vendor agreement?'] : ['What is the EMEA total so far in 2026?', 'What were London sales in Q3?'],
+      why: why([P('sx', 1, 'EMEA by quarter: Berlin 41,900 · 45,350 · 48,200; London 38,400 · 39,100 · 40,750; Paris and Madrid rows.', true), P('sx', 3, 'Figures are in EUR. Q3 figures are final as of 5 October.', false, 'Confirms the currency; not needed for the figure.'), P('sx', 2, 'Monthly orders and returns for July to September.', false, 'Counts of orders, not sales.')],
+        [{ claim: 'EMEA is on track to pass 560,000 for the full year.', reason: 'A forecast. No cell or note states one.' }], calc) };
+  }
+  const near = [P('hb', 4, 'Every new employee serves a probation period of six months.', false, 'Does not answer this question.'), P('va', 7, 'Either party may terminate this agreement by giving sixty (60) days’ written notice.', false, 'Does not answer this question.'), P('sp', 2, 'Report a lost or stolen device to IT within one hour.', false, 'Does not answer this question.')];
+  return refuse(near);
+}
+const PHASES = { searching: 'Searching your documents', drafting: 'Drafting from the passages found', verifying: 'Checking every claim against its source' };
+const answerPlain = (a) => (a.kind === 'supported' ? a.text.map((b) => b.t).join(' ') : 'I couldn’t find that in your documents, so I won’t guess.');
+
+/* ---------- state ---------- */
+let turnSeq = 0;
+const mkTurn = (q, avail) => ({ id: 't' + ++turnSeq, q, a: answerFor(q, avail), state: 'done', shown: 1e9, fb: 0 });
+const ALL = ['hb', 'va', 'sx', 'sp'];
+const S = {
+  docs: DOCS0.map((d) => ({ ...d, versions: d.versions.map((v) => ({ ...v })) })),
+  threads: null,
+  thread: 'main', scopeOff: new Set(), busy: null, banner: null, why: null,
+  focus: { turn: null, n: 1, doc: 'hb', page: 4 },
+  lib: { q: '', type: 'all', status: 'all', sel: new Set(), open: 'hb', insp: false },
+  singleKeys: true,
+  uploadSel: 'u2', uploadInsp: false,
+  uploads: [
+    { id: 'u1', name: 'Travel Policy.pdf', size: '320 KB', stage: 'uploading', pct: 62 },
+    { id: 'u2', name: 'Office Lease.pdf', size: '2.4 MB', stage: 'reading', page: 14, of: 31, doc: 'ol' },
+    { id: 'u3', name: 'Board Pack Q4.pdf', size: '8.4 MB', stage: 'failed', failStep: 0, retry: true, reason: 'The connection dropped at 38%. Nothing partial was kept.' },
+    { id: 'u4', name: 'Supplier NDA (signed).pdf', size: '640 KB', stage: 'failed', failStep: 3, doc: 'nd', reason: 'This PDF is password-protected, so it can’t be read. Remove the password, then upload it again.' },
+    { id: 'u5', name: 'Security Policy.pdf', size: '238 KB', stage: 'duplicate', doc: 'sp' },
+    { id: 'u6', name: 'Employee Handbook.docx', size: '412 KB', stage: 'ready', of: 24, replaces: 1, doc: 'hb' },
+  ],
+  account: { name: 'Alex Rivera', email: 'alex.rivera@northwind.example', twofa: true, codes: 8, devices: [{ id: 'd1', name: 'Chrome on Windows', where: 'Berlin, Germany', seen: 'Active now', current: true, icon: 'laptop' }, { id: 'd2', name: 'Safari on iPhone', where: 'Berlin, Germany', seen: '2 hours ago', icon: 'phone' }, { id: 'd3', name: 'Firefox on macOS', where: 'Hamburg, Germany', seen: '6 days ago', icon: 'laptop' }] },
+  activity: [
+    { t: 'Signed in on Chrome, Windows', w: 'Today 10:38', i: 'laptop' },
+    { t: 'Employee Handbook.docx replaced with version 2', w: '9 Dec', i: 'upload' },
+    { t: 'Vendor Agreement.pdf downloaded', w: '5 Dec', i: 'download' },
+    { t: 'Old draft.docx deleted, files erased', w: '3 Dec', i: 'trash' },
+    { t: 'Conversation exported', w: '28 Nov', i: 'download' },
+    { t: 'Two-factor sign-in turned on', w: '21 Nov', i: 'shield' },
+    { t: 'Password changed', w: '21 Nov', i: 'key' },
+  ],
+};
+S.threads = {
+  main: { title: 'Probation and vendor notice', when: 'Today', turns: [mkTurn('How long is the probation period, and can it be extended?', ALL), mkTurn('How much notice do we need to end the vendor agreement?', ALL)] },
+  leave: { title: 'Parental leave', when: 'Today', turns: [mkTurn('What is our parental leave policy?', ALL)] },
+  berlin: { title: 'Berlin Q3 and EMEA total', when: 'Yesterday', turns: [mkTurn('What were Berlin sales in Q3, and what is the EMEA total for 2026 so far?', ALL)] },
+  laptop: { title: 'Reporting a lost laptop', when: 'Previous 7 days', turns: [mkTurn('How soon must a lost laptop be reported?', ALL)] },
+};
+S.why = S.threads.berlin.turns[0].id;
+
+const thread = () => S.threads[S.thread] || S.threads.main;
+const readyDocs = () => S.docs.filter((d) => d.status === 'ready');
+const scopeIds = () => readyDocs().map((d) => d.id).filter((id) => !S.scopeOff.has(id));
+const docById = (id) => S.docs.find((d) => d.id === id);
+const docIcon = (d) => (d.kind === 'sheet' ? 'sheet' : d.kind === 'word' ? 'text' : 'file');
+const scopeLabel = () => { const all = readyDocs().length, on = scopeIds().length; return on === all ? `All documents (${all})` : `${on} of ${all} documents`; };
+/** An answer is withdrawn when something it cited has been deleted. */
+const redacted = (turn) => turn.a.sources.some((s) => !docById(s.doc));
+const findTurn = (id) => { for (const t of Object.values(S.threads)) { const f = t.turns.find((x) => x.id === id); if (f) return f; } return null; };
+const threadOf = (turnId) => (Object.entries(S.threads).find(([, th]) => th.turns.some((t) => t.id === turnId)) || [])[0];
+
+const HOOK = { render() {}, turnAdded() {}, turnUpdated() {}, libraryChanged() {}, uploadsChanged() {}, uploadProgress() {}, askFrom() {}, threadCreated() {} };
+
+function say(msg) { const el = $('#sr-live'); if (el) { el.textContent = ''; setTimeout(() => (el.textContent = msg), 30); } }
+const stamp = () => 'Today ' + new Date().toTimeString().slice(0, 5);
+const logActivity = (t, i) => S.activity.unshift({ t, w: stamp(), i });
+
+/* ---------- asking ---------- */
+function ask(question) {
+  const q = question.trim().slice(0, 500);
+  if (!q || S.busy || S.banner) return false;
+  let th = thread();
+  if (S.thread === 'new') { const id = 'c' + Date.now(); S.threads = { [id]: { title: q.length > 42 ? q.slice(0, 40) + '…' : q, when: 'Today', turns: [] }, ...S.threads }; delete S.threads.new; S.thread = id; th = S.threads[id]; HOOK.threadCreated(); }
+  const turn = { id: 't' + ++turnSeq, q, a: answerFor(q, scopeIds()), state: 'searching', shown: 0, fb: 0 };
+  th.turns.push(turn);
+  HOOK.turnAdded(turn);
+  say(PHASES.searching);
+  const words = turn.a.text.reduce((n, b) => n + b.t.split(' ').length, 0);
+  const timers = [];
+  const later = (ms, fn) => timers.push(setTimeout(fn, ms));
+  const finish = () => { turn.state = 'done'; turn.shown = 1e9; S.busy = null; HOOK.turnUpdated(turn, 'state'); say((turn.a.kind === 'supported' ? 'Answer verified. ' : 'Not found. ') + answerPlain(turn.a)); };
+  S.busy = { turn, stop() { timers.forEach(clearTimeout); clearInterval(this.iv); turn.state = 'stopped'; S.busy = null; HOOK.turnUpdated(turn, 'state'); say('Stopped.'); }, iv: 0 };
+  later(650, () => {
+    if (turn.a.kind !== 'supported') { turn.state = 'verifying'; HOOK.turnUpdated(turn, 'state'); later(700, finish); return; }
+    turn.state = 'drafting'; turn.shown = reduced() ? words : 0; HOOK.turnUpdated(turn, 'state');
+    const busy = S.busy;
+    busy.iv = setInterval(() => {
+      turn.shown += 2;
+      if (turn.shown >= words) { clearInterval(busy.iv); turn.state = 'verifying'; HOOK.turnUpdated(turn, 'state'); later(700, finish); }
+      else HOOK.turnUpdated(turn, 'text');
+    }, 70);
+  });
+  return true;
+}
+
+/** Answer body with numbered citations. While drafting, citations are not yet clickable. */
+function answerHTML(turn) {
+  let left = turn.state === 'done' ? 1e9 : turn.shown;
+  const out = [];
+  for (const b of turn.a.text) {
+    if (left <= 0) break;
+    const words = b.t.split(' ');
+    const part = words.slice(0, left).join(' ');
+    left -= words.length;
+    const cites = left >= 0 ? b.c.map((n) => { const s = turn.a.sources[n - 1]; const d = docById(s.doc); return turn.state === 'done'
+      ? `<button type="button" class="cite" data-act="cite" data-turn="${turn.id}" data-n="${n}" aria-label="Source ${n}: ${esc(d.name)}, ${pageLabel(s.doc, s.page)}" title="${esc(d.name)}, ${pageLabel(s.doc, s.page)}">${n}</button>`
+      : `<span class="cite is-draft" aria-hidden="true">${n}</span>`; }).join('') : '';
+    out.push(`<span class="claim">${esc(part)}${cites}</span>`);
+  }
+  return out.join(' ');
+}
+/** Make sure the source view has something to show, e.g. when #source is opened directly. */
+function ensureFocus() {
+  let turn = S.focus.turn && findTurn(S.focus.turn);
+  if (!turn || redacted(turn) || !thread().turns.includes(turn)) turn = thread().turns.find((t) => t.a.sources.length && !redacted(t)) || Object.values(S.threads).flatMap((t) => t.turns).find((t) => t.a.sources.length && !redacted(t));
+  if (!turn) return null;
+  if (S.focus.turn !== turn.id) { const s = turn.a.sources[0]; S.focus = { turn: turn.id, n: 1, doc: s.doc, page: s.page }; }
+  return turn;
+}
+const focusHl = (turn) => { const src = turn.a.sources.find((s) => s.doc === S.focus.doc && s.page === S.focus.page && s.n === S.focus.n) || turn.a.sources.find((s) => s.doc === S.focus.doc && s.page === S.focus.page); return src ? src.hl : []; };
+
+/* ---------- library ---------- */
+const STATUS = { ready: 'Ready', processing: 'Reading', failed: 'Failed' };
+const docText = (id) => Object.entries(PAGES[id] || {}).flatMap(([p, pg]) => (pg.table ? [{ p: +p, t: [pg.table.cols.join(' '), ...pg.table.rows.map((r) => r.join(' · '))].join('. ') }] : pg.lines.map(([, t]) => ({ p: +p, t }))));
+/** Matches in names and inside contents. */
+function libraryRows() {
+  const q = S.lib.q.trim().toLowerCase();
+  return S.docs.filter((d) => (S.lib.type === 'all' || d.kind === S.lib.type) && (S.lib.status === 'all' || d.status === S.lib.status)).map((d) => {
+    if (!q) return { d };
+    const name = d.name.toLowerCase().includes(q);
+    const hit = q.length > 1 && d.status === 'ready' ? docText(d.id).find((l) => l.t.toLowerCase().includes(q)) : null;
+    if (!name && !hit) return null;
+    let snippet = '';
+    if (hit) { const i = hit.t.toLowerCase().indexOf(q); const a = Math.max(0, i - 36), b = Math.min(hit.t.length, i + q.length + 48); snippet = `<span class="snip-page">${pageLabel(d.id, hit.p)}</span> ${a ? '…' : ''}${esc(hit.t.slice(a, i))}<mark class="hl">${esc(hit.t.slice(i, i + q.length))}</mark>${esc(hit.t.slice(i + q.length, b))}${b < hit.t.length ? '…' : ''}`; }
+    return { d, snippet, hit };
+  }).filter(Boolean);
+}
+function removeDocs(ids) {
+  const docs = ids.map(docById).filter(Boolean);
+  S.docs = S.docs.filter((d) => !ids.includes(d.id)); ids.forEach((i) => S.lib.sel.delete(i));
+  S.uploads = S.uploads.filter((u) => !ids.includes(u.doc));
+  docs.forEach((d) => logActivity(`${d.name} deleted, files erased`, 'trash'));
+  if (!docById(S.lib.open)) S.lib.open = S.docs[0] && S.docs[0].id;
+}
+
+/* ---------- uploads ---------- */
+const uploadUnit = (u) => (/\.(xlsx|csv)$/i.test(u.name) ? 'sheet' : 'page');
+const uploadMeta = (u) => {
+  if (u.stage === 'uploading') return `Uploading to private storage · ${u.pct}% of ${u.size}`;
+  if (u.stage === 'reading') return `Reading ${uploadUnit(u)} ${u.page} of ${u.of}`;
+  if (u.stage === 'indexing') return 'Indexing for search';
+  if (u.stage === 'ready') return `${plural(u.of, uploadUnit(u))}${u.replaces ? ` · replaced version ${u.replaces}, answers now use version ${u.replaces + 1} only` : ' · ready to ask'}`;
+  if (u.stage === 'duplicate') { const d = u.doc && docById(u.doc); return d ? `You already uploaded this file. It matches version ${d.v} from ${d.updated}, so nothing changed.` : 'You already uploaded this file, so nothing changed.'; }
+  return u.reason;
+};
+const uploadPct = (u) => (u.stage === 'uploading' ? u.pct : u.stage === 'reading' ? Math.round((u.page / u.of) * 100) : 100);
+const uploadActive = (u) => u.stage === 'uploading' || u.stage === 'reading' || u.stage === 'indexing';
+const uploadGroups = () => [['In progress', S.uploads.filter(uploadActive)], ['Needs attention', S.uploads.filter((u) => u.stage === 'failed' || u.stage === 'duplicate')], ['Finished', S.uploads.filter((u) => u.stage === 'ready')]].filter(([, l]) => l.length);
+const uploadSummary = () => { const a = S.uploads.filter(uploadActive).length, f = S.uploads.filter((u) => u.stage === 'failed').length; return S.uploads.length ? `${a} in progress · ${f} failed` : 'Nothing uploading'; };
+const STEPS = ['Uploaded to private storage', 'File type and checksum verified', 'Sealed as an immutable copy', 'Pages read', 'Indexed for search', 'Ready to ask'];
+function uploadSteps(u) {
+  const at = u.stage === 'uploading' ? 0 : u.stage === 'reading' ? 3 : u.stage === 'indexing' ? 4 : u.stage === 'ready' ? 6 : u.stage === 'duplicate' ? 1 : u.failStep;
+  return STEPS.map((label, i) => {
+    let state = i < at ? 'done' : i === at ? 'now' : 'todo', detail = '';
+    if (u.stage === 'failed' && i === at) { state = 'fail'; detail = u.retry ? 'Connection lost at 38%' : i === 3 ? 'Password-protected' : 'Not accepted'; }
+    else if (u.stage === 'duplicate') { if (i === 1) { state = 'done'; detail = 'Identical to a file you have'; } else if (i > 1) { state = 'skipped'; detail = i === 2 ? 'Not needed' : ''; } }
+    else if (state === 'now') detail = u.stage === 'uploading' ? `${u.pct}% of ${u.size}` : u.stage === 'reading' ? `${uploadUnit(u) === 'sheet' ? 'Sheet' : 'Page'} ${u.page} of ${u.of}` : 'Writing the search index';
+    return { label, state, detail };
+  });
+}
+const uploadKind = (name) => { const x = (name.split('.').pop() || '').toLowerCase(); return /xlsx|csv/.test(x) ? ['sheet', 'Spreadsheet'] : /docx/.test(x) ? ['word', 'Word'] : x === 'pdf' ? ['pdf', 'PDF'] : ['other', 'Other']; };
+function addFiles(files) {
+  const list = Array.from(files || []); if (!list.length) return 0;
+  let dup = 0;
+  for (const f of list) {
+    const size = f.size > 1048576 ? `${(f.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round((f.size || 180000) / 1024))} KB`;
+    const u = { id: 'u' + Date.now() + Math.random().toString(36).slice(2, 6), name: f.name || 'Pasted file.png', size, stage: 'uploading', pct: 4 };
+    const same = S.docs.find((d) => d.name === u.name && d.status === 'ready');
+    if (!/\.(pdf|docx|pptx|xlsx|csv|txt|md|html?|png|jpe?g)$/i.test(u.name)) { u.stage = 'failed'; u.failStep = 1; u.reason = 'This file type isn’t supported. Try PDF, Word, Excel, text or an image.'; }
+    else if (f.size > 25 * 1048576) { u.stage = 'failed'; u.failStep = 0; u.reason = 'This file is larger than the 25 MB limit.'; }
+    else if (same) { u.stage = 'duplicate'; u.doc = same.id; dup++; }
+    S.uploads.unshift(u); S.uploadSel = u.id;
+  }
+  say(dup ? 'You already uploaded this file.' : `${plural(list.length, 'file')} added to uploads`);
+  return dup;
+}
+function tickUploads() {
+  let regroup = false, moved = false;
+  for (const u of S.uploads) {
+    if (u.stage === 'uploading') { u.pct = Math.min(100, u.pct + 2); moved = true; if (u.pct >= 100) { u.stage = 'reading'; u.page = 1; u.of = u.of || 8; } }
+    else if (u.stage === 'reading') {
+      moved = true;
+      if (u.page >= u.of) u.stage = 'indexing'; else u.page += 1;
+      const d = u.doc && docById(u.doc); if (d && d.status === 'processing') d.note = `Reading page ${u.page} of ${u.of}`;
+    } else if (u.stage === 'indexing') {
+      u.stage = 'ready'; regroup = true; say(`${u.name} is ready`);
+      const ex = S.docs.find((d) => d.name === u.name);
+      if (ex) { if (ex.status === 'ready') { u.replaces = ex.v; ex.v += 1; ex.versions.unshift({ v: ex.v, date: 'Today' }); } ex.status = 'ready'; ex.updated = 'Today'; ex.pages = u.of; u.doc = ex.id; delete ex.note; }
+      else { const [kind, type] = uploadKind(u.name); S.docs.unshift({ id: u.id, name: u.name, kind, type, ext: (u.name.split('.').pop() || '').toUpperCase(), unit: kind === 'sheet' ? 'sheet' : 'page', pages: u.of, size: u.size, v: 1, updated: 'Today', status: 'ready', openPage: 1, versions: [{ v: 1, date: 'Today' }] }); u.doc = u.id; }
+      logActivity(`${u.name} ${u.replaces ? 'replaced with a new version' : 'uploaded'}`, 'upload');
+    }
+  }
+  if (regroup) { HOOK.libraryChanged(); HOOK.uploadsChanged(); }
+  else if (moved) HOOK.uploadProgress();
+}
+setInterval(() => { if (/^#(upload|documents)$/.test(location.hash) && !S.banner) tickUploads(); }, 2000);
+
+/* ---------- downloads and export (mock content, real download) ---------- */
+function saveFile(name, text, type) { const url = URL.createObjectURL(new Blob([text], { type })); const l = document.createElement('a'); l.href = url; l.download = name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
+function downloadOriginal(id) {
+  const d = docById(id); if (!d) return '';
+  const body = docText(id).map((l) => `[${pageLabel(id, l.p)}] ${l.t}`).join('\n') || '(no sample text)';
+  saveFile(`${d.name}.prototype.txt`, `Prototype stand-in for ${d.name}, version ${d.v}.\nThe product returns your original file, unchanged.\n\n${body}\n`, 'text/plain');
+  logActivity(`${d.name} downloaded`, 'download');
+  return d.name;
+}
+const slug = (s) => s.replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'conversation';
+function exportThread(id) {
+  const t = S.threads[id]; if (!t) return;
+  const md = [`# ${t.title}`, '', ...t.turns.flatMap((x) => [`## ${x.q}`, '', redacted(x) ? '_Answer removed: a cited document was deleted._' : answerPlain(x.a), '', ...(redacted(x) ? [] : x.a.sources.map((s) => `- [${s.n}] ${docById(s.doc).name}, ${pageLabel(s.doc, s.page)}: "${s.quote}"`)), ''])].join('\n');
+  saveFile(`${slug(t.title)}.md`, md, 'text/markdown');
+  logActivity('Conversation exported', 'download');
+}
+function exportAll() {
+  const data = { exportedAt: new Date().toISOString(), account: S.account.email, documents: S.docs.map(({ name, v, status }) => ({ name, version: v, status })), conversations: Object.values(S.threads).map((t) => ({ title: t.title, turns: t.turns.map((x) => ({ question: x.q, answer: answerPlain(x.a), sources: x.a.sources.map((s) => ({ document: (docById(s.doc) || {}).name, page: s.page })) })) })) };
+  saveFile('virallens-export.json', JSON.stringify(data, null, 2), 'application/json');
+  logActivity('All data exported', 'download');
+}
+const fakeQR = () => { let c = ''; const N = 25; const finder = (x, y) => (x < 7 && y < 7) || (x > N - 8 && y < 7) || (x < 7 && y > N - 8); let seed = 7; for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { seed = (seed * 75 + 74) % 65537; if (!finder(x, y) && seed % 2) c += `M${x} ${y}h1v1h-1z`; } for (const [x, y] of [[0, 0], [N - 7, 0], [0, N - 7]]) c += `M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}v5h5v-5zM${x + 2} ${y + 2}h3v3h-3z`; return `<svg class="qr" viewBox="-2 -2 ${N + 4} ${N + 4}" role="img" aria-label="Sample QR code for an authenticator app"><rect x="-2" y="-2" width="${N + 4}" height="${N + 4}" fill="#fff"/><path d="${c}" fill="#111" fill-rule="evenodd"/></svg>`; };
+const RECOVERY = ['7KQ2-M9XD', 'P4RT-6HWN', '3VZL-8CJF', 'Y5BN-1QGS', 'H8DM-4TKP', '2WXC-7LRA', 'N6JF-9VEY', 'R1SG-5BZH', 'T9LA-3MQD', 'C4PY-2NXK'];
+
+/* ---------- theme ---------- */
+const THEME_KEY = 'vl5-theme';
+const mql = window.matchMedia('(prefers-color-scheme: dark)');
+const themePref = () => { try { return localStorage.getItem(THEME_KEY) || 'system'; } catch { return S.themeMem || 'system'; } };
+function applyTheme() { const p = themePref(); document.documentElement.dataset.theme = p === 'system' ? (mql.matches ? 'dark' : 'light') : p; }
+function setTheme(p) { S.themeMem = p; try { p === 'system' ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, p); } catch {} applyTheme(); $$('input[name="theme"]').forEach((r) => (r.checked = r.value === p)); }
+mql.addEventListener('change', applyTheme);
+
+/* ---------- connection and session banners ---------- */
+const BANNERS = {
+  offline: { title: 'You’re offline', text: 'You can read what is already open. Asking and uploading resume when you reconnect.', action: 'Try again', act: 'banner-retry', icon: 'offline' },
+  expired: { title: 'Your session expired', text: 'Sign in again to continue. Your draft question is kept.', action: 'Sign in', act: 'signout', icon: 'lock' },
+};
+
+/* ---------- keyboard shortcuts ---------- */
+const SHORTCUTS = [
+  ['Ask', [['/', 'Go to the question box'], ['Enter', 'Send the question'], ['Shift + Enter', 'New line'], ['N', 'New chat'], ['1 to 9', 'Open that source'], ['W', 'Why this answer']]],
+  ['Go to', [['G then C', 'Chat'], ['G then D', 'Documents'], ['G then U', 'Uploads'], ['G then S', 'Security']]],
+  ['Anywhere', [['U', 'Choose files to upload'], ['Ctrl + V', 'Upload a copied file'], ['Esc', 'Close a panel or dialog'], ['?', 'Show this list']]],
+];
+let gPending = 0;
+/** Single-key shortcuts never fire while typing, and can be switched off (WCAG 2.1.4). */
+function handleShortcut(e, h) {
+  if (e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.target.closest('input, textarea, select, [contenteditable="true"]') || document.querySelector('dialog[open]')) return false;
+  if (/^#(signin|signup)$/.test(location.hash) || !location.hash) return false;
+  const k = e.key.toLowerCase();
+  if (e.key === '?') { h.help(); return true; }
+  if (!S.singleKeys) return false;
+  if (gPending && Date.now() - gPending < 1200) { gPending = 0; const to = { c: 'chat', d: 'documents', u: 'upload', s: 'settings' }[k]; if (to) { h.go(to); return true; } }
+  if (k === 'g') { gPending = Date.now(); return true; }
+  if (k === '/') { h.ask(); return true; }
+  if (k === 'n') { h.newChat(); return true; }
+  if (k === 'u') { h.pick(); return true; }
+  if (k === 'w') { h.why(); return true; }
+  if (/^[1-9]$/.test(k)) { h.source(+k); return true; }
+  return false;
+}
+
+/* ---------- forms ---------- */
+const pwField = (id, label, autocomplete, hint = '') => `<div class="fgroup"><label for="${id}">${label}</label><div class="pw"><input class="field" id="${id}" type="password" autocomplete="${autocomplete}" spellcheck="false" aria-describedby="${id}-msg"><button type="button" class="eye" data-act="eye" data-for="${id}" aria-label="Show password" aria-pressed="false">${icon('eye')}</button></div><p class="fmsg" id="${id}-msg">${hint}</p></div>`;
+const textField = (id, label, type, autocomplete, extra = '') => `<div class="fgroup"><label for="${id}">${label}</label><input class="field" id="${id}" type="${type}" autocomplete="${autocomplete}" ${extra} aria-describedby="${id}-msg"><p class="fmsg" id="${id}-msg"></p></div>`;
+function fieldError(id, msg) {
+  const el = document.getElementById(id), m = document.getElementById(id + '-msg');
+  if (!el || !m) return !msg;
+  if (msg) { el.setAttribute('aria-invalid', 'true'); m.textContent = msg; m.classList.add('is-error'); }
+  else { el.removeAttribute('aria-invalid'); if (m.classList.contains('is-error')) m.textContent = ''; m.classList.remove('is-error'); }
+  return !msg;
+}
+function authFormHTML(mode) {
+  if (mode === 'code') return `<form data-form="code" novalidate>
+    <h1 class="auth-title">Two-step verification</h1>
+    <p class="auth-sub">Enter the 6-digit code from your authenticator app. In this prototype any six digits work.</p>
+    ${textField('code', 'Verification code', 'text', 'one-time-code', 'inputmode="numeric" maxlength="6" placeholder="123456"')}
+    <button class="btn btn-primary btn-block" type="submit">Verify and continue</button>
+    <p class="auth-alt"><button type="button" class="link" data-act="auth-back">Back to sign in</button></p></form>`;
+  const up = mode === 'signup';
+  return `<h1 class="auth-title">${up ? 'Create your workspace' : 'Welcome back'}</h1>
+    <p class="auth-sub">${up ? 'Private to you. Add documents and ask questions about them.' : 'Sign in to ask questions about your documents.'}</p>
+    <nav class="tabs" aria-label="Sign in or sign up"><a href="#signin" ${up ? '' : 'aria-current="page"'}>Sign in</a><a href="#signup" ${up ? 'aria-current="page"' : ''}>Sign up</a></nav>
+    <form data-form="${mode}" novalidate>
+      ${textField('email', 'Email', 'email', 'email', 'placeholder="you@company.com"')}
+      ${pwField('password', 'Password', up ? 'new-password' : 'current-password', up ? 'At least 10 characters.' : '')}
+      <button class="btn btn-primary btn-block" type="submit">${up ? 'Create account' : 'Sign in'}</button>
+    </form>`;
+}
+
+/* ============================================================
+   Focus+: conversation first. Sidebar, chat column, and one
+   right-hand panel (source, why, document or upload inspector).
+   ============================================================ */
+const root = () => $('#app');
+const ui = { navOpen: false, opener: null, pendingVersion: null };
+
+function toast(msg) {
+  const box = $('#toasts'); if (!box) return;
+  const t = document.createElement('div'); t.className = 'toast'; t.innerHTML = `${icon('check', 16)}<span>${esc(msg)}</span>`;
+  box.appendChild(t); setTimeout(() => t.remove(), 3600);
+}
+
+const themeButton = () => `<button type="button" class="icon-btn theme-btn" data-act="theme" aria-label="Switch between light and dark" title="Switch between light and dark"><span class="only-light">${icon('moon')}</span><span class="only-dark">${icon('sun')}</span></button>`;
+
+/* ---------- dialogs ---------- */
+function dialog({ title, body, actions, extra = '', check, wide }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog'); dlg.className = 'modal' + (wide ? ' wide' : ''); dlg.setAttribute('aria-labelledby', 'dlg-title');
+    dlg.innerHTML = `<form method="dialog" novalidate><h2 id="dlg-title">${title}</h2><div class="modal-body">${body}</div>${extra}<div class="modal-actions">${actions}</div></form>`;
+    document.body.appendChild(dlg);
+    let ok = false;
+    dlg.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); if (check && !check(dlg)) return; ok = true; dlg.returnData = $('input[type="text"]', dlg)?.value; dlg.close(); });
+    dlg.querySelector('[data-dlg="cancel"]')?.addEventListener('click', () => dlg.close());
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(ok ? { value: dlg.returnData } : false); });
+    dlg.showModal();
+    (dlg.querySelector('input') || dlg.querySelector('[data-dlg="cancel"]')).focus();
+  });
+}
+const confirmDialog = ({ title, body, confirm, extra, check }) => dialog({ title, body, extra, check, actions: `<button type="button" class="btn" data-dlg="cancel">Cancel</button><button type="submit" class="btn btn-danger">${confirm}</button>` });
+
+async function deleteDocs(ids) {
+  const docs = ids.map(docById).filter(Boolean); if (!docs.length) return;
+  const ok = await confirmDialog({
+    title: docs.length === 1 ? `Delete “${esc(docs[0].name)}”?` : `Delete ${docs.length} documents?`,
+    body: `${docs.length > 1 ? `<ul class="modal-list">${docs.map((d) => `<li>${icon(docIcon(d), 16)}<span>${esc(d.name)}</span></li>`).join('')}</ul>` : ''}<p>${docs.length === 1 ? 'The file, its text and every version are erased. Answers that cited it are removed.' : 'The files, their text and every version are erased. Answers that cited them are removed.'} <strong>This cannot be undone.</strong></p>`,
+    confirm: docs.length === 1 ? 'Delete document' : `Delete ${docs.length} documents`,
+  });
+  if (!ok) return;
+  removeDocs(ids); S.lib.insp = false;
+  HOOK.libraryChanged();
+  toast(docs.length === 1 ? 'Document deleted' : `${docs.length} documents deleted`);
+  $('#page-title')?.focus();
+}
+function helpDialog() {
+  if ($('dialog[open]')) return;
+  const group = ([h, list]) => `<div><h3>${h}</h3><ul>${list.map(([k, v]) => `<li><span>${v}</span><kbd>${k}</kbd></li>`).join('')}</ul></div>`;
+  dialog({ title: 'Keyboard shortcuts', wide: true,
+    body: `<div class="keys keys-cols">${group(SHORTCUTS[0])}<div>${group(SHORTCUTS[1])}${group(SHORTCUTS[2])}</div></div>
+      <label class="switch"><input type="checkbox" data-change="single-keys" ${S.singleKeys ? 'checked' : ''}> Single-key shortcuts</label>
+      <div class="preview-row"><span class="muted">Prototype only, preview a state:</span><button type="button" class="link" data-act="preview-banner" data-v="offline">Offline</button><button type="button" class="link" data-act="preview-banner" data-v="expired">Session expired</button></div>`,
+    actions: '<button type="button" class="btn" data-dlg="cancel">Close</button>' });
+}
+
+/* ---------- shell ---------- */
+const sidebar = (r) => {
+  const empty = r === 'home';
+  const groups = {};
+  if (!empty) Object.entries(S.threads).forEach(([id, t]) => { if (id !== 'new') (groups[t.when] ||= []).push([id, t]); });
+  const onChat = isChatRoute(r);
+  const active = S.uploads.filter(uploadActive).length;
+  const item = (to, ic, label, count) => `<a class="nav-item" href="#${to}" ${r === to ? 'aria-current="page"' : ''}>${icon(ic, 17)} ${label}${count !== '' ? `<span class="count">${count}</span>` : ''}</a>`;
+  return `<aside class="side" id="side" aria-label="Workspace">
+    <div class="side-head"><a class="brand" href="#chat">${LOGO}<span>ViralLens</span></a><button type="button" class="icon-btn side-close" data-act="nav" aria-label="Close menu">${icon('x')}</button></div>
+    <div class="side-actions">
+      <button type="button" class="btn new-chat" data-act="new-chat">${icon('plus', 16)} New chat</button>
+      <nav aria-label="Sections">
+        ${item('documents', 'library', 'Documents', empty ? 0 : S.docs.length)}
+        ${item('upload', 'upload', 'Uploads', !empty && active ? active : '')}
+        ${item('settings', 'shield', 'Security', '')}
+      </nav>
+    </div>
+    <div class="side-scroll" tabindex="0" role="region" aria-label="Chats and files">
+      ${empty ? '<h2 class="side-label">Chats</h2><p class="side-empty">Your questions will be kept here.</p><h2 class="side-label">Files</h2><p class="side-empty">No files yet.</p>' : `
+      ${Object.entries(groups).map(([when, list]) => `<h2 class="side-label">${when}</h2><ul>${list.map(([id, t]) => `<li><button type="button" class="nav-item" data-act="open-thread" data-id="${id}" ${onChat && S.thread === id ? 'aria-current="page"' : ''}><span class="truncate">${esc(t.title)}</span></button></li>`).join('')}</ul>`).join('')}
+      <h2 class="side-label">Ready files</h2><ul>${readyDocs().slice(0, 6).map((d) => `<li><button type="button" class="nav-item" data-act="open-doc" data-id="${d.id}">${icon(docIcon(d), 16)}<span class="truncate">${esc(d.name)}</span></button></li>`).join('')}</ul>`}
+    </div>
+    <div class="account"><a href="#settings"><span class="avatar" aria-hidden="true">AR</span><span><strong>${esc(S.account.name)}</strong><small>Settings and security</small></span></a><button type="button" class="icon-btn" data-act="signout" aria-label="Sign out" title="Sign out">${icon('logout')}</button></div>
+  </aside><button type="button" class="scrim" data-act="nav" aria-label="Close menu" tabindex="-1"></button>`;
+};
+
+const convMenu = () => `<div class="menu-wrap"><button type="button" class="icon-btn" data-act="menu" aria-label="Conversation options" title="Conversation options" aria-haspopup="true" aria-expanded="false">${icon('more', 20)}</button>
+  <div class="menu" id="conv-menu" hidden><button type="button" data-act="rename">${icon('edit', 16)} Rename conversation</button><button type="button" data-act="export-thread">${icon('download', 16)} Export as Markdown</button><button type="button" data-act="help">${icon('keyboard', 16)} Keyboard shortcuts</button></div></div>`;
+const topbar = (title, { h1 = false, chat = false } = {}) => `<header class="top"><button type="button" class="icon-btn menu-btn" data-act="nav" aria-label="Open menu" aria-controls="side" aria-expanded="false">${icon('menu', 20)}</button>${h1 ? `<h1 class="top-title" id="page-title" tabindex="-1">${esc(title)}</h1>` : `<p class="top-title">${esc(title)}</p>`}${chat ? convMenu() : ''}<button type="button" class="icon-btn hide-s" data-act="help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">${icon('keyboard', 19)}</button>${themeButton()}<button type="button" class="icon-btn" data-act="new-chat" aria-label="New chat" title="New chat">${icon('plus', 20)}</button></header>`;
+const bannerHTML = () => { const b = BANNERS[S.banner]; return b ? `<div class="banner" role="alert">${icon(b.icon, 18)}<div><strong>${b.title}</strong>${b.text}</div><button type="button" class="btn btn-sm" data-act="${b.act}">${b.action}</button></div>` : ''; };
+
+const composer = (disabled) => { const off = disabled || !!S.banner; return `<div class="composer-wrap"><form class="composer" data-form="ask">
+  <label class="sr-only" for="composer">Ask a question about your documents</label>
+  <textarea id="composer" rows="1" data-input="composer" placeholder="${S.banner === 'offline' ? 'Reconnect to ask' : S.banner === 'expired' ? 'Sign in again to ask' : disabled ? 'Add a document to start asking' : 'Ask about your documents'}" maxlength="500" ${disabled ? 'disabled' : ''}></textarea>
+  <div class="composer-bar">
+    <button type="button" class="icon-btn" data-act="pick-files" aria-label="Attach files" title="Attach files (U)">${icon('plus', 20)}</button>
+    ${disabled ? '' : scopeMenu()}
+    <span class="spacer"></span>
+    ${S.busy ? `<button type="button" class="send" data-act="stop" aria-label="Stop answering">${icon('stop', 18)}</button>` : `<button type="submit" class="send" aria-label="Send question" disabled data-off="${off}">${icon('up', 19)}</button>`}
+  </div></form><p class="hint">Answers come only from your files, each with the page it came from.</p></div>`; };
+const scopeMenu = () => `<details class="scope"><summary>${icon('library', 16)}<span class="scope-label">${scopeLabel()}</span>${icon('down', 14)}</summary><div class="scope-pop" role="group" aria-label="Documents to answer from"><p>Answer only from</p>${readyDocs().map((d) => `<label><input type="checkbox" value="${d.id}" data-change="scope" ${S.scopeOff.has(d.id) ? '' : 'checked'}><span>${esc(d.name)}</span></label>`).join('')}</div></details>`;
+
+/* ---------- turns ---------- */
+const whyButton = (t) => `<button type="button" class="why-btn" data-act="why" data-turn="${t.id}" aria-pressed="${route() === 'why' && S.why === t.id}">${icon('why', 16)} Why this answer</button>`;
+function turnInner(t) {
+  let a;
+  if (redacted(t)) a = `<p class="status status-none">${icon('alert', 16)} Answer removed</p><p class="notice">A document this answer cited has been deleted, so the answer was removed with it.</p>`;
+  else if (t.state === 'searching') a = `<p class="status"><span class="spinner"></span>${PHASES.searching}</p><div class="skeleton" aria-hidden="true"><i style="width:92%"></i><i style="width:78%"></i><i style="width:54%"></i></div>`;
+  else if (t.state === 'drafting' || (t.state === 'verifying' && t.a.kind === 'supported')) a = `<p class="status"><span class="spinner"></span>${PHASES[t.state]}</p><p class="ans draft">${answerHTML(t)}</p>`;
+  else if (t.state === 'verifying') a = `<p class="status"><span class="spinner"></span>${PHASES.verifying}</p>`;
+  else if (t.state === 'stopped') a = `<p class="status">${icon('stop', 16)} Stopped</p><p class="notice">Nothing unverified was kept. <button type="button" class="link" data-act="suggest" data-q="${esc(t.q)}">Ask again</button></p>`;
+  else if (t.a.kind === 'insufficient') {
+    const scope = scopeIds().map(docById);
+    a = `<p class="status status-none">${icon('info', 16)} Not found in your documents</p>
+      <div class="refusal"><p class="lead">I couldn’t find that in your documents, so I won’t guess.</p><p class="why">No passage in the files below states an answer to this question. If the answer lives in another file, add it and ask again.</p>
+      <div class="searched"><h3>Searched ${plural(scope.length, 'document')}</h3><ul>${scope.map((d) => `<li>${icon(docIcon(d), 16)}<span>${esc(d.name)}</span><small>${plural(d.pages, d.unit)}</small></li>`).join('')}</ul></div>
+      <div class="next"><a class="btn btn-sm" href="#upload">${icon('upload', 15)} Add the missing document</a><a class="btn btn-sm" href="#documents">${icon('search', 15)} Search document text</a>${whyButton(t)}</div></div>`;
+  } else {
+    const active = route() === 'source' && S.focus.turn === t.id;
+    const last = thread().turns[thread().turns.length - 1] === t;
+    a = `<p class="status status-ok">${icon('verified', 17)} Supported by your documents</p><p class="ans">${answerHTML(t)}</p>
+      <ul class="sources" aria-label="Sources">${t.a.sources.map((s) => { const d = docById(s.doc); return `<li><button type="button" class="source" data-act="cite" data-turn="${t.id}" data-n="${s.n}" aria-pressed="${active && S.focus.n === s.n}"><span class="n">${s.n}</span><span class="t"><strong>${esc(d.name)}</strong><small>${pageLabel(s.doc, s.page)} · version ${d.v}</small></span></button></li>`; }).join('')}</ul>
+      <div class="turn-actions"><button type="button" class="icon-btn" data-act="copy" data-turn="${t.id}" aria-label="Copy answer with sources" title="Copy with sources">${icon('copy', 17)}</button><button type="button" class="icon-btn" data-act="feedback" data-turn="${t.id}" data-v="1" aria-pressed="${t.fb === 1}" aria-label="Helpful">${icon('like', 17)}</button><button type="button" class="icon-btn" data-act="feedback" data-turn="${t.id}" data-v="-1" aria-pressed="${t.fb === -1}" aria-label="Wrong or unhelpful">${icon('dislike', 17)}</button>${whyButton(t)}</div>
+      ${last && t.a.follow.length ? `<div class="followups"><h3>Ask next</h3><ul>${t.a.follow.map((q) => `<li><button type="button" data-act="suggest" data-q="${esc(q)}">${icon('follow', 16)}<span>${esc(q)}</span></button></li>`).join('')}</ul></div>` : ''}`;
+  }
+  return `<h2 class="q">${esc(t.q)}</h2><div class="a">${a}</div>`;
+}
+const turnHTML = (t) => `<article class="turn" data-turn="${t.id}">${turnInner(t)}</article>`;
+const SAMPLE_QS = [['How long is the probation period, and can it be extended?', 'Employee Handbook'], ['How much notice do we need to end the vendor agreement?', 'Vendor Agreement'], ['What were Berlin sales in Q3, and what is the EMEA total?', 'Sales 2026'], ['How soon must a lost laptop be reported?', 'Security Policy']];
+const suggestions = () => `<div class="suggest">${SAMPLE_QS.map(([q, d]) => `<button type="button" data-act="suggest" data-q="${q}">${q}<small>${d}</small></button>`).join('')}</div>`;
+const starter = () => `<div class="starter"><h2>What would you like to check?</h2><p>Ask in plain words. If your files don’t say it, you’ll be told that.</p>${suggestions()}</div>`;
+
+/* ---------- right panel ---------- */
+const closeBtn = (cls = '') => `<button type="button" class="icon-btn ${cls}" data-act="close-panel" id="panel-close" aria-label="Close panel">${icon('x')}</button>`;
+function sourcePanel() {
+  const t = ensureFocus();
+  if (!t) return `<div class="panel-head"><div><h2>No source</h2></div>${closeBtn()}</div><p class="empty">The cited document was deleted.</p>`;
+  const d = docById(S.focus.doc), page = S.focus.page, hl = focusHl(t), total = PAGE_TOTAL[d.id] || d.pages;
+  return `<div class="panel-head">${icon(docIcon(d), 20)}<div><h2 id="src-title">${esc(d.name)}</h2><p>Version ${d.v} · current version</p></div><button type="button" class="icon-btn" data-act="download" data-id="${d.id}" aria-label="Download original" title="Download original">${icon('download', 18)}</button>${closeBtn()}</div>
+    <div class="panel-tools">${t.a.sources.map((s) => `<button type="button" class="tab" data-act="cite" data-turn="${t.id}" data-n="${s.n}" aria-pressed="${S.focus.n === s.n && S.focus.page === s.page && S.focus.doc === s.doc}">Source ${s.n}</button>`).join('')}
+      <span class="pager"><button type="button" class="icon-btn" data-act="page" data-d="-1" aria-label="Previous ${d.unit}" ${page <= 1 ? 'disabled' : ''}>${icon('left', 16)}</button><span>${d.unit === 'sheet' ? 'Sheet' : 'Page'} ${page} of ${total}</span><button type="button" class="icon-btn" data-act="page" data-d="1" aria-label="Next ${d.unit}" ${page >= total ? 'disabled' : ''}>${icon('right', 16)}</button></span></div>
+    <div class="desk" tabindex="0" role="region" aria-label="${esc(d.name)}, ${pageLabel(d.id, page)}">${pageHTML(d.id, page, hl)}</div>
+    <p class="panel-foot">${hl.length ? '<span class="swatch" aria-hidden="true"></span><span>Highlighted text is what the answer rests on.</span>' : `${icon('info', 16)}<span>Nothing on this ${d.unit} is cited by the answer.</span>`}</p>`;
+}
+function whyPanel() {
+  const t = findTurn(S.why);
+  const head = `<div class="panel-head">${icon('why', 20)}<div><h2 id="why-title">Why this answer</h2><p>Checked before you saw it</p></div>${closeBtn()}</div>`;
+  if (!t || redacted(t)) return `${head}<p class="empty">This answer was removed with its source.</p>`;
+  const w = t.a.why, kept = t.a.text;
+  return `${head}<div class="why-body" tabindex="0" role="region" aria-label="How this answer was checked">
+    <p class="why-q">“${esc(t.q)}”</p>
+    <dl class="tally"><div><dt>Passages searched</dt><dd>${w.total}</dd></div><div><dt>Claims kept</dt><dd>${kept.length}</dd></div><div><dt>Claims removed</dt><dd>${w.removed.length}</dd></div></dl>
+    <h3>Claims kept</h3>${kept.length ? `<ul class="why-list">${kept.map((c) => `<li>${icon('check', 16)}<div>${esc(c.t)}<span class="reason">Matches ${c.c.map((n) => { const s = t.a.sources[n - 1]; return `<button type="button" class="link" data-act="cite" data-turn="${t.id}" data-n="${n}">${esc(docById(s.doc).name)}, ${pageLabel(s.doc, s.page)}</button>`; }).join(' and ')}</span></div></li>`).join('')}</ul>` : '<p class="why-note">No claim could be supported, so no answer was written.</p>'}
+    <h3>Claims removed</h3>${w.removed.length ? `<ul class="why-list">${w.removed.map((c) => `<li class="is-cut">${icon('x', 16)}<div>One statement removed<span class="reason">${esc(c.reason)} Text that could not be verified is never shown.</span></div></li>`).join('')}</ul>` : '<p class="why-note">Nothing was drafted that had to be removed.</p>'}
+    <h3>Calculations</h3>${w.calc.length ? `<dl class="calc">${w.calc.map((c) => `<div class="${c.total ? 'total' : ''}"><dt>${c.label}</dt><dd>${c.expr}</dd><dd class="r">= ${c.result}</dd></div>`).join('')}</dl><p class="why-note">Added up by the server from the cells, not written by the model.</p>` : '<p class="why-note">No arithmetic. Figures are quoted as they appear in the file.</p>'}
+    <h3>Closest passages</h3><ul class="why-list">${w.searched.map((p) => `<li><div><p class="where"><span>${esc((docById(p.doc) || {}).name || 'Deleted file')}, ${pageLabel(p.doc, p.page)}</span><span class="badge ${p.used ? 'badge-ok' : ''}">${p.used ? 'Used' : 'Not used'}</span></p><p class="passage">${esc(p.text)}</p>${p.note ? `<span class="reason">${esc(p.note)}</span>` : ''}</div></li>`).join('')}</ul>
+  </div>`;
+}
+const tag = (ext) => `<span class="tag" aria-hidden="true">${esc(ext.slice(0, 4))}</span>`;
+const statusBadge = (d) => (d.status === 'ready' ? `<span class="badge badge-ok">${icon('check', 13)} Ready</span>` : d.status === 'failed' ? `<span class="badge badge-bad">${icon('alert', 13)} Failed</span>` : `<span class="badge badge-busy">${icon('clock', 13)} Reading</span>`);
+function docPanel() {
+  const d = docById(S.lib.open);
+  if (!d) return `<div class="panel-head"><div><h2>No document selected</h2></div>${closeBtn('insp-close')}</div>`;
+  const ready = d.status === 'ready';
+  return `<div class="panel-head">${tag(d.ext)}<div><h2 id="insp-title">${esc(d.name)}</h2><p>${ready ? `Version ${d.v} is used for answers` : d.status === 'failed' ? 'Not used for answers' : 'Not searchable yet'}</p></div>${closeBtn('insp-close')}</div>
+  <div class="insp-body" tabindex="0" role="region" aria-label="Details of ${esc(d.name)}">
+    <dl class="facts">
+      <div><dt>Status</dt><dd>${statusBadge(d)}</dd></div>
+      <div><dt>Type</dt><dd>${d.type}</dd></div>
+      <div><dt>Size</dt><dd>${d.size}</dd></div>
+      <div><dt>${d.unit === 'sheet' ? 'Sheets' : 'Pages'}</dt><dd>${d.pages || 'Not read'}</dd></div>
+      <div><dt>Updated</dt><dd>${d.updated}</dd></div>
+      <div><dt>Encryption</dt><dd>AES-256-GCM, own key</dd></div>
+    </dl>
+    ${d.note ? `<p class="notice">${esc(d.note)}</p>` : ''}
+    <div class="insp-actions">
+      ${ready ? `<button type="button" class="btn btn-sm" data-act="open-page" data-id="${d.id}">${icon('file', 15)} Open ${pageLabel(d.id, d.openPage)}</button>` : ''}
+      ${d.status === 'failed' ? `<button type="button" class="btn btn-sm" data-act="doc-retry" data-id="${d.id}">${icon('refresh', 15)} Retry</button>` : ''}
+      ${d.status === 'processing' ? `<button type="button" class="btn btn-sm" data-act="see-progress" data-id="${d.id}">${icon('clock', 15)} See progress</button>` : ''}
+      <button type="button" class="btn btn-sm" data-act="download" data-id="${d.id}">${icon('download', 15)} Download original</button>
+      <button type="button" class="btn btn-sm" data-act="new-version" data-id="${d.id}">${icon('upload', 15)} New version</button>
+      <button type="button" class="btn btn-sm btn-danger-quiet" data-act="delete-doc" data-id="${d.id}">${icon('trash', 15)} Delete</button>
+    </div>
+    <h3>Versions</h3>
+    <ul class="versions">${d.versions.map((v, i) => `<li class="${i === 0 && ready ? 'cur' : ''}"><b>v${v.v}</b><div><strong>${i === 0 ? (ready ? 'Current' : d.status === 'failed' ? 'Could not be read' : 'Being read') : 'Replaced'}</strong><small>${i === 0 ? (ready ? 'Used for answers' : 'Not used for answers') : 'Kept in history, never used'}</small></div><time>${v.date}</time></li>`).join('')}</ul>
+  </div>`;
+}
+const uploadKindTag = (u) => tag((u.name.split('.').pop() || 'file').toUpperCase());
+function uploadPanel() {
+  const u = S.uploads.find((x) => x.id === S.uploadSel) || S.uploads[0];
+  if (!u) return `<div class="panel-head"><div><h2>No uploads</h2></div>${closeBtn('insp-close')}</div>`;
+  const d = u.doc && docById(u.doc);
+  return `<div class="panel-head">${uploadKindTag(u)}<div><h2 id="insp-title">${esc(u.name)}</h2><p>${u.stage === 'ready' ? 'Finished' : u.stage === 'failed' ? 'Stopped' : u.stage === 'duplicate' ? 'Already in your library' : 'Processing'}</p></div>${closeBtn('insp-close')}</div>
+  <div class="insp-body" tabindex="0" role="region" aria-label="Processing steps for ${esc(u.name)}">
+    <h3>Processing</h3>
+    <ol class="steps">${uploadSteps(u).map((s) => `<li class="${s.state}"><span class="dot">${s.state === 'done' ? icon('check', 12) : s.state === 'fail' ? icon('x', 12) : ''}</span><span>${s.label}${s.detail ? `<small>${esc(s.detail)}</small>` : ''}<span class="sr-only">${{ done: ', done', now: ', in progress', fail: ', failed', todo: ', waiting', skipped: ', skipped' }[s.state]}</span></span></li>`).join('')}</ol>
+    <dl class="facts">
+      <div><dt>Size</dt><dd>${u.size}</dd></div>
+      <div><dt>Searchable</dt><dd>${u.stage === 'ready' ? 'Yes' : u.stage === 'duplicate' && d && d.status === 'ready' ? 'Yes, as the copy you already had' : 'Not yet. Questions skip this file.'}</dd></div>
+    </dl>
+  </div>`;
+}
+const activityList = () => `<ul class="activity-list">${S.activity.map((a) => `<li>${icon(a.i, 16)}<div>${esc(a.t)}<time>${a.w}</time></div></li>`).join('')}</ul><p class="activity-note">Sign-ins, replacements, downloads, exports and deletions are recorded here.</p>`;
+const activityPanel = () => `<div class="panel-head">${icon('history', 20)}<div><h2>Activity</h2><p>This account</p></div></div><div class="insp-body activity-live" tabindex="0" role="region" aria-label="Recent activity">${activityList()}</div>`;
+const PANELS = { activity: ['Account activity', activityPanel], source: ['Source page', sourcePanel], why: ['Why this answer', whyPanel], doc: ['Document details', docPanel], upload: ['Upload details', uploadPanel] };
+function syncPanel(kind, focusIn) {
+  const app = $('.app'); if (!app) return;
+  let p = $('#panel');
+  if (!kind) { if (p) p.remove(); app.classList.remove('has-panel'); }
+  else {
+    const scroller = p && p.dataset.kind === kind ? $('.insp-body, .why-body', p) : null, keep = scroller ? scroller.scrollTop : 0;
+    const hadFocus = p && p.contains(document.activeElement) ? document.activeElement : null, key = hadFocus && [hadFocus.dataset.act, hadFocus.dataset.id, hadFocus.dataset.n, hadFocus.dataset.d];
+    if (!p) { p = document.createElement('aside'); p.id = 'panel'; p.className = 'panel'; app.appendChild(p); }
+    p.dataset.kind = kind; app.dataset.panel = kind; p.setAttribute('aria-label', PANELS[kind][0]);
+    p.innerHTML = PANELS[kind][1](); app.classList.add('has-panel');
+    if (kind === 'source') revealHighlight();
+    if (scroller) { const s = $('.insp-body, .why-body', p); if (s) s.scrollTop = keep; }
+    if (focusIn) $('#panel-close')?.focus();
+    else if (key && key[0]) { const again = $$(`[data-act="${key[0]}"]`, p).find((b) => b.dataset.id === key[1] && b.dataset.n === key[2] && b.dataset.d === key[3]); (again && !again.disabled ? again : $('#panel-close'))?.focus(); }
+  }
+  const covered = !!kind && window.matchMedia('(max-width: 560px)').matches;
+  [$('.main'), $('.side')].forEach((el) => { if (el) el.inert = covered; });
+  $$('.source').forEach((b) => b.setAttribute('aria-pressed', kind === 'source' && b.dataset.turn === S.focus.turn && +b.dataset.n === S.focus.n));
+  $$('.ans .cite').forEach((b) => b.setAttribute('aria-pressed', kind === 'source' && b.dataset.turn === S.focus.turn && +b.dataset.n === S.focus.n));
+  $$('.why-btn').forEach((b) => b.setAttribute('aria-pressed', kind === 'why' && b.dataset.turn === S.why));
+}
+function revealHighlight() {
+  const desk = $('.desk'); const m = desk && ($('.cell-hl', desk) || $('mark.hl', desk)); if (!m) return;
+  const top = m.getBoundingClientRect().top - desk.getBoundingClientRect().top + desk.scrollTop;
+  if (top > desk.clientHeight * .7) desk.scrollTop = top - desk.clientHeight * .35;
+}
+/** Inspectors are a column on wide screens and a drawer the user opens on narrow ones. */
+const wide = () => window.matchMedia('(min-width: 1241px)').matches;
+const inspKind = (r) => (r === 'documents' && (wide() || S.lib.insp) ? 'doc' : r === 'upload' && (wide() || S.uploadInsp) ? 'upload' : null);
+
+/* ---------- screens ---------- */
+function chatScreen() {
+  const t = S.threads[S.thread] || S.threads.main;
+  return `<main class="main" id="main" data-screen="chat" data-thread="${S.thread}" data-banner="${S.banner || ''}">${topbar(t.title, { h1: true, chat: true })}${bannerHTML()}
+    <div class="scroll" id="scroll" tabindex="0" role="region" aria-label="Conversation"><div class="col" id="turns">${t.turns.length ? t.turns.map(turnHTML).join('') : starter()}</div></div>
+    ${composer(false)}</main>`;
+}
+const homeScreen = () => `<main class="main" id="main">${topbar('New workspace')}${bannerHTML()}
+  <div class="scroll" tabindex="0" role="region" aria-label="Get started"><div class="col home">
+    <h1 id="page-title" tabindex="-1">Ask your documents.</h1>
+    <p class="lede">Add contracts, policies or spreadsheets. Every answer cites the exact page, and if nothing supports an answer you are told so.</p>
+    <div class="drop"><span class="drop-ic">${icon('upload', 22)}</span><strong>Drop files anywhere, or paste them</strong><p>PDF, Word, Excel, CSV, text or images, up to 25 MB each. Encrypted as soon as they arrive.</p><button type="button" class="btn btn-primary" data-act="pick-files">Choose files</button></div>
+    <h2>No files to hand? Ask one of these on sample documents</h2>${suggestions()}
+  </div></div>${composer(true)}</main>`;
+
+/* documents */
+function docsBody() {
+  const rows = libraryRows(); const sel = S.lib.sel;
+  if (!rows.length) return `<div class="table-wrap"><p class="empty"><strong>${S.docs.length ? 'No documents match' : 'No documents yet'}</strong>${S.docs.length ? 'Try a different word, or clear the filters.' : 'Upload a file to start asking questions.'}<br><button type="button" class="btn btn-sm" data-act="${S.docs.length ? 'clear-filters' : 'pick-files'}">${S.docs.length ? 'Clear search and filters' : 'Upload files'}</button></p></div>`;
+  const all = rows.every(({ d }) => sel.has(d.id));
+  return `<div class="table-wrap"><table class="grid"><thead><tr><th class="c-check" scope="col"><input type="checkbox" id="selall" data-change="selall" aria-label="Select all shown documents" ${all ? 'checked' : ''}></th><th class="c-name" scope="col">Name</th><th class="c-ver" scope="col">Version</th><th class="c-len" scope="col">Pages</th><th class="c-status" scope="col">Status</th><th class="c-up" scope="col">Updated</th></tr></thead><tbody>
+    ${rows.map(({ d, snippet }) => `<tr data-row="${d.id}" class="${sel.has(d.id) ? 'is-sel' : ''} ${S.lib.open === d.id && (wide() || S.lib.insp) ? 'is-open' : ''}"><td class="c-check"><input type="checkbox" value="${d.id}" data-change="sel" aria-label="Select ${esc(d.name)}" ${sel.has(d.id) ? 'checked' : ''}></td>
+      <td class="c-name"><div class="fname">${tag(d.ext)}<div><button type="button" class="rowbtn" data-act="open-row" data-id="${d.id}" aria-current="${S.lib.open === d.id}">${esc(d.name)}</button>${snippet ? `<p class="snip">${snippet}</p>` : ''}${d.note ? `<p class="meta ${d.status === 'failed' ? 'is-bad' : ''}">${esc(d.note)}</p>` : ''}<p class="meta m-only">${d.note ? '' : STATUS[d.status] + ' · '}v${d.v} · ${d.pages ? plural(d.pages, d.unit) + ' · ' : ''}${d.size}</p></div></div></td>
+      <td class="c-ver">v${d.v}</td><td class="c-len">${d.pages || '–'}</td><td class="c-status">${statusBadge(d)}</td><td class="c-up">${d.updated}</td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+const bulkBar = () => (S.lib.sel.size ? `<div class="bulk"><span>${S.lib.sel.size} selected</span><button type="button" class="btn btn-sm" data-act="clear-selection">Clear</button><button type="button" class="btn btn-sm btn-danger" data-act="delete-selected">${icon('trash', 15)} Delete</button></div>` : '');
+const docsSub = () => `${plural(S.docs.length, 'document')}, ${readyDocs().length} ready to ask about. A new version replaces the old one.`;
+const select = (id, label, key, opts) => `<label class="sr-only" for="${id}">${label}</label><select class="field" id="${id}" data-change="${key}">${opts.map(([v, l]) => `<option value="${v}" ${S.lib[key] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+const docsScreen = () => `<main class="main" id="main">${topbar('')}${bannerHTML()}<div class="work" tabindex="0" role="region" aria-label="Library">
+  <div class="work-head"><div><h1 id="page-title" tabindex="-1">Documents</h1><p id="docs-sub">${docsSub()}</p></div><button type="button" class="btn btn-primary" data-act="pick-files">${icon('upload', 16)} Upload</button></div>
+  <div class="toolbar"><div class="search">${icon('search', 17)}<label class="sr-only" for="libq">Search names and contents</label><input class="field" id="libq" type="search" placeholder="Search names and contents" data-input="libq" value="${esc(S.lib.q)}" autocomplete="off"></div>
+    ${select('f-type', 'Filter by type', 'type', [['all', 'All types'], ['pdf', 'PDF'], ['word', 'Word'], ['sheet', 'Spreadsheet']])}
+    ${select('f-status', 'Filter by status', 'status', [['all', 'Any status'], ['ready', 'Ready'], ['processing', 'Reading'], ['failed', 'Failed']])}</div>
+  <div id="bulk">${bulkBar()}</div><div id="docs-body">${docsBody()}</div><p class="sr-only" id="docs-count" role="status"></p></div></main>`;
+
+/* uploads */
+function uploadRow(u) {
+  const badge = { uploading: ['badge-busy', 'Uploading'], reading: ['badge-busy', 'Reading'], indexing: ['badge-busy', 'Indexing'], ready: ['badge-ok', 'Ready'], failed: ['badge-bad', 'Failed'], duplicate: ['', 'Duplicate'] }[u.stage];
+  const actions = u.stage === 'failed' ? `${u.retry ? `<button type="button" class="btn btn-sm" data-act="u-retry" data-id="${u.id}">${icon('refresh', 14)} Retry</button>` : `<button type="button" class="btn btn-sm" data-act="u-replace" data-id="${u.id}">${icon('upload', 14)} Replace file</button>`}<button type="button" class="btn btn-sm" data-act="u-remove" data-id="${u.id}">Dismiss</button>`
+    : u.stage === 'duplicate' ? `<button type="button" class="btn btn-sm" data-act="u-view" data-id="${u.id}">View document</button><button type="button" class="btn btn-sm" data-act="u-replace" data-id="${u.id}">Upload a newer file</button><button type="button" class="btn btn-sm" data-act="u-remove" data-id="${u.id}">Dismiss</button>`
+    : u.stage === 'ready' ? `<button type="button" class="btn btn-sm" data-act="u-ask" data-id="${u.id}">${icon('chat', 14)} Ask about it</button>` : '';
+  return `<li class="qrow ${S.uploadSel === u.id && (wide() || S.uploadInsp) ? 'is-open' : ''}" data-u="${u.id}" data-stage="${u.stage}">${uploadKindTag(u)}<div><button type="button" class="rowbtn" data-act="u-select" data-id="${u.id}" aria-current="${S.uploadSel === u.id}">${esc(u.name)}</button></div>
+    <div class="q-side"><span class="badge ${badge[0]}">${badge[1]}</span>${uploadActive(u) ? `<button type="button" class="icon-btn" data-act="u-remove" data-id="${u.id}" aria-label="Cancel ${esc(u.name)}">${icon('x', 16)}</button>` : ''}</div>
+    <p class="u-meta">${esc(uploadMeta(u))}</p>
+    ${uploadActive(u) ? `<div class="bar" role="progressbar" aria-label="Progress of ${esc(u.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${uploadPct(u)}"><i style="width:${uploadPct(u)}%"></i></div>` : ''}
+    ${actions ? `<div class="u-actions">${actions}</div>` : ''}</li>`;
+}
+const uploadsBody = () => uploadGroups().map(([h, list]) => `<h2 class="group-h">${h}</h2><ul class="queue">${list.map(uploadRow).join('')}</ul>`).join('') || '<p class="empty">Nothing uploading. Files you add appear here with each processing step.</p>';
+const uploadScreen = () => `<main class="main" id="main">${topbar('')}${bannerHTML()}<div class="work" tabindex="0" role="region" aria-label="Uploads">
+  <div class="work-head"><div><h1 id="page-title" tabindex="-1">Uploads</h1><p id="upload-summary" role="status">${uploadSummary()}</p></div></div>
+  <div class="strip">${icon('upload', 22)}<div><strong>Drop or paste files anywhere</strong><p>PDF, Word, Excel, CSV, text or images, up to 25 MB. A file with the same name replaces the old version once it is ready.</p></div><button type="button" class="btn btn-primary" data-act="pick-files">Choose files</button></div>
+  <div id="uploads-body">${uploadsBody()}</div>
+  <p class="fineprint">${icon('lock', 16)} Files are encrypted at rest. A file can be asked about only after it shows Ready.</p></div></main>`;
+
+/* security */
+function settingsParts() {
+  const a = S.account;
+  return {
+    encryption: `<div class="row"><div class="row-text"><h3>Encryption at rest <span class="badge badge-ok">${icon('lock', 13)} On</span></h3><p>Every file is sealed with its own AES-256-GCM key. Deleting a document destroys its key, so a stray copy cannot be read.</p></div></div>`,
+    twofa: `<div class="row"><div class="row-text"><h3>Two-factor sign-in <span class="badge ${a.twofa ? 'badge-ok' : 'badge-busy'}">${a.twofa ? 'On' : 'Off'}</span></h3><p>${a.twofa ? `A code from your authenticator app is required at sign-in. ${a.codes} recovery codes left.` : 'Add a second step so a stolen password is not enough.'}</p></div><button type="button" class="btn btn-sm" data-act="${a.twofa ? 'twofa-off' : 'twofa-on'}">${a.twofa ? 'Turn off' : 'Set up'}</button></div><div id="twofa-panel"></div>`,
+    password: `<div class="row"><div class="row-text"><h3>Password</h3><p>Changing it signs out every other device.</p></div><button type="button" class="btn btn-sm" data-act="pw-toggle" aria-expanded="false" aria-controls="pw-panel">Change password</button></div>
+      <form id="pw-panel" data-form="password" class="subpanel" novalidate hidden>${pwField('cur-pw', 'Current password', 'current-password')}${pwField('new-pw', 'New password', 'new-password', 'At least 10 characters.')}<button class="btn btn-primary" type="submit">Update password</button></form>`,
+    devices: `<ul class="devices" id="devices">${a.devices.map((d) => `<li>${icon(d.icon, 20)}<div class="row-text"><strong>${d.name}</strong><span>${d.where} · ${d.seen}</span></div>${d.current ? '<span class="badge">This device</span>' : `<button type="button" class="btn btn-sm" data-act="revoke" data-id="${d.id}" aria-label="Sign out ${d.name}">Sign out</button>`}</li>`).join('')}</ul>${a.devices.length > 1 ? '<button type="button" class="btn btn-sm" data-act="revoke-all">Sign out all other devices</button>' : '<p class="muted">No other devices are signed in.</p>'}`,
+  };
+}
+function settingsScreen() {
+  const p = settingsParts();
+  return `<main class="main" id="main">${topbar('')}${bannerHTML()}<div class="work sec" tabindex="0" role="region" aria-label="Security settings"><div class="inner">
+      <div class="work-head"><div><h1 id="page-title" tabindex="-1">Security</h1><p>${esc(S.account.email)}</p></div></div>
+      <h2 class="section-h">Protection</h2><div class="card"><div>${p.encryption}</div><div>${p.twofa}</div><div>${p.password}</div></div>
+      <h2 class="section-h">Devices</h2><div class="card"><div class="devices-block">${p.devices}</div></div>
+      <h2 class="section-h">Your data</h2><div class="card">
+        <div class="row"><div class="row-text"><h3>Export your data</h3><p>Documents, questions, answers and citations as one JSON file.</p></div><button type="button" class="btn btn-sm" data-act="export">${icon('download', 15)} Download</button></div>
+        <div class="row"><div class="row-text"><h3>Delete account</h3><p>Erases every document, file, answer and your login. This cannot be undone.</p></div><button type="button" class="btn btn-sm btn-danger-quiet" data-act="delete-account">Delete account…</button></div></div>
+      <h2 class="section-h">Preferences</h2><div class="card">
+        <div class="row"><div class="row-text"><h3>Theme</h3><p>System follows your device.</p></div><fieldset class="seg"><legend class="sr-only">Theme</legend>${[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']].map(([v, l]) => `<label><input type="radio" name="theme" value="${v}" data-change="theme" ${themePref() === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</fieldset></div>
+        <div class="row"><div class="row-text"><h3>Keyboard shortcuts</h3><p>Press ? anywhere to see the list.</p></div><button type="button" class="btn btn-sm" data-act="help">${icon('keyboard', 15)} Show list</button></div></div>
+      <section class="activity-inline" aria-labelledby="act-h"><h2 class="section-h" id="act-h">Activity</h2><div class="activity-live">${activityList()}</div></section>
+    </div></div></main>`;
+}
+const refreshActivity = () => $$('.activity-live').forEach((a) => (a.innerHTML = activityList()));
+function refresh2fa() { const box = $('#twofa-panel').parentElement; box.innerHTML = settingsParts().twofa; $('button', box).focus(); refreshActivity(); }
+function refreshDevices() { const box = $('#devices').parentElement; const had = box.contains(document.activeElement); box.innerHTML = settingsParts().devices; if (had) { box.tabIndex = -1; ($('button', box) || box).focus(); } refreshActivity(); }
+
+const authScreen = (mode) => `<div class="auth">
+  <header class="auth-top"><a class="brand" href="#signin">${LOGO}<span>ViralLens</span></a>${themeButton()}</header>
+  <main id="main"><div class="auth-card" id="auth-slot">${authFormHTML(mode)}</div></main>
+  <footer><ul class="auth-foot"><li>${icon('lock', 15)} Encrypted at rest</li><li>${icon('shield', 15)} Two-factor sign-in</li><li>${icon('trash', 15)} Delete means gone</li></ul></footer></div>`;
+
+/* ---------- router ---------- */
+const TITLES = { signin: 'Sign in', signup: 'Sign up', home: 'Get started', chat: 'Ask', source: 'Source', why: 'Why this answer', refusal: 'Not found', documents: 'Documents', upload: 'Uploads', settings: 'Security', offline: 'Offline', expired: 'Session expired' };
+const route = () => { const r = location.hash.slice(1); return TITLES[r] ? r : 'signin'; };
+function isChatRoute(r) { return ['chat', 'source', 'why', 'refusal', 'offline', 'expired'].includes(r); }
+const panelFor = (r) => (r === 'source' ? 'source' : r === 'why' ? 'why' : r === 'settings' && wide() ? 'activity' : inspKind(r));
+let lastRoute = null;
+function go(r) { if (location.hash === '#' + r) render(); else location.hash = r; }
+
+function render() {
+  const r = route();
+  if (S.busy && !isChatRoute(r) && r !== 'home') S.busy.stop();
+  if (r === 'offline' || r === 'expired') S.banner = r;
+  else if (lastRoute === 'offline' || lastRoute === 'expired') S.banner = navigator.onLine === false ? 'offline' : null;
+  if (r === 'refusal') S.thread = 'leave';
+  else if (r === 'why' && findTurn(S.why)) S.thread = threadOf(S.why);
+  else if (isChatRoute(r) && ((lastRoute === 'refusal' && S.thread === 'leave') || !S.threads[S.thread])) S.thread = 'main';
+  $$('dialog.modal').forEach((d) => d.close());
+  ui.navOpen = false;
+  document.title = `${TITLES[r]} · ViralLens`;
+  if (r === 'signin' || r === 'signup') { root().innerHTML = authScreen(r); return; }
+  const chat = isChatRoute(r);
+  const existing = $('[data-screen="chat"]');
+  if (chat && existing && existing.dataset.thread === S.thread && existing.dataset.banner === (S.banner || '')) {
+    const was = $('#panel')?.dataset.kind, now = panelFor(r);
+    $('.app').classList.remove('nav-open');
+    syncPanel(now, !!now && was !== now);
+    if (was && !now) (ui.opener && ui.opener.isConnected ? ui.opener : $('#composer'))?.focus();
+    return;
+  }
+  const screen = chat ? chatScreen() : r === 'home' ? homeScreen() : r === 'documents' ? docsScreen() : r === 'upload' ? uploadScreen() : settingsScreen();
+  root().innerHTML = `<div class="app">${sidebar(r)}${screen}</div>`;
+  if (r === 'source' || r === 'why') {
+    syncPanel(r, false);
+    const id = r === 'why' ? S.why : S.focus.turn;
+    const s = $('#scroll'); const act = $(`.turn[data-turn="${id}"]`); if (s && act) s.scrollTop = Math.max(0, act.offsetTop - s.offsetTop - 8);
+  } else if (r === 'documents' || r === 'upload' || r === 'settings') syncPanel(panelFor(r), false);
+  if (r === 'documents') markIndeterminate();
+  if (chat && (r === 'chat' || r === 'refusal')) { const s = $('#scroll'); if (s && thread().turns.length > 1) s.scrollTop = s.scrollHeight; }
+}
+window.addEventListener('hashchange', () => {
+  const from = lastRoute, r = route();
+  if (from !== r) { S.lib.insp = r === 'documents' && S.lib.insp; S.uploadInsp = r === 'upload' && S.uploadInsp; }
+  render(); lastRoute = r;
+  const same = ['chat', 'source', 'why'];
+  if (from !== r && !(same.includes(from) && same.includes(r))) { window.scrollTo(0, 0); const h = $('#page-title') || $('h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+});
+window.matchMedia('(min-width: 1241px)').addEventListener('change', () => { if (/^#(documents|upload|settings)$/.test(location.hash)) render(); });
+
+/* ---------- live updates ---------- */
+function markIndeterminate() { const a = $('#selall'); if (a) { const rows = libraryRows(); const n = rows.filter(({ d }) => S.lib.sel.has(d.id)).length; a.indeterminate = n > 0 && n < rows.length; } }
+function refreshSide() { const side = $('#side'); if (!side) return; const tmp = document.createElement('div'); tmp.innerHTML = sidebar(route()); side.innerHTML = tmp.firstElementChild.innerHTML; }
+function keepFocus(fn) {
+  const el = document.activeElement, d = el && el.dataset, id = el && el.id;
+  const sel = d && d.act ? `[data-act="${d.act}"]${d.id ? `[data-id="${d.id}"]` : ''}` : d && d.change === 'sel' ? `[data-change="sel"][value="${el.value}"]` : null;
+  fn();
+  if (el && !el.isConnected) ((id && document.getElementById(id)) || (sel && $(sel)))?.focus({ preventScroll: true });
+}
+HOOK.libraryChanged = () => keepFocus(() => {
+  refreshSide();
+  if (route() !== 'documents') return;
+  $('#docs-body').innerHTML = docsBody(); $('#bulk').innerHTML = bulkBar(); $('#docs-sub').textContent = docsSub();
+  markIndeterminate(); syncPanel(inspKind('documents'), false);
+  const n = libraryRows().length; $('#docs-count').textContent = `${plural(n, 'document')} shown`;
+});
+HOOK.uploadsChanged = () => keepFocus(() => {
+  refreshSide();
+  if (route() !== 'upload') return;
+  $('#uploads-body').innerHTML = uploadsBody(); $('#upload-summary').textContent = uploadSummary();
+  syncPanel(inspKind('upload'), false);
+});
+HOOK.uploadProgress = () => {
+  if (route() === 'documents') { HOOK.libraryChanged(); return; }
+  if (route() !== 'upload') return;
+  for (const u of S.uploads.filter(uploadActive)) {
+    const el = $(`[data-u="${u.id}"]`); if (!el) continue;
+    if (el.dataset.stage !== u.stage) { HOOK.uploadsChanged(); return; }
+    $('.u-meta', el).textContent = uploadMeta(u); const bar = $('[role="progressbar"]', el); bar.setAttribute('aria-valuenow', uploadPct(u)); bar.firstElementChild.style.width = uploadPct(u) + '%';
+  }
+  if ($('#panel')) keepFocus(() => syncPanel('upload', false));
+};
+function setSend() {
+  const bar = $('.composer-bar'); if (!bar) return; const old = $('.send', bar);
+  const t = $('#composer');
+  old.outerHTML = S.busy ? `<button type="button" class="send" data-act="stop" aria-label="Stop answering">${icon('stop', 18)}</button>` : `<button type="submit" class="send" aria-label="Send question" ${t.value.trim() && !S.banner ? '' : 'disabled'}>${icon('up', 19)}</button>`;
+}
+const scrollEnd = () => { const s = $('#scroll'); if (s) s.scrollTop = s.scrollHeight; };
+HOOK.turnAdded = (t) => {
+  const c = $('#turns'); if (!c) return;
+  if ($('.starter', c)) c.innerHTML = '';
+  $$('.followups', c).forEach((f) => f.remove());
+  c.insertAdjacentHTML('beforeend', turnHTML(t)); setSend(); scrollEnd();
+};
+HOOK.turnUpdated = (t, kind) => {
+  const el = $(`.turn[data-turn="${t.id}"]`); if (!el) return;
+  const s = $('#scroll'); const stick = s.scrollHeight - s.scrollTop - s.clientHeight < 80;
+  if (kind === 'text') { const p = $('.ans', el); if (p) p.innerHTML = answerHTML(t); }
+  else el.innerHTML = turnInner(t);
+  if (kind === 'state') setSend();
+  if (stick) scrollEnd();
+};
+HOOK.threadCreated = () => { const m = $('[data-screen="chat"]'); if (!m) return; m.dataset.thread = S.thread; $('#page-title').textContent = thread().title; refreshSide(); };
+HOOK.askFrom = (q) => {
+  if (isChatRoute(route())) {
+    if (route() === 'why' || route() === 'source') { window.addEventListener('hashchange', () => ask(q), { once: true }); location.hash = 'chat'; return; }
+    return ask(q);
+  }
+  if (route() === 'home') { S.thread = 'new'; S.threads.new = { title: 'New conversation', when: 'Today', turns: [] }; }
+  window.addEventListener('hashchange', () => ask(q), { once: true }); location.hash = 'chat';
+};
+
+/* ---------- actions ---------- */
+function filesAdded(list) {
+  if (!list.length) return;
+  if (S.banner) { toast(S.banner === 'offline' ? 'You’re offline. Nothing was uploaded.' : 'Sign in again to upload.'); return; }
+  let dup = 0;
+  if (ui.pendingVersion) {
+    const d = docById(ui.pendingVersion); ui.pendingVersion = null;
+    if (d) { const f = list[0]; const u = { id: 'u' + Date.now(), name: d.name, size: d.size, stage: 'uploading', pct: 4, of: d.pages || 8, doc: d.id }; S.uploads.unshift(u); S.uploadSel = u.id; say(`New version of ${d.name} uploading from ${f.name}`); }
+  } else dup = addFiles(list);
+  if (route() === 'upload') { HOOK.uploadsChanged(); } else go('upload');
+  if (dup) toast('You already uploaded this file');
+}
+const selectDoc = (id) => { S.lib.open = id; S.lib.insp = true; HOOK.libraryChanged(); if (!wide()) $('#panel-close')?.focus(); };
+const selectUpload = (id) => { S.uploadSel = id; S.uploadInsp = true; HOOK.uploadsChanged(); if (!wide()) $('#panel-close')?.focus(); };
+const openSource = (turn, n) => {
+  const s = turn.a.sources[n - 1]; if (!s) return;
+  S.focus = { turn: turn.id, n: s.n, doc: s.doc, page: s.page };
+  if (route() === 'source') syncPanel('source', false); else { if (route() === 'refusal') lastRoute = 'chat'; location.hash = 'source'; }
+};
+const latestTurn = (needSources) => [...thread().turns].reverse().find((t) => t.state === 'done' && !redacted(t) && (!needSources || t.a.sources.length));
+
+const ACT = {
+  skip: () => { const m = document.getElementById('main'); if (m) { m.tabIndex = -1; m.focus(); } },
+  theme: () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'),
+  eye: (b) => { const i = document.getElementById(b.dataset.for); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.setAttribute('aria-pressed', show); b.setAttribute('aria-label', show ? 'Hide password' : 'Show password'); b.innerHTML = icon(show ? 'eyeoff' : 'eye'); },
+  'auth-back': () => { $('#auth-slot').innerHTML = authFormHTML('signin'); $('#email').focus(); },
+  signout: () => { S.banner = null; go('signin'); },
+  nav: () => { const app = $('.app'); ui.navOpen = !app.classList.contains('nav-open'); app.classList.toggle('nav-open', ui.navOpen); const b = $('.menu-btn'); b.setAttribute('aria-expanded', ui.navOpen); (ui.navOpen ? $('.side-close') : b).focus(); },
+  'new-chat': () => { S.busy && S.busy.stop(); S.thread = 'new'; S.threads.new = { title: 'New conversation', when: 'Today', turns: [] }; go('chat'); setTimeout(() => $('#composer')?.focus(), 30); },
+  'open-thread': (b) => { S.busy && S.busy.stop(); S.thread = b.dataset.id; go(b.dataset.id === 'leave' ? 'refusal' : 'chat'); },
+  stop: () => S.busy && S.busy.stop(),
+  suggest: (b) => HOOK.askFrom(b.dataset.q),
+  menu: (b) => { const m = $('#conv-menu'); m.hidden = !m.hidden; b.setAttribute('aria-expanded', !m.hidden); if (!m.hidden) $('button', m).focus(); },
+  help: () => { closeMenus(); helpDialog(); },
+  rename: async () => {
+    closeMenus(); const t = thread();
+    const res = await dialog({ title: 'Rename conversation', body: '', extra: `<div class="fgroup"><label for="rename">Name</label><input class="field" id="rename" type="text" maxlength="80" value="${esc(t.title)}" autocomplete="off"><p class="fmsg" id="rename-msg"></p></div>`, check: (d) => fieldError('rename', $('#rename', d).value.trim() ? '' : 'Enter a name.'), actions: '<button type="button" class="btn" data-dlg="cancel">Cancel</button><button type="submit" class="btn btn-primary">Save</button>' });
+    if (res) { t.title = res.value.trim(); $('#page-title').textContent = t.title; refreshSide(); toast('Conversation renamed'); }
+    $('[data-act="menu"]')?.focus();
+  },
+  'export-thread': () => { closeMenus(); exportThread(S.thread); toast('Conversation exported as Markdown'); },
+  'preview-banner': (b) => { $$('dialog.modal').forEach((d) => d.close()); go(b.dataset.v); },
+  'banner-retry': () => { if (navigator.onLine === false) return toast('Still offline'); S.banner = null; go('chat'); if (route() === 'chat') render(); toast('Back online'); },
+  cite: (b) => { if (!b.closest('#panel')) ui.opener = b; openSource(findTurn(b.dataset.turn), +b.dataset.n); },
+  why: (b) => { ui.opener = b; if (route() === 'why' && S.why === b.dataset.turn) return go('chat'); S.why = b.dataset.turn; if (route() === 'why') syncPanel('why', false); else { if (route() === 'refusal') lastRoute = 'chat'; location.hash = 'why'; } },
+  'close-panel': () => {
+    const r = route();
+    if (r === 'source' || r === 'why') return go('chat');
+    if (r === 'documents') { S.lib.insp = false; HOOK.libraryChanged(); $(`[data-act="open-row"][data-id="${S.lib.open}"]`)?.focus(); }
+    if (r === 'upload') { S.uploadInsp = false; HOOK.uploadsChanged(); $(`[data-act="u-select"][data-id="${S.uploadSel}"]`)?.focus(); }
+  },
+  page: (b) => { S.focus.page += +b.dataset.d; syncPanel('source', false); },
+  'open-doc': (b) => {
+    const t = Object.values(S.threads).flatMap((x) => x.turns).find((x) => x.a.sources.some((s) => s.doc === b.dataset.id));
+    if (!t) { S.lib.open = b.dataset.id; S.lib.insp = true; return go('documents'); }
+    const s = t.a.sources.find((x) => x.doc === b.dataset.id);
+    S.thread = threadOf(t.id); ui.opener = null; S.focus = { turn: t.id, n: s.n, doc: s.doc, page: s.page }; go('source');
+  },
+  'open-page': (b) => ACT['open-doc'](b),
+  'open-row': (b) => selectDoc(b.dataset.id),
+  download: (b) => { const n = downloadOriginal(b.dataset.id); toast(`Downloaded a prototype copy of ${n}`); },
+  'new-version': (b) => { ui.pendingVersion = b.dataset.id; $('#file-input').click(); },
+  'doc-retry': (b) => { const u = S.uploads.find((x) => x.doc === b.dataset.id); if (u) { S.uploadSel = u.id; S.uploadInsp = true; } go('upload'); },
+  'see-progress': (b) => ACT['doc-retry'](b),
+  'delete-doc': (b) => deleteDocs([b.dataset.id]),
+  'delete-selected': () => deleteDocs([...S.lib.sel]),
+  'clear-selection': () => { S.lib.sel.clear(); HOOK.libraryChanged(); $('#page-title').focus(); },
+  'clear-filters': () => { S.lib.q = ''; S.lib.type = 'all'; S.lib.status = 'all'; render(); $('#libq').focus(); },
+  'pick-files': () => { ui.pendingVersion = null; $('#file-input').click(); },
+  'u-select': (b) => selectUpload(b.dataset.id),
+  'u-remove': (b) => { const u = S.uploads.find((x) => x.id === b.dataset.id); S.uploads = S.uploads.filter((x) => x !== u); HOOK.uploadsChanged(); $('#page-title')?.focus(); toast(uploadActive(u) ? 'Upload cancelled. Nothing was kept.' : 'Removed from this list'); },
+  'u-retry': (b) => { const u = S.uploads.find((x) => x.id === b.dataset.id); Object.assign(u, { stage: 'uploading', pct: 8 }); S.uploadSel = u.id; HOOK.uploadsChanged(); say(`Retrying ${u.name}`); $(`[data-act="u-select"][data-id="${u.id}"]`)?.focus(); },
+  'u-replace': (b) => { const u = S.uploads.find((x) => x.id === b.dataset.id); ui.pendingVersion = u.doc || null; if (!ui.pendingVersion) S.uploads = S.uploads.filter((x) => x !== u); $('#file-input').click(); },
+  'u-view': (b) => { const u = S.uploads.find((x) => x.id === b.dataset.id); S.lib.open = u.doc; S.lib.insp = true; go('documents'); },
+  'u-ask': (b) => { const u = S.uploads.find((x) => x.id === b.dataset.id); const d = u.doc && docById(u.doc); S.thread = 'new'; S.threads.new = { title: 'New conversation', when: 'Today', turns: [] }; if (d) { S.scopeOff = new Set(readyDocs().map((x) => x.id).filter((x) => x !== d.id)); } go('chat'); setTimeout(() => $('#composer')?.focus(), 30); },
+  feedback: (b) => { const t = findTurn(b.dataset.turn); t.fb = t.fb === +b.dataset.v ? 0 : +b.dataset.v; $$(`[data-act="feedback"][data-turn="${t.id}"]`).forEach((x) => x.setAttribute('aria-pressed', +x.dataset.v === t.fb)); if (t.fb) toast('Thanks. Your feedback was saved.'); },
+  copy: async (b) => { const t = findTurn(b.dataset.turn); const src = t.a.sources.map((s) => `[${s.n}] ${docById(s.doc).name}, ${pageLabel(s.doc, s.page)}`).join('\n'); try { await navigator.clipboard.writeText(`${answerPlain(t.a)}\n\nSources\n${src}`); toast('Copied with sources'); } catch { toast('Your browser blocked copying'); } },
+  'twofa-on': () => { $('#twofa-panel').innerHTML = `<form data-form="twofa" class="subpanel twofa" novalidate>${fakeQR()}<div><p>Scan with an authenticator app, or enter the key <code>JBSW Y3DP EHPK 3PXP</code>.</p>${textField('otp', '6-digit code', 'text', 'one-time-code', 'inputmode="numeric" maxlength="6"')}<button class="btn btn-primary" type="submit">Turn on</button></div></form>`; $('#otp').focus(); },
+  'twofa-off': async () => { const ok = await confirmDialog({ title: 'Turn off two-factor sign-in?', body: '<p>Your password alone will be enough to sign in. Enter it to confirm.</p>', extra: pwField('dlg-pw', 'Password', 'current-password'), confirm: 'Turn off', check: (d) => fieldError('dlg-pw', $('#dlg-pw', d).value ? '' : 'Enter your password.') }); if (ok) { S.account.twofa = false; logActivity('Two-factor sign-in turned off', 'shield'); refresh2fa(); toast('Two-factor is off'); } },
+  'pw-toggle': (b) => { const p = $('#pw-panel'); p.hidden = !p.hidden; b.setAttribute('aria-expanded', !p.hidden); if (!p.hidden) $('#cur-pw').focus(); },
+  'codes-done': () => { const box = $('#twofa-panel'); const owner = box.parentElement; box.innerHTML = ''; $('button', owner).focus(); },
+  revoke: (b) => { const d = S.account.devices.find((x) => x.id === b.dataset.id); S.account.devices = S.account.devices.filter((x) => x !== d); logActivity(`Signed out ${d.name}`, 'logout'); refreshDevices(); toast('Device signed out'); },
+  'revoke-all': () => { S.account.devices = S.account.devices.filter((d) => d.current); logActivity('Signed out all other devices', 'logout'); refreshDevices(); toast('Other devices signed out'); },
+  export: () => { exportAll(); refreshActivity(); toast('Export downloaded'); },
+  'delete-account': async () => { const ok = await confirmDialog({ title: 'Delete your account?', body: '<p>Every document, file, answer and your login are erased. <strong>This cannot be undone.</strong></p>', extra: pwField('dlg-pw', 'Password', 'current-password') + textField('dlg-word', 'Type DELETE to confirm', 'text', 'off', 'spellcheck="false"'), confirm: 'Delete everything', check: (d) => { const a = fieldError('dlg-pw', $('#dlg-pw', d).value ? '' : 'Enter your password.'); const b = fieldError('dlg-word', $('#dlg-word', d).value === 'DELETE' ? '' : 'Type DELETE in capitals.'); return a && b; } }); if (ok) { toast('Account deleted (prototype)'); go('signup'); } },
+};
+const FORM = {
+  signin: () => { const e = /^\S+@\S+\.\S+$/.test($('#email').value.trim()); const ok1 = fieldError('email', e ? '' : 'Enter a valid email address.'); const ok2 = fieldError('password', $('#password').value ? '' : 'Enter your password.'); if (ok1 && ok2) { $('#auth-slot').innerHTML = authFormHTML('code'); $('#code').focus(); } else $('[aria-invalid="true"]').focus(); },
+  signup: () => { const e = /^\S+@\S+\.\S+$/.test($('#email').value.trim()); const ok1 = fieldError('email', e ? '' : 'Enter a valid email address.'); const ok2 = fieldError('password', $('#password').value.length >= 10 ? '' : 'Use at least 10 characters.'); if (ok1 && ok2) go('home'); else $('[aria-invalid="true"]').focus(); },
+  code: () => { if (fieldError('code', /^\d{6}$/.test($('#code').value.trim()) ? '' : 'Enter all six digits.')) { S.thread = 'main'; go('chat'); } },
+  ask: (f) => { const t = $('textarea', f); if (!t.value.trim() || S.busy || S.banner) return; const v = t.value; t.value = ''; grow(t); HOOK.askFrom(v); },
+  password: (f) => { const a = fieldError('cur-pw', $('#cur-pw').value ? '' : 'Enter your current password.'); const b = fieldError('new-pw', $('#new-pw').value.length >= 10 ? '' : 'Use at least 10 characters.'); if (a && b) { f.reset(); f.hidden = true; $('[data-act="pw-toggle"]').setAttribute('aria-expanded', 'false'); toast('Password updated. Other devices were signed out.'); S.account.devices = S.account.devices.filter((d) => d.current); logActivity('Password changed', 'key'); refreshDevices(); $('[data-act="pw-toggle"]').focus(); } },
+  twofa: () => { if (fieldError('otp', /^\d{6}$/.test($('#otp').value.trim()) ? '' : 'Enter all six digits.')) { S.account.twofa = true; S.account.codes = 10; logActivity('Two-factor sign-in turned on', 'shield'); refresh2fa(); $('#twofa-panel').innerHTML = `<div class="subpanel wide-panel"><p><strong>Save your recovery codes.</strong> Each works once if you lose your phone. They are shown only now.</p><ul class="codes">${RECOVERY.map((c) => `<li>${c}</li>`).join('')}</ul><button type="button" class="btn" data-act="codes-done">I saved them</button></div>`; toast('Two-factor is on'); } },
+};
+function grow(t) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; }
+const INPUT = {
+  composer: (t) => { grow(t); const b = $('.send', t.form); if (b && !S.busy) b.disabled = !t.value.trim() || !!S.banner; },
+  libq: (t) => { S.lib.q = t.value; HOOK.libraryChanged(); },
+};
+const CHANGE = {
+  theme: (r) => setTheme(r.value),
+  files: (i) => { const list = Array.from(i.files); i.value = ''; filesAdded(list); },
+  type: (s) => { S.lib.type = s.value; HOOK.libraryChanged(); },
+  status: (s) => { S.lib.status = s.value; HOOK.libraryChanged(); },
+  sel: (c) => { c.checked ? S.lib.sel.add(c.value) : S.lib.sel.delete(c.value); HOOK.libraryChanged(); },
+  selall: (c) => { libraryRows().forEach(({ d }) => (c.checked ? S.lib.sel.add(d.id) : S.lib.sel.delete(d.id))); HOOK.libraryChanged(); },
+  scope: (c) => { c.checked ? S.scopeOff.delete(c.value) : S.scopeOff.add(c.value); $$('.scope-label').forEach((e) => (e.textContent = scopeLabel())); },
+  'single-keys': (c) => { S.singleKeys = c.checked; },
+};
+function closeMenus() { const m = $('#conv-menu'); if (m && !m.hidden) { m.hidden = true; $('[data-act="menu"]').setAttribute('aria-expanded', 'false'); return true; } return false; }
+
+document.addEventListener('click', (e) => {
+  $$('details.scope[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; });
+  if (!e.target.closest('.menu-wrap')) closeMenus();
+  const el = e.target.closest('[data-act]');
+  if (el) { if (!el.disabled && ACT[el.dataset.act]) { e.preventDefault(); ACT[el.dataset.act](el, e); } return; }
+  if (e.target.closest('input, label, a')) return;
+  const row = e.target.closest('tr[data-row]'); if (row) return selectDoc(row.dataset.row);
+  const q = e.target.closest('li[data-u]'); if (q) selectUpload(q.dataset.u);
+});
+document.addEventListener('submit', (e) => { const f = e.target.closest('form[data-form]'); if (!f) return; e.preventDefault(); FORM[f.dataset.form](f); });
+document.addEventListener('input', (e) => { const k = e.target.dataset.input; if (k) INPUT[k](e.target); if (e.target.getAttribute('aria-invalid')) fieldError(e.target.id, ''); });
+document.addEventListener('change', (e) => { const k = e.target.dataset.change; if (k) CHANGE[k](e.target); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target.matches('textarea[data-input="composer"]')) { e.preventDefault(); e.target.form.requestSubmit(); return; }
+  if (e.key === 'Escape') {
+    const open = $$('details.scope[open]'); if (open.length) { open.forEach((d) => { d.open = false; $('summary', d).focus(); }); return; }
+    if (closeMenus()) { $('[data-act="menu"]').focus(); return; }
+    if ($('dialog[open]')) return;
+    if ($('.app.nav-open')) return ACT.nav();
+    if ($('#panel') && !(wide() && /^#(documents|upload|settings)$/.test(location.hash))) ACT['close-panel']();
+    return;
+  }
+  if (handleShortcut(e, {
+    help: helpDialog,
+    go: (to) => go(to),
+    ask: () => { if (!$('#composer')) go('chat'); setTimeout(() => $('#composer')?.focus(), 30); },
+    newChat: () => ACT['new-chat'](),
+    pick: () => ACT['pick-files'](),
+    why: () => { if (!isChatRoute(route())) return; const t = latestTurn(); if (t) { S.why = route() === 'source' && findTurn(S.focus.turn) ? S.focus.turn : t.id; go('why'); } },
+    source: (n) => { if (!isChatRoute(route())) return; const t = route() === 'source' || route() === 'why' ? findTurn(route() === 'why' ? S.why : S.focus.turn) : latestTurn(true); if (t && t.a.sources[n - 1]) openSource(t, n); },
+  })) e.preventDefault();
+});
+
+/* drag or paste anywhere */
+const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
+let dragTimer = 0;
+document.addEventListener('dragover', (e) => { if (!hasFiles(e)) return; e.preventDefault(); document.body.classList.add('dragging'); clearTimeout(dragTimer); dragTimer = setTimeout(() => document.body.classList.remove('dragging'), 220); });
+document.addEventListener('drop', (e) => { document.body.classList.remove('dragging'); if (!hasFiles(e)) return; e.preventDefault(); ui.pendingVersion = null; filesAdded(Array.from(e.dataTransfer.files)); });
+document.addEventListener('paste', (e) => { const files = e.clipboardData && Array.from(e.clipboardData.files); if (!files || !files.length || /^#sign/.test(location.hash)) return; e.preventDefault(); ui.pendingVersion = null; filesAdded(files); });
+window.addEventListener('offline', () => { S.banner = 'offline'; if (!/^#sign/.test(location.hash)) render(); });
+window.addEventListener('online', () => { if (S.banner === 'offline') { S.banner = null; if (route() === 'offline') go('chat'); else render(); toast('Back online'); } });
+
+applyTheme();
+render(); lastRoute = route();
+</script>
+</body>
+</html>

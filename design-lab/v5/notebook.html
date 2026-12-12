@@ -1,0 +1,589 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ViralLens Notebook: living research report</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --desk:light-dark(#f3f1ed,#121110);--paper:light-dark(#fffefc,#1a1917);--raise:light-dark(#fff,#23211e);
+ --line:light-dark(#e6e2da,#33302b);--line2:light-dark(#c6c0b4,#524d45);
+ --ink:light-dark(#1f1c18,#ede9e1);--muted:light-dark(#625c52,#b0a99c);
+ --accent:light-dark(#9a3b17,#f2a07b);--accent-ink:light-dark(#fff,#33150a);--accent-soft:light-dark(#fbeee8,#34211a);
+ --mark:light-dark(#fce7a0,#5a4809);--mark-ink:light-dark(#201b02,#fff3c8);
+ --ok:light-dark(#1f6a3f,#86d3a4);--ok-bg:light-dark(#e6f3ea,#152b1e);
+ --warn:light-dark(#7c4a00,#f2c470);--warn-bg:light-dark(#fdf1d8,#322608);
+ --del:light-dark(#9e2320,#ffa8a2);--del-bg:light-dark(#fbe6e5,#3d1a18);
+ --shadow:0 18px 50px light-dark(rgba(40,30,15,.18),rgba(0,0,0,.65)),0 2px 6px light-dark(rgba(40,30,15,.08),rgba(0,0,0,.35));
+ --ui:"Figtree",system-ui,"Segoe UI",sans-serif;--serif:"Source Serif 4",Georgia,"Times New Roman",serif}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+html{overflow-x:hidden}
+body{margin:0;background:var(--desk);color:var(--ink);font:400 14px/1.5 var(--ui);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+button:disabled{cursor:default;opacity:.45}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input,textarea{color:var(--ink);background:var(--raise);border:1px solid var(--line2);border-radius:8px;padding:9px 12px;width:100%;min-width:0;caret-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:1}
+input[type=checkbox]{width:16px;height:16px;padding:0;margin:0;accent-color:var(--accent);flex:none;cursor:pointer}
+input:-webkit-autofill{-webkit-text-fill-color:var(--ink);-webkit-box-shadow:0 0 0 40px var(--raise) inset}
+h1,h2,h3,h4,p,figure{margin:0}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.muted{color:var(--muted)}
+kbd{font:600 11px/1 var(--ui);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:3px 6px;background:var(--raise);color:var(--muted);min-width:20px;display:inline-block;text-align:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 13px;border-radius:8px;border:1px solid var(--line2);background:var(--raise);font-weight:600;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--ink)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{background:var(--del);border-color:var(--del);color:light-dark(#fff,#33100e)}
+.btn.quiet{border-color:transparent;background:transparent}
+.btn.quiet:hover:not(:disabled){background:var(--accent-soft);border-color:transparent}
+.btn.ico{width:34px;padding:0}
+.btn.sm{min-height:28px;padding:0 10px;font-size:13px}
+
+.top{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;height:56px;padding:0 18px;background:color-mix(in srgb,var(--desk) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700}
+.brand b{width:26px;height:26px;border-radius:7px;background:var(--ink);color:var(--desk);display:grid;place-items:center}
+.crumb{display:flex;align-items:center;gap:6px;min-width:0;color:var(--muted)}
+.crumb button{font-weight:600;color:var(--muted);padding:4px 6px;border-radius:6px;white-space:nowrap}
+.crumb button:hover{background:var(--accent-soft)}
+.crumb span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600;padding:0 4px}
+.sp{flex:1}
+.stalepill{display:inline-flex;align-items:center;gap:6px;background:var(--warn-bg);color:var(--warn);border-radius:999px;padding:5px 12px;font-weight:600;font-size:13px;white-space:nowrap}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;font-size:11px;font-weight:700;flex:none}
+
+main{padding:28px 16px 120px}
+.sheet{max-width:1128px;margin:0 auto;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:52px 28px 40px 12px;min-height:calc(100vh - 110px)}
+.row{display:grid;grid-template-columns:48px minmax(0,1fr) 272px;column-gap:20px;align-items:start}
+.row>.body{grid-column:2;min-width:0}
+.title{font:600 36px/1.2 var(--serif);letter-spacing:-.015em;background:transparent;border:0;border-radius:6px;padding:2px 0;text-overflow:ellipsis}
+.meta{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);margin-top:8px;padding-bottom:22px;border-bottom:1px solid var(--line);align-items:center}
+.meta button{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+textarea.prose{font:400 17px/1.65 var(--serif);background:transparent;border:1px solid transparent;padding:6px 8px;margin-left:-9px;width:calc(100% + 18px);resize:none;overflow:hidden;display:block}
+textarea.prose:hover{border-color:var(--line)}
+
+.blk{padding:18px 0 14px;position:relative;scroll-margin-top:80px}
+.blk:focus{outline:0}
+.blk:focus-visible .body{outline:2px solid var(--accent);outline-offset:10px;border-radius:4px}
+.gut{position:absolute;z-index:4;top:-14px;right:292px;display:flex;gap:1px;background:var(--raise);border:1px solid var(--line2);border-radius:9px;padding:2px;box-shadow:0 4px 14px rgba(0,0,0,.14)}
+.gut button{width:30px;height:28px;border-radius:6px;display:grid;place-items:center;color:var(--muted)}
+.gut button:hover:not(:disabled){background:var(--accent-soft);color:var(--ink)}
+.gut .grab{cursor:grab;touch-action:none}
+.gut button[aria-pressed=true]{color:var(--accent)}
+@media (min-width:641px){.gut{opacity:0;pointer-events:none;transition:opacity .12s}.blk:hover .gut,.blk:focus-within .gut,.blk:focus .gut{opacity:1;pointer-events:auto}}
+.blk.drag-over{box-shadow:0 -3px 0 var(--accent)}
+.row>.body{grid-row:1}
+.marg{grid-column:3;grid-row:1;display:flex;flex-direction:column;gap:10px;padding-top:4px;min-width:0}
+.q{font:600 21px/1.35 var(--serif);letter-spacing:-.005em;overflow-wrap:anywhere}
+.stamp{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0 10px;font-size:13px;color:var(--muted)}
+.tag{display:inline-flex;align-items:center;gap:5px;border-radius:6px;padding:2px 8px;font-weight:600;font-size:12px}
+.tag.ok{background:var(--ok-bg);color:var(--ok)}.tag.warn{background:var(--warn-bg);color:var(--warn)}.tag.run{background:var(--accent-soft);color:var(--ink)}.tag.pin{background:var(--accent-soft);color:var(--accent)}
+.ans{font:400 17px/1.65 var(--serif);overflow-wrap:anywhere}
+.blk.stale .ans{color:var(--muted)}
+sup button{font:700 11px/1 var(--ui);padding:3px 6px;border-radius:5px;background:var(--accent-soft);color:var(--accent);margin-left:2px}
+sup button[aria-expanded=true]{background:var(--accent);color:var(--accent-ink)}
+.mn{display:block;width:100%;text-align:left;border-left:2px solid var(--line2);padding:1px 0 2px 12px;font-size:12.5px;line-height:1.5;color:var(--muted)}
+.mn:hover{border-color:var(--accent)}
+.mn strong{display:block;color:var(--ink);font-weight:600}
+.mn q{font:italic 400 13.5px/1.45 var(--serif);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mn.old{border-color:var(--warn)}
+.acts{display:flex;gap:4px;flex-wrap:wrap;margin:10px 0 0 -10px}
+.follow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.chip{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line2);border-radius:999px;padding:5px 12px;font-size:13px;text-align:left}
+.chip:hover{border-color:var(--accent);background:var(--accent-soft)}
+.staleban{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 12px;margin:0 0 12px}
+.staleban strong{flex:1;min-width:200px;font-weight:600}
+.staleban .btn{color:var(--ink)}
+.panel{border:1px solid var(--line2);border-radius:10px;margin-top:12px;overflow:hidden;background:var(--raise);animation:rise .18s ease-out}
+.ph{display:flex;gap:8px;align-items:center;padding:8px 10px 8px 14px;border-bottom:1px solid var(--line);font-weight:600;font-size:13px}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}}
+.diff{display:grid;grid-template-columns:1fr 1fr}
+.diff>div{padding:12px 16px;font:400 15.5px/1.65 var(--serif);min-width:0}
+.diff>div+div{border-left:1px solid var(--line)}
+.diff h3{font:600 12px/1.4 var(--ui);color:var(--muted);margin-bottom:8px}
+del{background:var(--del-bg);color:var(--del);text-decoration:line-through}
+ins{background:var(--ok-bg);color:var(--ok);text-decoration:underline;text-underline-offset:3px}
+.page{padding:16px 16px 18px;font:400 15px/1.7 var(--serif)}
+.page h3{font:600 15px/1.5 var(--serif);margin:0 0 6px 36px}
+.ln{display:flex;gap:12px;padding:2px 8px 2px 0;border-radius:4px}
+.ln i{font:500 11px/2.3 var(--ui);color:var(--muted);width:24px;text-align:right;flex:none;font-style:normal}
+.ln.hl{background:var(--mark);color:var(--mark-ink)}.ln.hl i{color:var(--mark-ink)}
+.why{list-style:none;margin:0;padding:0}
+.why li{display:flex;gap:12px;padding:9px 14px;border-bottom:1px solid var(--line)}
+.why li:last-child{border:0}
+.why .k{width:76px;flex:none;font-weight:600;font-size:12px;color:var(--ok);display:flex;gap:4px;align-items:center;align-self:flex-start;margin-top:2px}
+.why .k.r{color:var(--del)}
+.why s{color:var(--muted)}
+.calc{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.calc caption{text-align:left;font:600 12px/1.4 var(--ui);color:var(--muted);padding:10px 0 6px}
+.calc th,.calc td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;font-weight:400}
+.calc td{text-align:right}
+.calc tr:last-child th,.calc tr:last-child td{font-weight:700;border-bottom:2px solid var(--ink)}
+.figure{max-width:380px;margin-top:8px}
+.refuse{border:1.5px dashed var(--line2);border-radius:12px;padding:14px 16px}
+.refuse .ans{font-weight:600}
+
+.composer{margin-top:8px}
+.composer form{display:flex;gap:8px;align-items:center;background:var(--raise);border:1px solid var(--line2);border-radius:12px;padding:5px 5px 5px 14px}
+.composer form:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.composer input{border:0;background:transparent;padding:8px 0;font:400 17px/1.4 var(--serif)}
+.composer input:focus-visible{outline:0}
+.composer .alt{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.biblio{margin-top:40px;border-top:1px solid var(--line);padding-top:18px}
+.biblio h2{font:600 18px/1.4 var(--serif);margin-bottom:8px}
+.biblio ol{margin:0;padding-left:20px;font:400 15px/1.8 var(--serif)}
+
+/* empty */
+.start{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+.start button{border:1px solid var(--line);border-radius:12px;padding:16px;text-align:left;background:var(--raise)}
+.start button:hover{border-color:var(--accent)}
+.start strong{display:block;font:600 17px/1.4 var(--serif);margin-bottom:6px}
+.drop{border:1.5px dashed var(--line2);border-radius:12px;padding:22px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-top:20px}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop>div{flex:1;min-width:220px}
+
+/* library and settings */
+.lib>.body{grid-column:2/-1;width:100%;max-width:800px;justify-self:center}
+.lib h1{font:600 30px/1.25 var(--serif)}
+.tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 0;min-height:36px}
+.file{display:flex;gap:12px;align-items:center;padding:14px 4px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.file .g{flex:1;min-width:180px}
+.file .g strong{display:block;font-weight:600;overflow-wrap:anywhere}
+.ft{font:700 10px/1 var(--ui);border:1px solid var(--line2);border-radius:4px;padding:5px 0;width:40px;text-align:center;color:var(--muted);flex:none}
+.prog{height:5px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:7px}
+.prog i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.file.fail{background:var(--del-bg);padding-left:12px;padding-right:12px;border-radius:10px}
+.file.fail .msg{color:var(--del)}
+.sec{border-top:1px solid var(--line);padding:22px 0;display:grid;grid-template-columns:200px minmax(0,1fr);gap:24px}
+.sec h2{font:600 17px/1.4 var(--serif)}
+.line{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.line:last-child{margin:0}
+.line .g{flex:1;min-width:180px}
+.field{margin-bottom:12px}
+.field label{display:block;font-weight:600;margin-bottom:5px;font-size:13px}
+.pw{position:relative}.pw input{padding-right:46px}
+.pw button{position:absolute;right:3px;top:3px;bottom:3px;width:38px;display:grid;place-items:center;border-radius:6px;color:var(--muted)}
+.err{color:var(--del);font-weight:600;font-size:13px}
+.qr{width:128px;height:128px;background:#fff;border-radius:8px;padding:8px;flex:none}
+
+.scrim{position:fixed;inset:0;background:light-dark(rgba(45,35,20,.36),rgba(0,0,0,.68));display:grid;place-items:center;z-index:30;padding:16px}
+.dlg{background:var(--raise);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);width:min(500px,100%);max-height:calc(100vh - 32px);display:flex;flex-direction:column;animation:rise .18s ease-out}
+.dlg.wide{width:min(760px,100%)}
+.dh{display:flex;gap:10px;align-items:center;padding:12px 12px 12px 18px;border-bottom:1px solid var(--line)}
+.dh h2{flex:1;font:600 18px/1.3 var(--serif)}
+.db{padding:18px;overflow:auto;min-height:0}
+.db:focus-visible{outline-offset:-2px}
+.df{display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line);flex-wrap:wrap}
+.preview{font:400 15px/1.65 var(--serif);border:1px solid var(--line);border-radius:8px;padding:28px clamp(16px,5vw,44px);background:var(--paper)}
+.preview h3{font:600 24px/1.3 var(--serif);margin-bottom:14px}
+.preview h4{font:600 17px/1.4 var(--serif);margin:18px 0 4px}
+.preview ol{padding-left:20px;font-size:13.5px}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:10px 20px;margin:0}
+.keys dt{display:flex;gap:4px}.keys dd{margin:0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--paper);border-radius:10px;padding:11px 16px;box-shadow:var(--shadow);z-index:40;width:max-content;max-width:calc(100% - 24px)}
+
+.auth{min-height:100vh;display:grid;place-items:center;padding:24px 16px}
+.auth .card{width:min(940px,100%);display:grid;grid-template-columns:1fr 1fr;background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+.auth .form{padding:44px clamp(22px,4vw,48px)}
+.auth h1{font:600 30px/1.2 var(--serif);margin:26px 0 6px;letter-spacing:-.01em}
+.seg{display:flex;gap:18px;border-bottom:1px solid var(--line);margin:22px 0 18px}
+.seg button{padding:0 0 9px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px}
+.seg button[aria-pressed=true]{color:var(--ink);border-color:var(--accent)}
+.auth .demo{border-left:1px solid var(--line);background:var(--desk);padding:44px 36px;display:flex;flex-direction:column;justify-content:center;gap:14px}
+.sample{background:var(--raise);border:1px solid var(--line);border-radius:12px;padding:18px}
+
+@media (max-width:1100px){
+ .sheet{max-width:820px}
+ .row{grid-template-columns:44px minmax(0,1fr)}
+ .marg{grid-column:2;grid-row:2;margin-top:12px}
+ .gut{right:0}
+}
+@media (max-width:820px){
+ .diff{grid-template-columns:1fr}.diff>div+div{border-left:0;border-top:1px solid var(--line)}
+ .auth .card{grid-template-columns:1fr;max-width:440px}.auth .demo{display:none}
+ .start{grid-template-columns:1fr}
+ .sec{grid-template-columns:1fr;gap:12px}
+ .hidem{display:none}
+}
+@media (max-width:640px){
+ main{padding:0 0 96px}
+ .sheet{border:0;border-radius:0;padding:24px 16px}
+ .top{padding:0 10px;gap:4px}.brand span,.avatar,.crumb .sl,.crumb>span{display:none}
+ .stalepill span{display:none}
+ .row{grid-template-columns:minmax(0,1fr)}
+ .row>.body,.lib>.body,.marg{grid-column:1}
+ .gut{position:static;grid-column:1;grid-row:3;justify-self:start;margin:10px 0 0;box-shadow:none;border-color:var(--line)}
+ .marg{grid-row:2}
+ .title{font-size:28px}
+ .file.fail .ft{display:none}.file.fail .g{min-width:150px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media print{.top,.gut,.composer,.acts,.follow,.toast{display:none!important}body,.sheet{background:#fff;border:0}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="layer"></div>
+<div id="live" class="sr" aria-live="polite"></div>
+<script>
+"use strict";
+const P={plus:'<path d="M12 5v14M5 12h14"/>',x:'<path d="M18 6 6 18M6 6l12 12"/>',check:'<path d="M20 6 9 17l-5-5"/>',
+eye:'<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+eyeoff:'<path d="m3 3 18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3 3.8M6.6 6.6C3.7 8.4 2 12 2 12s3.5 7 10 7a10 10 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19"/>',
+keyboard:'<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/>',
+download:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',upload:'<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>',
+trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+up:'<path d="M12 19V5M6 11l6-6 6 6"/>',down:'<path d="M12 5v14M6 13l6 6 6-6"/>',arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
+alert:'<path d="M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/>',
+refresh:'<path d="M20 11a8 8 0 0 0-14-5L4 8M4 3v5h5M4 13a8 8 0 0 0 14 5l2-2M20 21v-5h-5"/>',
+lock:'<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+pin:'<path d="M9 4h6l-1 6 3 3v2H7v-2l3-3-1-6ZM12 15v6"/>',
+grip:'<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>',
+book:'<path d="M4 5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2ZM4 20a2 2 0 0 0 2 1h14v-3"/>',
+logout:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>'};
+const ic=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const REDUCED=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait=ms=>new Promise(r=>setTimeout(r,REDUCED?0:ms));
+
+/* ---------- sources, by version ---------- */
+const baseSources=()=>[
+ {id:'vendor',name:'Vendor Agreement.pdf',t:'PDF',ver:2,pages:11,size:'412 KB',added:'Updated 11 Dec'},
+ {id:'handbook',name:'Employee Handbook.docx',t:'DOCX',ver:3,pages:14,size:'240 KB',added:'Added 9 Dec'},
+ {id:'sales',name:'Sales 2026.xlsx',t:'XLSX',ver:2,pages:3,size:'58 KB',added:'Added 10 Dec'},
+ {id:'security',name:'Security Policy.pdf',t:'PDF',ver:1,pages:8,size:'310 KB',added:'Added 9 Dec'}];
+const PASS={
+ vendor:{page:7,head:'9. Termination',lines:{1:'9.3 Either party may terminate this Agreement by giving 30 days’ written notice.',2:'9.3 Either party may terminate this Agreement by giving 60 days’ written notice.'},
+  before:['9.1 This Agreement runs for an initial term of twelve months from the Effective Date.','9.2 It renews for further twelve-month terms unless terminated.'],after:['9.4 Notice must be sent to the address in Schedule 1. Email alone is not sufficient.','9.5 Termination does not affect fees that have already fallen due.']},
+ handbook:{page:4,head:'3. Probation',lines:{3:'The probation period is six months. The company may extend it once, by a further three months.',4:'The probation period is six months. The company may extend it once, by a further two months.'},
+  before:['3.1 Every new employee starts with a probation period.','3.2 Line managers hold a review at the midpoint.'],after:['3.4 An extension must be confirmed in writing before the initial period ends.','3.5 Holiday accrues during probation in the usual way.']},
+ sales:{page:2,head:'Sheet “By city”, rows 14 to 16',lines:{2:'Berlin · Jul 15,300 · Aug 14,900 · Sep 18,000',3:'Berlin · Jul 15,300 · Aug 14,900 · Sep 18,000'},
+  before:['City · Jul · Aug · Sep','Hamburg · 11,200 · 10,400 · 12,900'],after:['Munich · 17,100 · 16,300 · 19,800','Totals are summed from the rows above.']},
+ security:{page:2,head:'2. Lost or stolen devices',lines:{1:'2.1 Report a lost or stolen laptop to IT Security within one hour of noticing.',2:'2.1 Report a lost or stolen laptop to IT Security within one hour of noticing.'},
+  before:['Devices are issued for company work only.','Disk encryption must stay switched on.'],after:['2.2 IT will remotely wipe the device if needed.','2.3 Do not try to recover a stolen device yourself.']}};
+const lineOf=(d,v)=>PASS[d].lines[v]||PASS[d].lines[Math.max(...Object.keys(PASS[d].lines).map(Number))];
+/* canned answers: built from the version of each file they read */
+const ANSWERS={
+ vendor:{q:'What notice do we need to end the vendor agreement?',docs:['vendor'],build:v=>({text:`Either party can end the Vendor Agreement with ${v.vendor<2?'30':'60'} days’ written notice. [1]`,
+  kept:[`${v.vendor<2?'30':'60'} days’ written notice, clause 9.3`],removed:['It conflicts with another clause in the same file.'],
+  follow:['How long is probation, and can it be extended?','What is the CEO’s salary?']})},
+ handbook:{q:'How long is probation, and can it be extended?',docs:['handbook'],build:v=>({text:`Probation is six months. [1] The company may extend it once, by a further ${v.handbook>3?'two':'three'} months. [1]`,
+  kept:['Probation is six months',`One extension of ${v.handbook>3?'two':'three'} months`],removed:['No searched file supports it.'],
+  calc:{title:'Longest possible probation, computed from the cited line',rows:[['Initial period','6 months'],['One extension',(v.handbook>3?'2':'3')+' months'],['Longest total',(v.handbook>3?'8':'9')+' months']]},follow:['How fast must a lost laptop be reported?']})},
+ sales:{q:'What were Berlin’s Q3 sales?',docs:['sales'],build:()=>({text:'Berlin sold 48,200 in the third quarter of 2026. [1] The figure is the sum of the three monthly values on the city sheet.',
+  kept:['Berlin Q3 total is 48,200'],removed:['It conflicts with other figures on the cited sheet.'],
+  calc:{title:'Berlin, Q3 2026. Summed by the server, not the model',rows:[['July','15,300'],['August','14,900'],['September','18,000'],['Q3 total','48,200']]},follow:['What notice do we need to end the vendor agreement?']})},
+ security:{q:'How fast must a lost laptop be reported?',docs:['security'],build:()=>({text:'Within one hour of noticing it is lost or stolen, to IT Security. [1]',
+  kept:['Report within one hour, to IT Security'],removed:['No searched file supports it.'],follow:['How long is probation, and can it be extended?']})}};
+const match=q=>{const t=q.toLowerCase();return /vendor|notice|terminat/.test(t)?'vendor':/probation|extend/.test(t)?'handbook':/berlin|sales|q3/.test(t)?'sales':/laptop|lost|stolen|device/.test(t)?'security':null};
+
+/* ---------- state ---------- */
+const S={authed:false,mode:'signin',view:'report',title:'',blocks:[],sources:[],uploads:[],fsel:new Set(),open:{},modal:null,compose:'',after:null,cur:null,twofa:false,setup:false,
+ sessions:[{id:1,d:'This browser',w:'Windows · Hyderabad · active now',me:true},{id:2,d:'iPhone',w:'Safari · Hyderabad · yesterday'},{id:3,d:'Work laptop',w:'Edge · Berlin · 4 December'}]};
+let seq=10;
+const src=d=>S.sources.find(s=>s.id===d);
+const say=t=>{$('#live').textContent=t};
+function toast(t){$$('.toast').forEach(e=>e.remove());const e=document.createElement('div');e.className='toast';e.setAttribute('role','status');e.textContent=t;document.body.append(e);setTimeout(()=>e.remove(),3600)}
+function qBlock(key,vers,extra){const A=ANSWERS[key],used={};A.docs.forEach(d=>used[d]=vers?.[d]??src(d).ver);return {id:++seq,type:'q',key,q:A.q,used,state:'ok',when:'Today, 10:42',...A.build(used),...extra}}
+function seed(){
+ S.authed=true;if(S.blocks.length)return;
+ if(!S.sources.length)S.sources=baseSources();
+ S.title='Q4 review: vendors, people and sales';
+ S.blocks=[{id:1,type:'text',text:'For Monday’s leadership meeting. Each answer below is tied to a line in one of our files, so anyone can check it.'},
+  qBlock('vendor',{vendor:1},{when:'2 December'}),qBlock('handbook'),qBlock('sales'),qBlock('security')].filter(b=>b.type==='text'||b.key&&src(ANSWERS[b.key].docs[0]))}
+/* a block is out of date when a line it cites differs in the current version */
+const stale=b=>b.type==='q'&&b.state==='ok'&&Object.entries(b.used).some(([d,v])=>src(d)&&src(d).ver>v&&lineOf(d,v)!==lineOf(d,src(d).ver));
+const ordered=()=>[...S.blocks.filter(b=>b.pinned),...S.blocks.filter(b=>!b.pinned)];
+function numbering(){const n=new Map();ordered().forEach(b=>{if(b.type==='q'&&b.state!=='redacted')Object.entries(b.used).forEach(([d,v])=>{const k=d+'@'+v;if(!n.has(k))n.set(k,n.size+1)})});return n}
+
+/* ---------- render ---------- */
+function render(){
+ const a=document.activeElement,k=a?.dataset?.k,ss=a&&'selectionStart'in a?[a.selectionStart,a.selectionEnd]:null,y=scrollY;
+ $('#app').innerHTML=S.authed?shell():auth();
+ $$('textarea.prose').forEach(grow);$$('input[data-ind]').forEach(i=>i.indeterminate=true);
+ scrollTo(0,y);renderLayer();
+ if(k&&!S.modal){const n=$(`[data-k="${k}"]`);if(n){n.focus({preventScroll:true});if(ss&&ss[0]!=null)try{n.setSelectionRange(...ss)}catch{}}}
+}
+const grow=t=>{t.style.height='0';t.style.height=t.scrollHeight+2+'px'};
+const pwField=(id,label,ac)=>`<div class="field"><label for="${id}">${label}</label><div class="pw"><input id="${id}" data-k="${id}" type="password" autocomplete="${ac}" value="${esc(S[id]||'')}"><button type="button" data-act="eye" data-for="${id}" aria-label="Show password" aria-pressed="false">${ic('eye')}</button></div></div>`;
+function auth(){const up=S.mode==='signup';
+ return `<main class="auth"><div class="card"><div class="form"><div class="brand"><b>${ic('book')}</b>ViralLens</div>
+ <h1>${up?'Start your first report':'Back to your reports'}</h1><p class="muted">Write with your documents. Every claim keeps its page and line.</p>
+ <div class="seg" role="group" aria-label="Sign in or sign up"><button data-act="mode" data-v="signin" aria-pressed="${!up}">Sign in</button><button data-act="mode" data-v="signup" aria-pressed="${up}">Sign up</button></div>
+ <form data-form="auth" novalidate><div class="field"><label for="email">Work email</label><input id="email" data-k="email" type="email" autocomplete="username" placeholder="you@company.com" value="${esc(S.email||'')}"></div>
+ ${pwField('pw','Password',up?'new-password':'current-password')}${up?'<p class="muted" style="font-size:12.5px;margin:-4px 0 12px">At least 10 characters.</p>':''}
+ <p class="err" id="autherr" role="alert"></p><button class="btn pri" style="width:100%;min-height:42px">${up?'Create account':'Sign in'}</button></form>
+ <p class="muted" style="font-size:12.5px;margin-top:18px;display:flex;gap:7px;align-items:center">${ic('lock')}Files are encrypted. Add two-step verification after you sign in.</p></div>
+ <div class="demo" aria-hidden="true"><div class="sample"><p class="q" style="font-size:18px">What notice do we need to end the vendor agreement?</p><p class="stamp"><span class="tag warn">${ic('alert')}Out of date: clause changed</span></p><p style="font:400 16px/1.7 var(--serif)">Either party can end it with <del>30</del> <ins>60</ins> days’ written notice.</p></div>
+ <p class="muted">When a file gets a new version, the report tells you which paragraphs no longer hold.</p></div></div></main>`}
+function shell(){
+ const n=S.blocks.filter(stale).length;
+ return `<header class="top"><button class="brand" data-act="view" data-v="report" aria-label="ViralLens, go to report"><b>${ic('book')}</b><span>ViralLens</span></button>
+ <nav class="crumb" aria-label="Breadcrumb"><span class="sl" aria-hidden="true">/</span><button data-act="view" data-v="report" class="hidem">Reports</button><span class="hidem" aria-hidden="true">/</span><span>${esc(S.view==='report'?(S.title||'Untitled report'):S.view==='library'?'Sources':'Account and security')}</span></nav>
+ <div class="sp"></div>
+ ${n&&S.view==='report'?`<button class="stalepill" data-act="nextstale" data-k="stalepill">${ic('alert')}${n}<span> block${n>1?'s':''} out of date</span><span class="sr">: jump to it</span></button>`:''}
+ ${S.view!=='report'?`<button class="btn" data-act="view" data-v="report">${ic('back')}Report</button>`:''}
+ <button class="btn quiet" data-act="view" data-v="library" aria-label="Sources, ${S.sources.length} files">${ic('upload')}<span class="hidem">Sources ${S.sources.length}</span></button>
+ <button class="btn" data-act="export" ${S.blocks.some(b=>b.type==='q')?'':'disabled'} aria-label="Export report">${ic('download')}<span class="hidem">Export</span></button>
+ <button class="btn quiet ico" data-act="keys" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">${ic('keyboard')}</button>
+ <button class="btn quiet ico" data-act="theme" aria-label="Switch light or dark theme">${ic('sun')}</button>
+ <button class="btn quiet ico" data-act="view" data-v="settings" aria-label="Account and security">${ic('lock')}</button>
+ <span class="avatar" aria-hidden="true">BS</span></header>
+ <main><div class="sheet">${S.view==='library'?library():S.view==='settings'?settings():report()}</div></main>`}
+
+/* ---------- report ---------- */
+function composer(){
+ return `<div class="row composer"><div class="body"><form data-form="ask"><label class="sr" for="compose">Ask a question to add a block</label>
+ <input id="compose" data-k="compose" autocomplete="off" placeholder="${S.sources.length?'Ask a question to add a block':'Add a source first, then ask'}" value="${esc(S.compose)}">
+ <button class="btn pri">${ic('arrow')}<span>Ask</span></button></form>
+ <div class="alt"><button type="button" class="btn quiet sm" data-act="addtext">${ic('plus')}Text block</button><button type="button" class="btn quiet sm" data-act="view" data-v="library">${ic('upload')}Add source</button><span class="muted hidem" style="font-size:12.5px;margin-left:auto"><kbd>/</kbd> to ask &nbsp; <kbd>?</kbd> all keys</span></div></div></div>`}
+function report(){
+ if(!S.blocks.length)return emptyReport();
+ const N=numbering(),list=ordered(),nq=S.blocks.filter(b=>b.type==='q').length;
+ return `<div class="row"><div class="body"><h1><label class="sr" for="title">Report title</label><input class="title" id="title" data-k="title" value="${esc(S.title)}" placeholder="Untitled report"></h1>
+ <div class="meta"><span>Draft, saved just now</span><span>${nq} question${nq===1?'':'s'}</span><button data-act="view" data-v="library">${S.sources.length} sources</button></div></div></div>
+ ${list.map((b,i)=>block(b,i,list,N)).join('')}
+ ${composer()}
+ ${N.size?`<div class="row"><section class="body biblio" aria-labelledby="bib"><h2 id="bib">Sources cited</h2><ol>${[...N.keys()].map(k=>{const [d,v]=k.split('@'),s=src(d);return `<li>${esc(s.name)}, version ${v}${s.ver>v?` (current is ${s.ver})`:''}, page ${PASS[d].page}</li>`}).join('')}</ol></section></div>`:''}`}
+function emptyReport(){
+ return `<div class="row"><div class="body"><h1><label class="sr" for="title">Report title</label><input class="title" id="title" data-k="title" value="${esc(S.title)}" placeholder="Untitled report"></h1>
+ <div class="meta"><span>Empty report</span><span>${S.sources.length} sources</span></div>
+ <p style="font:400 19px/1.6 var(--serif);margin:26px 0 14px">A report here is made of questions. Ask one and it becomes a paragraph with its page and line attached.</p></div></div>
+ ${composer()}
+ <div class="row"><div class="body"><h2 style="font:600 15px/1.4 var(--ui);margin-top:30px">Or start from an outline</h2>
+ <div class="start">${[['vendor','Vendor review','Notice to end, renewal, what changed'],['handbook','People policy check','Probation and device rules'],['sales','Quarter note','Berlin Q3 with the working shown']].map(o=>`<button data-act="outline" data-v="${o[0]}"><strong>${o[1]}</strong><span class="muted">${o[2]}</span></button>`).join('')}</div>
+ <div class="drop" id="drop">${ic('upload')}<div><strong>${S.sources.length?S.sources.length+' sources ready':'Drop files here to add sources'}</strong><br><span class="muted">PDF, DOCX, XLSX, PPTX, CSV, images and text, up to 25 MB each.</span></div><button class="btn" data-act="pick">Choose files</button></div></div></div>`}
+function gutter(b,i,list){
+ const prev=list[i-1],next=list[i+1],label=b.type==='q'?b.q:'text block';
+ return `<div class="gut" role="group" aria-label="Block tools"><button class="grab" data-drag="${b.id}" data-act="grab" aria-label="Drag to reorder: ${esc(label)}" title="Drag, or Alt + arrow keys">${ic('grip')}</button>
+ <button data-act="move" data-id="${b.id}" data-v="-1" data-k="mu${b.id}" aria-label="Move up" title="Move up" ${!prev||!!prev.pinned!==!!b.pinned?'disabled':''}>${ic('up')}</button>
+ <button data-act="move" data-id="${b.id}" data-v="1" data-k="md${b.id}" aria-label="Move down" title="Move down" ${!next||!!next.pinned!==!!b.pinned?'disabled':''}>${ic('down')}</button>
+ <button data-act="pin" data-id="${b.id}" data-k="pin${b.id}" aria-pressed="${!!b.pinned}" aria-label="Pin to top" title="Pin to top (P)">${ic('pin')}</button>
+ <button data-act="rmblk" data-id="${b.id}" aria-label="Delete block" title="Delete block">${ic('trash')}</button></div>`}
+function answerHTML(b,N){
+ const d=Object.keys(b.used)[0],n=N.get(d+'@'+b.used[d]),o=S.open[b.id];
+ return esc(b.shown??b.text).replace(/\s?\[1\]/g,()=>`<sup><button data-act="panel" data-id="${b.id}" data-v="src" data-k="cite${b.id}" aria-expanded="${o==='src'}" aria-label="Source ${n}: ${esc(src(d).name)}, page ${PASS[d].page}">${n}</button></sup>`)}
+function sourcePanel(b){
+ return Object.entries(b.used).map(([d,v])=>{const p=PASS[d],s=src(d),lines=[...p.before,lineOf(d,v),...p.after],base=p.page*2;
+ return `<figure class="panel" id="srcp${b.id}"><figcaption class="ph">${esc(s.name)} · page ${p.page} · version ${v}${s.ver>v?' (superseded)':''}<span class="sp"></span><button class="btn quiet ico sm" data-act="panel" data-id="${b.id}" data-v="src" aria-label="Close source">${ic('x')}</button></figcaption><div class="page"><h3>${esc(p.head)}</h3>${lines.map((l,i)=>`<div class="ln ${i===2?'hl':''}"><i>${base+i}</i><span>${i===2?`<mark style="background:none;color:inherit">${esc(l)}</mark>`:esc(l)}</span></div>`).join('')}</div></figure>`}).join('')}
+function wdiff(a,b){
+ const x=a.split(' '),y=b.split(' '),n=x.length,m=y.length,L=Array.from({length:n+1},()=>Array(m+1).fill(0));
+ for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=x[i]===y[j]?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+ let i=0,j=0,o='',nw='';while(i<n||j<m){if(i<n&&j<m&&x[i]===y[j]){o+=esc(x[i])+' ';nw+=esc(y[j])+' ';i++;j++}else if(j>=m||(i<n&&L[i+1][j]>=L[i][j+1])){o+=`<del>${esc(x[i++])}</del> `}else nw+=`<ins>${esc(y[j++])}</ins> `}
+ return[o,nw]}
+function diffPanel(b){
+ const [d,v]=Object.entries(b.used)[0],s=src(d),[o,n]=wdiff(lineOf(d,v),lineOf(d,s.ver));
+ return `<div class="panel" role="group" aria-label="What changed"><div class="ph">What changed in ${esc(s.name)}, page ${PASS[d].page}<span class="sp"></span><button class="btn quiet ico sm" data-act="panel" data-id="${b.id}" data-v="diff" aria-label="Close comparison">${ic('x')}</button></div>
+ <div class="diff"><div><h3>Version ${v}: what this block was written from</h3><p>${o}</p></div><div><h3>Version ${s.ver}: current</h3><p>${n}</p></div></div>
+ <div class="ph" style="border:0;border-top:1px solid var(--line);flex-wrap:wrap"><span class="muted" style="font-weight:400">Your wording stays until you re-run.</span><span class="sp"></span><button class="btn sm pri" data-act="rerun" data-id="${b.id}">${ic('refresh')}Re-run with version ${s.ver}</button></div></div>`}
+function whyPanel(b){
+ return `<div class="panel" role="group" aria-label="Why this answer"><div class="ph">Why this answer<span class="sp"></span><button class="btn quiet ico sm" data-act="panel" data-id="${b.id}" data-v="why" aria-label="Close explanation">${ic('x')}</button></div><ul class="why">${b.kept.map(k=>`<li><span class="k">${ic('check')}Kept</span><span>${esc(k)}</span></li>`).join('')}${b.removed.map(r=>`<li><span class="k r">${ic('x')}Removed</span><span>A statement was removed.<br><span class="muted">${esc(r)}</span></span></li>`).join('')}</ul></div>`}
+const calcHTML=c=>`<div class="figure"><table class="calc"><caption>${esc(c.title)}</caption><tbody>${c.rows.map(r=>`<tr><th scope="row">${r[0]}</th><td>${r[1]}</td></tr>`).join('')}</tbody></table></div>`;
+function block(b,i,list,N){
+ const head=`<article class="row blk ${stale(b)?'stale':''}" id="b${b.id}" data-id="${b.id}" tabindex="-1" data-k="b${b.id}" aria-label="${esc(b.type==='text'?'Text block':b.q)}">${gutter(b,i,list)}`;
+ if(b.type==='text')return head+`<div class="body">${b.pinned?`<p class="stamp"><span class="tag pin">${ic('pin')}Pinned</span></p>`:''}<label class="sr" for="t${b.id}">Your text</label><textarea class="prose" id="t${b.id}" data-k="t${b.id}" data-id="${b.id}" rows="1" placeholder="Write in your own words">${esc(b.text)}</textarea></div></article>`;
+ if(b.state==='redacted')return head+`<div class="body"><h2 class="q">${esc(b.q)}</h2><div class="refuse" style="margin-top:10px"><p class="ans">Removed with its source.</p><p class="muted">The file this block quoted was deleted, so the answer and quotation are gone too.</p></div></div></article>`;
+ if(b.state==='refused')return head+`<div class="body"><h2 class="q">${esc(b.q)}</h2><p class="stamp"><span class="tag warn">${ic('alert')}No answer</span><span>Kept as an open question</span></p>
+  <div class="refuse"><p class="ans">Your sources don’t say.</p><p class="muted">All ${S.sources.length} files were searched and no line supports an answer, so nothing was written.</p>
+  <div class="follow"><button class="chip" data-act="view" data-v="library">${ic('upload')}Add a source that covers it</button><button class="chip" data-act="rephrase" data-id="${b.id}">Rephrase the question</button></div></div></div></article>`;
+ const run=b.state==='running',st=stale(b),o=S.open[b.id],last=b.id===S.lastAsked;
+ return head+`<div class="body"><h2 class="q">${esc(b.q)}</h2>
+ <p class="stamp">${b.pinned?`<span class="tag pin">${ic('pin')}Pinned</span>`:''}${run?`<span class="tag run" role="status">${esc(b.phase)}</span>`:st?`<span class="tag warn">${ic('alert')}Out of date</span><span>Written from version ${Object.values(b.used)[0]}, ${b.when}</span>`:`<span class="tag ok">${ic('check')}Verified</span><span>${b.when}</span>`}</p>
+ ${st?`<div class="staleban">${ic('alert')}<strong>This block is out of date: the cited clause changed in ${esc(src(Object.keys(b.used)[0]).name)}.</strong><button class="btn sm" data-act="panel" data-id="${b.id}" data-v="diff" data-k="diff${b.id}" aria-expanded="${o==='diff'}">See what changed</button><button class="btn sm" data-act="rerun" data-id="${b.id}">${ic('refresh')}Re-run</button></div>`:''}
+ <p class="ans" id="a${b.id}">${run&&!b.shown?'<span class="muted">Reading your sources…</span>':answerHTML(b,N)}</p>
+ ${!run&&b.calc?calcHTML(b.calc):''}
+ ${o==='src'?sourcePanel(b):o==='diff'&&st?diffPanel(b):o==='why'?whyPanel(b):''}
+ ${run?'':`<div class="acts"><button class="btn quiet sm" data-act="panel" data-id="${b.id}" data-v="src" data-k="s${b.id}" aria-expanded="${o==='src'}">${ic('book')}Show source</button><button class="btn quiet sm" data-act="panel" data-id="${b.id}" data-v="why" data-k="w${b.id}" aria-expanded="${o==='why'}">${ic('check')}Why this answer</button><button class="btn quiet sm" data-act="rerun" data-id="${b.id}" data-k="rr${b.id}">${ic('refresh')}Re-run</button></div>
+ ${last?`<div class="follow" role="group" aria-label="Suggested follow-up questions">${b.follow.map(f=>`<button class="chip" data-act="follow" data-id="${b.id}" data-q="${esc(f)}">${ic('plus')}${esc(f)}</button>`).join('')}</div>`:''}`}</div>
+ <div class="marg">${run?'':Object.entries(b.used).map(([d,v])=>`<button class="mn ${st?'old':''}" data-act="panel" data-id="${b.id}" data-v="src"><strong>${N.get(d+'@'+v)}. ${esc(src(d).name)}</strong>page ${PASS[d].page}, version ${v}<q>${esc(lineOf(d,v))}</q></button>`).join('')}</div></article>`}
+
+/* ---------- asking ---------- */
+async function stream(b,d){
+ b.state='running';b.shown='';b.phase=`Searching ${S.sources.length} sources`;S.open[b.id]=null;render();
+ await wait(450);if(!S.blocks.includes(b))return;b.phase='Drafting';render();
+ const words=b.text.split(' ');
+ for(let i=0;i<words.length;i++){b.shown+=(i?' ':'')+words[i];if(!REDUCED){const e=$('#a'+b.id);if(e)e.innerHTML=answerHTML(b,numbering());await wait(32);if(!S.blocks.includes(b))return}}
+ b.phase='Checking each sentence';render();await wait(350);b.state='ok';delete b.shown;render();say('Answer added and verified: '+b.q)}
+function ask(q,afterId){
+ q=q.trim();if(!q)return;S.compose='';S.view='report';
+ if(!S.sources.length){toast('Add a source first. There is nothing to read yet.');render();return}
+ if(!S.title)S.title='Untitled report';
+ let key=match(q);if(key&&!src(ANSWERS[key].docs[0]))key=null;
+ const b=key?qBlock(key,null,{q,when:'Just now'}):{id:++seq,type:'q',q,state:'refused',used:{},kept:[],removed:[],follow:[]};
+ const at=afterId?S.blocks.findIndex(x=>x.id===afterId)+1:S.blocks.length;S.blocks.splice(at,0,b);S.lastAsked=b.id;S.cur=b.id;
+ if(key)stream(b);else{render();say('No answer. Your sources don’t say.')}
+ requestAnimationFrame(()=>$('#b'+b.id)?.scrollIntoView({block:'center',behavior:REDUCED?'auto':'smooth'}))}
+async function rerun(id){
+ const b=S.blocks.find(x=>x.id===id);if(!b||b.state!=='ok')return;const prev=stale(b)?b.text:null;
+ const A=ANSWERS[b.key];A.docs.forEach(d=>b.used[d]=src(d).ver);Object.assign(b,A.build(b.used),{when:'Just now'});await stream(b);
+ toast(prev?'Block updated to the current version.':'Re-run: the answer is unchanged.')}
+
+/* ---------- sources library ---------- */
+const citing=ids=>S.blocks.filter(b=>b.type==='q'&&b.state!=='redacted'&&Object.keys(b.used).some(d=>ids.includes(d))).length;
+function library(){
+ const n=S.sources.length,all=n&&S.fsel.size===n,some=S.fsel.size&&!all;
+ return `<div class="row lib"><div class="body"><h1>Sources</h1><p class="muted">The files this report can read. A new version replaces the old one; deleting a file also removes what was quoted from it.</p>
+ <div class="drop" id="drop">${ic('upload')}<div><strong>Drop files to add them</strong><br><span class="muted">PDF, DOCX, XLSX, PPTX, CSV, images and text, up to 25 MB each.</span></div><button class="btn pri" data-act="pick">Choose files</button></div>
+ ${S.uploads.length?`<section aria-label="Uploads in progress" style="margin-top:14px">${S.uploads.map(u=>`<div id="up${u.id}">${upRow(u)}</div>`).join('')}</section>`:''}
+ <div class="tools">${n?`<label style="display:flex;gap:10px;align-items:center;font-weight:600;padding-left:4px"><input type="checkbox" data-act="fall" data-k="fall" ${all?'checked':''} ${some?'data-ind':''}>Select all</label>`:''}<span class="sp"></span>${S.fsel.size?`<span class="muted">${S.fsel.size} selected</span><button class="btn danger" data-act="delsel">${ic('trash')}Delete selected</button>`:''}</div>
+ ${n?S.sources.map(s=>`<div class="file"><input type="checkbox" data-act="frow" data-d="${s.id}" data-k="f${s.id}" aria-label="Select ${esc(s.name)}" ${S.fsel.has(s.id)?'checked':''}><span class="ft">${s.t}</span><div class="g"><strong>${esc(s.name)}</strong><span class="muted">Version ${s.ver} · ${s.pages} ${s.t==='XLSX'?'sheets':'pages'} · ${s.size} · ${s.added} · cited by ${citing([s.id])}</span></div>
+  <button class="btn sm" data-act="replace" data-d="${s.id}">${ic('refresh')}New version<span class="sr"> of ${esc(s.name)}</span></button><button class="btn quiet ico" data-act="delone" data-d="${s.id}" aria-label="Delete ${esc(s.name)}">${ic('trash')}</button></div>`).join(''):`<p class="muted" style="padding:20px 0">No sources. <button class="btn sm" data-act="samples">Use 4 sample files</button></p>`}</div></div>`}
+function upRow(u){
+ const f=u.stage==='fail';
+ return `<div class="file ${f?'fail':''}"><span class="ft">${esc((u.name.split('.').pop()||'').toUpperCase().slice(0,4))}</span><div class="g"><strong>${esc(u.name)}</strong>${f?`<span class="msg">${esc(u.err)}</span>`:`<span class="muted">${u.stage==='up'?'Uploading':'Reading and indexing'} ${u.pct}%</span><div class="prog" role="progressbar" aria-label="${esc(u.name)} progress" aria-valuenow="${u.pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${u.pct}%"></i></div>`}</div>
+ ${f?`<button class="btn sm" data-act="retry" data-u="${u.id}">${ic('refresh')}Retry</button>`:''}<button class="btn quiet ico" data-act="rmup" data-u="${u.id}" aria-label="${f?'Remove':'Cancel'} ${esc(u.name)}">${ic('x')}</button></div>`}
+let upSeq=0,timer=null;
+function addUploads(names){S.view='library';names.forEach(n=>S.uploads.push({id:++upSeq,name:n,pct:4,stage:'up',willFail:/scan|annex/i.test(n)}));render();tick()}
+function tick(){if(timer)return;timer=setInterval(()=>{let live=false;S.uploads.slice().forEach(u=>{if(u.stage==='fail')return;live=true;u.pct+=u.stage==='up'?14:18;
+ if(u.stage==='up'&&u.willFail&&u.pct>=40){u.stage='fail';u.pct=40;u.willFail=false;u.err='The connection dropped at 40%. Nothing was saved.';render();say(u.name+' failed to upload.');return}
+ if(u.pct>=100){if(u.stage==='up'){u.stage='read';u.pct=8}else{S.uploads=S.uploads.filter(x=>x!==u);const id='u'+u.id;S.sources.push({id,name:u.name,t:(u.name.split('.').pop()||'').toUpperCase().slice(0,4),ver:1,pages:3,size:'180 KB',added:'Added today'});render();say(u.name+' is ready.');return}}
+ const e=$('#up'+u.id);if(e)e.innerHTML=upRow(u)});if(!live){clearInterval(timer);timer=null}},700)}
+function pick(){const i=document.createElement('input');i.type='file';i.multiple=true;i.onchange=()=>{if(i.files.length)addUploads([...i.files].map(f=>f.name))};i.click()}
+
+/* ---------- settings ---------- */
+function qr(){let r='';for(let y=0;y<21;y++)for(let x=0;x<21;x++){const f=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13);let on;if(f){const a=x>13?x-14:x,b=y>13?y-14:y;on=a===0||a===6||b===0||b===6||(a>1&&a<5&&b>1&&b<5)}else on=((x*7+y*13+x*y)%5)<2;if(on)r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}return `<svg class="qr" viewBox="0 0 21 21" fill="#111" role="img" aria-label="QR code for your authenticator app (placeholder)">${r}</svg>`}
+function settings(){
+ return `<div class="row lib"><div class="body"><h1>Account and security</h1><p class="muted" style="margin-bottom:22px">bhanu@example.com</p>
+ <section class="sec" aria-labelledby="s2"><h2 id="s2">Two-step verification</h2><div><div class="line"><div class="g"><strong>${S.twofa?'On':'Off'}</strong><br><span class="muted">${S.twofa?'A code from your app is asked at every sign-in.':'Your password is the only lock. Turn this on.'}</span></div>${S.twofa?'<button class="btn" data-act="2faoff">Turn off</button>':S.setup?'':'<button class="btn pri" data-act="2fabegin">Set up</button>'}</div>
+ ${S.setup&&!S.twofa?`<form data-form="2fa" class="line" style="align-items:flex-start">${qr()}<div class="g"><p>Scan the code, or type the key <strong>JBSW Y3DP EHPK 3PXP</strong></p><div class="field" style="max-width:200px;margin-top:10px"><label for="totp">6-digit code</label><input id="totp" data-k="totp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000"></div><p class="err" id="totperr" role="alert"></p><button class="btn pri">Confirm and turn on</button></div></form>`:''}</div></section>
+ <section class="sec" aria-labelledby="s3"><h2 id="s3">Password</h2><form data-form="pw" style="max-width:380px">${pwField('oldpw','Current password','current-password')}${pwField('newpw','New password','new-password')}<button class="btn">Change password</button></form></section>
+ <section class="sec" aria-labelledby="s4"><h2 id="s4">Signed-in devices</h2><div>${S.sessions.map(s=>`<div class="line"><div class="g"><strong>${s.d}</strong><br><span class="muted">${s.w}</span></div>${s.me?'<span class="tag ok">This one</span>':`<button class="btn sm" data-act="revoke" data-v="${s.id}">Sign out<span class="sr"> ${s.d}</span></button>`}</div>`).join('')}</div></section>
+ <section class="sec" aria-labelledby="s5"><h2 id="s5">Your data</h2><div><div class="line"><div class="g"><strong>Encrypted</strong><br><span class="muted">Files are encrypted in transit and at rest.</span></div></div>
+ <div class="line"><div class="g"><strong>Sign out here</strong></div><button class="btn sm" data-act="signout">${ic('logout')}Sign out</button></div>
+ <form data-form="delacct" class="line"><div class="g"><strong>Delete account</strong><br><span class="muted">Removes every file, report and answer.</span></div><label class="sr" for="delc">Type DELETE to confirm</label><input id="delc" data-k="delc" placeholder="Type DELETE" style="width:140px" autocomplete="off"><button class="btn danger">Delete</button></form></div></section></div></div>`}
+
+/* ---------- export ---------- */
+function exportModel(){
+ const N=numbering(),list=ordered();
+ const body=list.filter(b=>b.type==='text'||b.state==='ok').map(b=>b.type==='text'?{p:b.text}:(()=>{const d=Object.keys(b.used)[0],n=N.get(d+'@'+b.used[d]);return{h:b.q,p:b.text.replace(/\s?\[1\]/g,`[${n}]`),stale:stale(b),calc:b.calc}})());
+ const open=list.filter(b=>b.state==='refused').map(b=>b.q);
+ const refs=[...N.entries()].map(([k,n])=>{const [d,v]=k.split('@');return{n,t:`${src(d).name}, version ${v}, page ${PASS[d].page}: “${lineOf(d,v)}”`}});
+ return{title:S.title||'Untitled report',body,open,refs}}
+function toMarkdown(m){return [`# ${m.title}`,'',...m.body.flatMap(b=>[...(b.h?[`## ${b.h}`,'']:[]),...(b.stale?['> OUT OF DATE: the cited clause has changed since this was written.','']:[]),b.p,'',...(b.calc?[...b.calc.rows.map(r=>`- ${r[0]}: ${r[1]}`),'']:[])]),...(m.open.length?['## Open questions (not answered by the sources)','',...m.open.map(q=>'- '+q),'']:[]),'## Sources','',...m.refs.map(r=>`${r.n}. ${r.t}`)].join('\n')}
+function download(name,type,text){window.__export=text;const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href);toast('Downloaded '+name)}
+
+/* ---------- dialogs ---------- */
+let back=null;
+function open(m){$$('.toast').forEach(e=>e.remove());if(!S.modal)back=document.activeElement?.dataset?.k;S.modal=m;renderLayer();($('#layer [data-auto]')||$('#layer button'))?.focus()}
+function close(){S.modal=null;renderLayer();if(back)$(`[data-k="${back}"]`)?.focus({preventScroll:true})}
+const dlg=(title,body,foot,wide)=>`<div class="scrim" data-act="scrim"><div class="dlg ${wide?'wide':''}" role="dialog" aria-modal="true" aria-labelledby="dt"><div class="dh"><h2 id="dt">${title}</h2><button class="btn quiet ico" data-act="close" aria-label="Close">${ic('x')}</button></div>${body}${foot?`<div class="df">${foot}</div>`:''}</div></div>`;
+function renderLayer(){
+ const m=S.modal,L=$('#layer');$('#app').inert=!!m;if(!m){L.innerHTML='';return}
+ if(m.t==='confirm'){const names=m.ids.map(i=>src(i)?.name).filter(Boolean),c=citing(m.ids);
+  L.innerHTML=dlg(`Delete ${names.length} source${names.length>1?'s':''}?`,`<div class="db"><ul style="margin:0 0 12px;padding-left:20px">${names.map(n=>`<li>${esc(n)}</li>`).join('')}</ul><p>${c?`<strong>${c} block${c>1?'s':''} in this report quote${c>1?'':'s'} ${names.length>1?'these files':'this file'}.</strong> Their answers and quotations will be removed.`:'No block in this report quotes these files.'} The files, text and search index are deleted. This cannot be undone.</p></div>`,`<button class="btn" data-act="close" data-auto>Cancel</button><button class="btn danger" data-act="dodelete">${ic('trash')}Delete</button>`)}
+ else if(m.t==='export'){const x=exportModel(),ns=S.blocks.filter(stale).length;
+  L.innerHTML=dlg('Export with sources',`<div class="db" tabindex="0" role="region" aria-label="Export preview">${ns?`<div class="staleban">${ic('alert')}<strong>${ns} block${ns>1?'s are':' is'} out of date and will be marked as such.</strong></div>`:''}<div class="preview"><h3>${esc(x.title)}</h3>${x.body.map(b=>`${b.h?`<h4>${esc(b.h)}</h4>`:''}${b.stale?'<p><span class="tag warn">Out of date</span></p>':''}<p>${esc(b.p)}</p>`).join('')}${x.open.length?`<h4>Open questions</h4><ul>${x.open.map(q=>`<li>${esc(q)}</li>`).join('')}</ul>`:''}<h4>Sources</h4><ol>${x.refs.map(r=>`<li value="${r.n}">${esc(r.t)}</li>`).join('')}</ol></div></div>`,`<button class="btn" data-act="print">Print or save as PDF</button><button class="btn pri" data-act="md" data-auto>${ic('download')}Download Markdown</button>`,true)}
+ else L.innerHTML=dlg('Keyboard shortcuts',`<div class="db"><dl class="keys">${[['/','Ask a new question'],['J K','Next or previous block'],['Alt ↑ ↓','Move the block'],['P','Pin the block'],['S','Show its source'],['W','Why this answer'],['D','Compare an out of date block'],['R','Re-run the block'],['E','Export'],['?','This list'],['Esc','Close']].map(k=>`<dt>${k[0].split(' ').map(x=>`<kbd>${x}</kbd>`).join('')}</dt><dd>${k[1]}</dd>`).join('')}</dl></div>`,'');
+}
+
+/* ---------- navigation ---------- */
+const go=h=>{if(location.hash===h)route();else location.hash=h};
+function reset(){S.blocks=[];S.title='';S.open={};S.fsel.clear();S.uploads=[];S.lastAsked=null}
+function route(){
+ const h=location.hash.slice(1)||'signin';S.modal=null;
+ if(h==='signin'||h==='signup'){S.authed=false;S.mode=h}
+ else if(h==='home'){S.authed=true;S.view='report';reset();S.sources=baseSources()}
+ else{seed();S.view=h==='documents'||h==='upload'?'library':h==='settings'?'settings':'report';
+  if(h==='diff'){const b=S.blocks.find(stale)||S.blocks.find(x=>x.key==='vendor');if(b){S.open={[b.id]:'diff'};S.pendingScroll=b.id}}
+  if(h==='source'){const b=S.blocks.find(x=>x.key==='handbook');if(b){S.open={[b.id]:'src'};S.pendingScroll=b.id}}
+  if(h==='main'){S.open={}}
+  if(h==='refusal'){S.open={};let b=S.blocks.find(x=>x.state==='refused');if(!b){b={id:++seq,type:'q',q:'What is the CEO’s salary?',state:'refused',used:{},kept:[],removed:[],follow:[]};S.blocks.push(b)}S.pendingScroll=b.id}
+  if(h==='upload'&&!S.uploads.length)S.uploads=[{id:++upSeq,name:'Supplier Contract.pdf',pct:62,stage:'up'},{id:++upSeq,name:'Scanned Lease Annex.pdf',pct:40,stage:'fail',err:'The connection dropped at 40%. Nothing was saved.'},{id:++upSeq,name:'Insurance Certificate.pdf',pct:35,stage:'read'}];
+ }
+ render();scrollTo(0,0);
+ if(S.pendingScroll){$('#b'+S.pendingScroll)?.scrollIntoView({block:'center'});S.pendingScroll=null}
+ if(h==='upload')tick()}
+addEventListener('hashchange',route);
+function setHash(h){history.replaceState(null,'','#'+h)}
+
+function move(id,dir){const list=ordered(),i=list.findIndex(b=>b.id===id),j=i+dir;if(j<0||j>=list.length||!!list[i].pinned!==!!list[j].pinned)return false;[list[i],list[j]]=[list[j],list[i]];S.blocks=list;render();say(`Block moved ${dir<0?'up':'down'}, now position ${j+1} of ${list.length}.`);return true}
+function panel(id,v){S.open[id]=S.open[id]===v?null:v;render();setHash(S.open[id]==='src'?'source':S.open[id]==='diff'?'diff':'main')}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ const t=e.target.closest('[data-act]');if(!t)return;const a=t.dataset.act,v=t.dataset.v,id=+t.dataset.id,d=t.dataset.d;
+ if(a==='scrim'){if(e.target===t)close();return}
+ if(a==='mode'){S.mode=v;setHash(v);render()}
+ else if(a==='eye'){const i=document.getElementById(t.dataset.for),show=i.type==='password';i.type=show?'text':'password';t.innerHTML=ic(show?'eyeoff':'eye');t.setAttribute('aria-pressed',show);t.setAttribute('aria-label',show?'Hide password':'Show password')}
+ else if(a==='view')go(v==='library'?'#documents':v==='settings'?'#settings':S.blocks.length?'#main':'#home');
+ else if(a==='theme'){const dark=(document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark';document.documentElement.dataset.theme=dark?'light':'dark'}
+ else if(a==='signout'){reset();S.pw='';go('#signin')}
+ else if(a==='keys')open({t:'keys'});
+ else if(a==='close')close();
+ else if(a==='export')open({t:'export'});
+ else if(a==='md')download((S.title||'report').replace(/[^\w]+/g,'-').toLowerCase()+'.md','text/markdown',toMarkdown(exportModel()));
+ else if(a==='print'){S.modal=null;renderLayer();print()}
+ else if(a==='panel')panel(id,v);
+ else if(a==='rerun'){setHash('main');rerun(id)}
+ else if(a==='pin'){const b=S.blocks.find(x=>x.id===id);b.pinned=!b.pinned;render();say(b.pinned?'Pinned to the top.':'Unpinned.')}
+ else if(a==='move')move(id,+v);
+ else if(a==='rmblk'){const i=S.blocks.findIndex(x=>x.id===id),[b]=S.blocks.splice(i,1);S.undo={b,i};render();toast('Block deleted. Press Ctrl + Z to undo.')}
+ else if(a==='addtext'){const b={id:++seq,type:'text',text:''};S.blocks.push(b);if(!S.title)S.title='Untitled report';render();$('#t'+b.id)?.focus()}
+ else if(a==='follow')ask(t.dataset.q,id);
+ else if(a==='rephrase'){const i=S.blocks.findIndex(x=>x.id===id),[b]=S.blocks.splice(i,1);S.compose=b.q;render();$('#compose').focus()}
+ else if(a==='outline'){S.sources=S.sources.length?S.sources:baseSources();S.title=v==='vendor'?'Vendor review':v==='handbook'?'People policy check':'Quarter note';ask(ANSWERS[v].q);setHash('main')}
+ else if(a==='nextstale'){const b=S.blocks.find(stale);if(b){$('#b'+b.id).scrollIntoView({block:'center',behavior:REDUCED?'auto':'smooth'});$('#b'+b.id).focus({preventScroll:true})}}
+ else if(a==='samples'){S.sources=baseSources();render()}
+ else if(a==='pick')pick();
+ else if(a==='frow'){t.checked?S.fsel.add(d):S.fsel.delete(d);render()}
+ else if(a==='fall'){S.fsel=new Set(t.checked?S.sources.map(s=>s.id):[]);render()}
+ else if(a==='delsel')open({t:'confirm',ids:[...S.fsel]});
+ else if(a==='delone')open({t:'confirm',ids:[d]});
+ else if(a==='dodelete'){const ids=S.modal.ids;S.blocks.forEach(b=>{if(b.type==='q'&&Object.keys(b.used).some(x=>ids.includes(x))){b.state='redacted';b.used={};b.text=''}});S.sources=S.sources.filter(s=>!ids.includes(s.id));ids.forEach(i=>S.fsel.delete(i));S.modal=null;render();toast(`${ids.length} file${ids.length>1?'s':''} deleted. Access ended now; storage is being purged.`)}
+ else if(a==='replace'){const s=src(d),before=S.blocks.filter(stale).length;s.ver++;s.added='Updated just now';render();const n=S.blocks.filter(stale).length-before;toast(n>0?`${s.name} is now version ${s.ver}. ${n} block is out of date.`:`${s.name} is now version ${s.ver}. No cited line changed.`)}
+ else if(a==='retry'){const u=S.uploads.find(x=>x.id==t.dataset.u);u.stage='up';u.pct=8;u.willFail=false;render();tick()}
+ else if(a==='rmup'){S.uploads=S.uploads.filter(x=>x.id!=t.dataset.u);render()}
+ else if(a==='2fabegin'){S.setup=true;render();$('#totp').focus()}
+ else if(a==='2faoff'){S.twofa=S.setup=false;render();toast('Two-step verification is off.')}
+ else if(a==='revoke'){S.sessions=S.sessions.filter(s=>s.id!=v);render();toast('That device has been signed out.')}
+});
+document.addEventListener('input',e=>{const i=e.target;if(i.id==='compose')S.compose=i.value;else if(i.id==='title')S.title=i.value;else if(i.classList.contains('prose')){S.blocks.find(b=>b.id===+i.dataset.id).text=i.value;grow(i)}else if(['email','pw','oldpw','newpw'].includes(i.id))S[i.id]=i.value});
+document.addEventListener('submit',e=>{
+ e.preventDefault();const f=e.target.dataset.form;
+ if(f==='auth'){const m=$('#email').value.trim(),p=$('#pw').value,up=S.mode==='signup';const er=!/^\S+@\S+\.\S+$/.test(m)?'Enter a valid email address.':up&&p.length<10?'Use at least 10 characters.':!p?'Enter your password.':'';
+  if(er){$('#autherr').textContent=er;return}S.pw='';S.authed=true;reset();go(up?'#home':'#main');if(up){S.sources=[];render()}}
+ else if(f==='ask'){const q=S.compose;if(!q.trim()){$('#compose').focus();return}ask(q);setHash(S.blocks.at(-1)?.state==='refused'?'refusal':'main')}
+ else if(f==='2fa'){if(!/^\d{6}$/.test($('#totp').value)){$('#totperr').textContent='Enter the 6 digits from your app.';return}S.twofa=true;S.setup=false;render();toast('Two-step verification is on.')}
+ else if(f==='pw'){if(!$('#oldpw').value||$('#newpw').value.length<10){toast('Enter your current password and a new one of 10+ characters.');return}S.oldpw=S.newpw='';e.target.reset();toast('Password changed. Other devices were signed out.')}
+ else if(f==='delacct'){if($('#delc').value!=='DELETE'){toast('Type DELETE in capitals to confirm.');return}reset();S.sources=[];go('#signin');toast('Account deleted.')}
+});
+document.addEventListener('focusin',e=>{const b=e.target.closest?.('.blk');if(b)S.cur=+b.dataset.id});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){if(S.modal){close();e.preventDefault()}else if(Object.values(S.open).some(Boolean)){S.open={};render();setHash('main')}return}
+ if(S.modal){if(e.key==='Tab'){const f=$$('#layer button:not(:disabled),#layer [tabindex="0"]'),i=f.indexOf(document.activeElement);if(e.shiftKey&&i<=0){f.at(-1).focus();e.preventDefault()}else if(!e.shiftKey&&i===f.length-1){f[0].focus();e.preventDefault()}}return}
+ if(!S.authed)return;
+ if(e.key==='?'&&!/INPUT|TEXTAREA/.test(e.target.tagName)){e.preventDefault();open({t:'keys'});return}
+ if(S.view!=='report')return;
+ if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){const b=document.activeElement.closest('.blk');if(b){e.preventDefault();const id=+b.dataset.id;if(move(id,e.key==='ArrowUp'?-1:1))$('#b'+id).focus()}return}
+ const typing=/INPUT|TEXTAREA/.test(e.target.tagName);
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!typing&&S.undo){e.preventDefault();S.blocks.splice(S.undo.i,0,S.undo.b);S.undo=null;render();say('Block restored.');return}
+ if(typing||e.ctrlKey||e.metaKey||e.altKey)return;
+ const k=e.key.toLowerCase(),b=S.blocks.find(x=>x.id===S.cur);
+ if(k==='/'){e.preventDefault();$('#compose')?.focus()}
+ else if(k==='j'||k==='k'){const l=ordered();let i=l.findIndex(x=>x.id===S.cur);i=Math.max(0,Math.min(l.length-1,i<0?0:i+(k==='j'?1:-1)));if(l[i]){S.cur=l[i].id;$('#b'+S.cur).focus({preventScroll:true});$('#b'+S.cur).scrollIntoView({block:'nearest'})}}
+ else if(k==='e'&&S.blocks.some(x=>x.type==='q'))open({t:'export'});
+ else if(b&&b.type==='q'&&b.state==='ok'&&'swdr'.includes(k)){e.preventDefault();if(k==='r')rerun(b.id);else if(k==='d'){if(stale(b))panel(b.id,'diff')}else panel(b.id,k==='s'?'src':'why');$('#b'+b.id)?.focus({preventScroll:true})}
+ else if(b&&k==='p'){b.pinned=!b.pinned;render();$('#b'+b.id).focus()}
+});
+/* reorder with pointer events, so the handle works with a mouse, a pen and a finger */
+let drag=null;
+const overBlock=e=>document.elementFromPoint(e.clientX,e.clientY)?.closest('.blk');
+const endDrag=()=>{drag=null;$$('.drag-over').forEach(x=>x.classList.remove('drag-over'))};
+document.addEventListener('pointerdown',e=>{const g=e.target.closest?.('[data-drag]');if(g&&e.button===0){drag={id:+g.dataset.drag,to:null};g.setPointerCapture(e.pointerId);e.preventDefault()}});
+document.addEventListener('pointermove',e=>{if(!drag)return;const t=overBlock(e);$$('.drag-over').forEach(x=>x.classList.remove('drag-over'));drag.to=t&&+t.dataset.id!==drag.id?+t.dataset.id:null;if(drag.to)t.classList.add('drag-over');if(e.clientY<90)scrollBy(0,-14);else if(e.clientY>innerHeight-60)scrollBy(0,14)});
+document.addEventListener('pointerup',()=>{if(!drag)return;const {id,to}=drag;endDrag();if(!to)return;const l=ordered(),from=l.findIndex(b=>b.id===id),down=l.findIndex(b=>b.id===to)>from,[m]=l.splice(from,1),ti=l.findIndex(b=>b.id===to);m.pinned=l[ti].pinned;l.splice(down?ti+1:ti,0,m);S.blocks=l;render();say('Block moved to position '+(l.indexOf(m)+1)+'.')});
+document.addEventListener('pointercancel',endDrag);
+document.addEventListener('dragover',e=>{e.preventDefault();$('#drop')?.classList.add('over')});
+document.addEventListener('drop',e=>{e.preventDefault();if(S.authed&&e.dataTransfer.files.length)addUploads([...e.dataTransfer.files].map(f=>f.name))});
+addEventListener('resize',()=>$$('textarea.prose').forEach(grow));
+route();
+</script>
+</body>
+</html>
