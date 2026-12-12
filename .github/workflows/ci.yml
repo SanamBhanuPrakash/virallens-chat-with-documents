@@ -12,6 +12,7 @@ jobs:
     env:
       NODE_ENV: test
       DATABASE_ADMIN_URL: postgres://virallens:ci_owner@localhost:5432/virallens
+      DATABASE_OWNER_URL: postgres://virallens:ci_owner@localhost:5432/virallens   # the isolation tests connect as the owner
       DATABASE_APP_URL: postgres://vl_app:ci_app@localhost:5432/virallens
       APP_DB_PASSWORD: ci_app
       S3_INTERNAL_ENDPOINT: http://localhost:9000

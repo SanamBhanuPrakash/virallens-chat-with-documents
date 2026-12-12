@@ -109,7 +109,7 @@ describe("one hostile or large upload cannot exhaust the worker", () => {
     expect(await extractPage(fake as any, 1)).toMatchObject({ mode: "unreadable", errorCode: "page_too_complex" });
   });
   it("reads image dimensions before decoding", () => {
-    const png = Buffer.alloc(33); png.writeUInt32BE(0x89504e47, 0); png.writeUInt32BE(30_000, 16); png.writeUInt32BE(30_000, 20);
+    const png = Buffer.alloc(33); png.writeUInt32BE(0x89504e47, 0); png.write("IHDR", 12, "latin1"); png.writeUInt32BE(30_000, 16); png.writeUInt32BE(30_000, 20);
     const d = imageSize(png)!; expect(d.width * d.height).toBeGreaterThan(MAX_IMAGE_PIXELS);
     expect(imageSize(Buffer.from("474946383961" + "4001f000" + "0".repeat(20), "hex"))).toEqual({ width: 320, height: 240 });
   });
