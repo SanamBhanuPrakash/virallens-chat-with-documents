@@ -20,6 +20,21 @@ describe("route allowlist", () => {
     expect(matchRoute("documents/abc", "GET")).toBe(false); expect(matchRoute("../admin", "GET")).toBe(false); expect(matchRoute("healthz", "GET")).toBe(false);
   });
 });
+describe("retry, rename and export routes", () => {
+  it("allows exactly the new path+method pairs", () => {
+    expect(matchRoute(`documents/${U}/retry`, "POST")).toBe(true); expect(matchRoute(`documents/${U}/retry`, "GET")).toBe(false); expect(matchRoute("documents/abc/retry", "POST")).toBe(false);
+    expect(matchRoute(`conversations/${U}`, "PATCH")).toBe(true); expect(matchRoute("conversations", "PATCH")).toBe(false);
+    expect(matchRoute(`conversations/${U}/export`, "GET")).toBe(true); expect(matchRoute(`conversations/${U}/export`, "POST")).toBe(false);
+  });
+  it("forwards a rename with its JSON body, only from our own origin", async () => {
+    const init = { headers: { origin: "https://app.example", "content-type": "application/json" }, body: '{"title":"Q3"}' };
+    expect((await call("PATCH", `conversations/${U}`, init)).status).toBe(200);
+    expect(upstream[0]!.url).toBe(`https://api.example/v1/conversations/${U}`); expect(upstream[0]!.init.method).toBe("PATCH"); expect(upstream[0]!.init.body).toBe('{"title":"Q3"}');
+    expect((await call("PATCH", `conversations/${U}`, { ...init, headers: { ...init.headers, origin: "https://evil.example" } })).status).toBe(403);
+    expect((await call("POST", `documents/${U}/retry`)).status).toBe(403);
+    expect(upstream).toHaveLength(1);
+  });
+});
 describe("proxy handler", () => {
   it("forwards EVERY upstream Set-Cookie as a separate header (never comma-joined)", async () => {
     const r = await call("POST", "auth/login", { headers: { origin: "https://app.example", "content-type": "application/json" }, body: "{}" });

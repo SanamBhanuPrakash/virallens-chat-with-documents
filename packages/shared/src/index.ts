@@ -32,14 +32,37 @@ export const FeedbackBody = z.object({ rating: z.union([z.literal(1), z.literal(
 export const CollectionBody = z.object({ name: z.string().trim().min(1).max(80) });
 export const PatchDocumentBody = z.object({ collectionId: z.string().uuid().nullable() });
 
+/** Title as typed by the user: control characters and runs of whitespace are flattened BEFORE the 1..80 limit is applied. */
+export const RenameConversationBody = z.object({
+  title: z.string().max(400).transform((s) => s.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim()).pipe(z.string().min(1, "A title is required").max(80, "Use at most 80 characters")),
+});
+export type RenameConversationBody = z.infer<typeof RenameConversationBody>;
+
+/** What the checks did to an answer. It never carries the text of anything that was removed. */
+export const Calculation = z.object({ op: z.enum(["sum", "diff", "avg", "pct", "max", "min"]), operands: z.array(z.number()), result: z.number() });
+export const VerificationReport = z.object({
+  checkedBy: z.enum(["rules+model", "rules"]),
+  documentsSearched: z.number().int().nonnegative(),
+  passagesConsidered: z.number().int().nonnegative(),
+  kept: z.array(z.string()),
+  removed: z.array(z.object({ reason: z.string() })),
+  calculations: z.array(Calculation),
+});
+export type Calculation = z.infer<typeof Calculation>;
+export type VerificationReport = z.infer<typeof VerificationReport>;
+
+export type DuplicateUpload = { duplicate: { documentId: string; name: string } };
+export type RetryResult = { status: "queued" };
+export type ConversationExport = { filename: string; markdown: string };
+
 export type Outcome = "supported" | "partial" | "conflicting" | "insufficient" | "revoked" | "error";
 export type Citation = { eid: string; documentId: string; versionId: string; docName: string; versionNo: number; pageStart: number; pageEnd: number; section: string | null; kind: string; excerpt: string; bbox: unknown };
 export type ChatEvent =
   | { event: "status"; data: { phase: "searching" | "evaluating" | "drafting" | "verifying"; evidence?: number; documents?: number } }
   | { event: "evidence"; data: { eid: string; docName: string; versionNo: number; pageStart: number; pageEnd: number; kind: string }[] }
   | { event: "delta"; data: { text: string } }
-  | { event: "citations_verified"; data: { messageId: string; outcome: Outcome; text: string; droppedCount: number; citations: Citation[] } }
-  | { event: "abstained" | "revoked"; data: { messageId: string; text: string; reason: string } }
+  | { event: "citations_verified"; data: { messageId: string; outcome: Outcome; text: string; droppedCount: number; citations: Citation[]; report: VerificationReport; followups: string[] } }
+  | { event: "abstained" | "revoked"; data: { messageId: string; text: string; reason: string; report: VerificationReport } }
   | { event: "error"; data: { code: string; message: string } }
   | { event: "done"; data: Record<string, never> };
 

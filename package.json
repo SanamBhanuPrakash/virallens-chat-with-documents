@@ -16,7 +16,8 @@
     "reindex": "pnpm --filter @virallens/core reindex",
     "dev": "concurrently -k -n api,worker,web -c blue,magenta,green \"pnpm dev:api\" \"pnpm dev:worker\" \"pnpm dev:web\"",
     "setup": "pnpm migrate && pnpm init:storage",
-    "seed:demo": "node --env-file=.env scripts/seed-demo.mjs"
+    "seed:demo": "node --env-file=.env scripts/seed-demo.mjs",
+    "doctor": "node scripts/doctor.mjs"
   },
   "devDependencies": {
     "typescript": "^5.9.0",

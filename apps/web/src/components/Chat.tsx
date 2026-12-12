@@ -1,10 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { Cite, Focus, Msg } from "@/lib/types";
 import { OUTCOME } from "@/lib/types";
 import { EmptyChatArt } from "./art";
 import { useToast } from "@/lib/toast";
+import { useDraft } from "@/lib/drafts";
+import { WhyThisAnswer } from "./WhyThisAnswer";
 
 const PHASE: Record<string, string> = { searching: "Searching your documents", evaluating: "Weighing the evidence", drafting: "Drafting an answer", verifying: "Checking every claim against its source" };
 
@@ -56,14 +58,22 @@ const clipboardMarkdown = (m: Msg) => {
 };
 
 type Props = {
-  testModel?: boolean; library: "loading" | "reading" | "failed" | "ok";
+  testModel?: boolean; offline: boolean; draftKey: string; onShortcuts: () => void; library: "loading" | "reading" | "failed" | "ok";
   msgs: Msg[]; busy: boolean; scopeLabel: string; readyCount: number; focus: Focus | null; suggestions: string[]; composerRef: React.RefObject<HTMLTextAreaElement | null>;
   onAsk: (q: string) => void; onStop: () => void; onOpenCite: (c: Cite, siblings: Cite[]) => void; onFeedback: (m: Msg, r: 1 | -1) => void; onRetry: () => void; onSamples: () => void;
 };
 export function Chat(p: Props) {
-  const [q, setQ] = useState(""); const end = useRef<HTMLDivElement>(null); const toast = useToast();
+  const [q, setQ] = useDraft(p.draftKey); const end = useRef<HTMLDivElement>(null); const toast = useToast();
   useEffect(() => { if (p.msgs.length) end.current?.scrollIntoView({ block: "end", behavior: "smooth" }); }, [p.msgs]);
-  const submit = () => { const t = q.trim(); if (!t || p.busy) return; setQ(""); if (p.composerRef.current) p.composerRef.current.style.height = "auto"; p.onAsk(t); };
+  // Grow with the text, however it got there (typed, restored, recalled). Also re-measured on resize: a hidden pane measures as zero.
+  const fit = () => { const el = p.composerRef.current; if (!el) return; el.style.height = "auto"; if (el.scrollHeight) el.style.height = Math.min(el.scrollHeight, 150) + "px"; };
+  useLayoutEffect(fit, [q]);
+  useEffect(() => { const el = p.composerRef.current?.parentElement; if (!el) return; let w = 0; const ro = new ResizeObserver(() => { if (el.clientWidth !== w) { w = el.clientWidth; fit(); } }); ro.observe(el); return () => ro.disconnect(); }, []);
+  const submit = () => { const t = q.trim(); if (!t || p.busy || p.offline || !p.readyCount) return; setQ(""); p.onAsk(t); };
+  const last = p.msgs[p.msgs.length - 1];
+  const followups = !p.busy && last?.role === "assistant" && !last.draft && !last.error && !last.redacted && last.outcome !== "revoked" ? (last.followups ?? []).slice(0, 3) : [];
+  // A suggestion disappears once asked. Keyboard users land in the question box; a tap must not open the phone keyboard.
+  const askSuggestion = (text: string, viaKeyboard: boolean) => { if (viaKeyboard) p.composerRef.current?.focus(); p.onAsk(text); };
   const generic = ["What are the key dates and deadlines?", "Summarize the main obligations.", "Is anything here missing or unclear?"];
   const sug = p.suggestions.length ? p.suggestions : generic;
   const [emptyTitle, emptyHint, noDocsPlaceholder] = p.readyCount ? ["What do you need to know?", "Answers come only from your documents. Each one points to the line it used, or says it found nothing.", ""]
@@ -87,7 +97,7 @@ export function Chat(p: Props) {
               </div>
               {p.readyCount > 0 ? (
                 <div className="mt-7"><p className="hand text-2xl text-ink-2 -rotate-1 mb-2">try one of these</p>
-                  <ul className="flex flex-col gap-2 items-start">{sug.slice(0, 4).map((e, i) => <motion.li key={e} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + i * 0.08, duration: 0.5, ease: [0.32, 0.72, 0, 1] }}><button className="btn text-left !h-auto !py-2 !rounded-2xl" onClick={() => p.onAsk(e)}>{e}</button></motion.li>)}</ul></div>
+                  <ul className="flex flex-col gap-2 items-start">{sug.slice(0, 4).map((e, i) => <motion.li key={e} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.25 + i * 0.08, duration: 0.5, ease: [0.32, 0.72, 0, 1] }}><button className="btn text-left !h-auto !py-2 !rounded-2xl" disabled={p.offline} onClick={(ev) => askSuggestion(e, ev.detail === 0)}>{e}</button></motion.li>)}</ul></div>
               ) : p.library === "ok" && <button className="btn mt-6" onClick={p.onSamples}>Load sample documents</button>}
             </motion.div>)}
           <AnimatePresence initial={false}>{p.msgs.map((m) => m.role === "user" ? (
@@ -111,12 +121,17 @@ export function Chat(p: Props) {
                 <ul className="mt-4 flex flex-wrap gap-2" aria-label="Sources">
                   {m.citations.map((c) => <li key={c.eid} className="max-w-full"><button className="btn btn-sm !pl-1.5 max-w-full" title={c.docName} onClick={() => p.onOpenCite(c, m.citations)}><span className="chip !m-0 !cursor-pointer">{c.eid.slice(1)}</span><span className="truncate min-w-0 max-w-[13rem]">{c.docName}</span><span className="text-ink-3 whitespace-nowrap">v{c.versionNo} · {c.kind === "table" ? "table, " : ""}p.{c.pageStart}{c.pageEnd > c.pageStart ? `–${c.pageEnd}` : ""}</span>{c.isCurrent === false && <span className="text-warn text-xs">older version</span>}</button></li>)}
                 </ul>)}
+              {/* also under a withheld answer: "why was this withheld" is the question it answers. Never after a source was deleted. */}
+              {!m.draft && !m.error && m.report && !m.redacted && <WhyThisAnswer report={m.report} />}
               {!m.draft && !m.error && m.outcome && m.outcome !== "revoked" && !m.redacted && (
                 <div className="mt-2 flex flex-wrap gap-1">
                   <button className="btn btn-ghost btn-sm" aria-pressed={m.feedback === 1} onClick={() => p.onFeedback(m, 1)}>{m.feedback === 1 ? "Marked helpful" : "Helpful"}</button>
                   <button className="btn btn-ghost btn-sm" aria-pressed={m.feedback === -1} onClick={() => p.onFeedback(m, -1)}>{m.feedback === -1 ? "Marked wrong" : "Wrong or unhelpful"}</button>
                   <button className="btn btn-ghost btn-sm" onClick={async () => { await navigator.clipboard.writeText(clipboardMarkdown(m)).catch(() => {}); toast("Copied with sources", { tone: "ok" }); }}>Copy with sources</button>
                 </div>)}
+              {m === last && followups.length > 0 && (
+                <div className="mt-4" role="group" aria-label="Follow-up questions"><p className="hand text-xl text-ink-2 -rotate-1 mb-1.5" aria-hidden>ask next</p>
+                  <ul className="flex flex-wrap gap-2">{followups.map((f) => <li key={f} className="max-w-full"><button className="btn btn-sm text-left !h-auto !py-1.5 !rounded-2xl max-w-full" disabled={p.offline || !p.readyCount} onClick={(e) => askSuggestion(f, e.detail === 0)}>{f}</button></li>)}</ul></div>)}
             </motion.article>))}</AnimatePresence>
           <div ref={end} />
         </div>
@@ -126,14 +141,18 @@ export function Chat(p: Props) {
           <div className="rounded-[22px] p-1.5 bg-ink/[0.045] ring-1 ring-ink/10 focus-within:ring-2 focus-within:ring-verdigris transition-shadow duration-300">
             <div className="rounded-[17px] bg-[var(--c-field)] flex items-end gap-2 pl-4 pr-2 py-2 ring-1 ring-ink/5">
               <label className="flex-1"><span className="sr-only">Your question</span>
-                <textarea ref={p.composerRef} rows={1} value={q} onChange={(e) => { setQ(e.target.value); e.target.style.height = "auto"; e.target.style.height = Math.min(e.target.scrollHeight, 150) + "px"; }}
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); } }} maxLength={2000}
+                <textarea ref={p.composerRef} rows={1} value={q} onChange={(e) => setQ(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return;   // Enter that confirms an IME composition is not "send"
+                    if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); submit(); }
+                    if (e.key === "ArrowUp" && !q && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) { const prev = [...p.msgs].reverse().find((m) => m.role === "user"); if (prev) { e.preventDefault(); setQ(prev.content); } }
+                  }} maxLength={2000}
                   placeholder={p.readyCount ? "Ask about your documents…" : noDocsPlaceholder} disabled={!p.readyCount} className="w-full resize-none bg-transparent !outline-none py-1.5 leading-snug placeholder:text-ink-3 text-ink caret-verdigris" /></label>
               {p.busy ? <button type="button" className="btn btn-sm !rounded-full" onClick={p.onStop}>Stop</button>
-                : <button className="btn btn-primary btn-icon !rounded-full !w-9 !h-9 !min-h-9 group" disabled={!q.trim() || !p.readyCount} aria-label="Ask"><span className="transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-px group-hover:translate-x-px" aria-hidden>↑</span></button>}
+                : <button className="btn btn-primary btn-icon !rounded-full !w-9 !h-9 !min-h-9 group" disabled={!q.trim() || !p.readyCount || p.offline} aria-label="Ask"><span className="transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] group-hover:-translate-y-px group-hover:translate-x-px" aria-hidden>↑</span></button>}
             </div>
           </div>
-          <p className="mt-1.5 text-xs text-ink-3 flex flex-wrap gap-x-3"><span><kbd className="font-sans">Enter</kbd> send</span><span><kbd className="font-sans">Shift+Enter</kbd> new line</span><span><kbd className="font-sans">/</kbd> focus</span><span><kbd className="font-sans">Ctrl/⌘ K</kbd> commands</span></p>
+          <p className="mt-1.5 text-xs text-ink-3 flex flex-wrap gap-x-3"><span><kbd className="font-sans">Enter</kbd> send</span><span><kbd className="font-sans">Shift+Enter</kbd> new line</span><span><kbd className="font-sans">/</kbd> focus</span><span><kbd className="font-sans">Ctrl/⌘ K</kbd> commands</span><button type="button" className="underline hover:text-ink" onClick={p.onShortcuts}><kbd className="font-sans">?</kbd> shortcuts</button></p>
         </div>
       </form>
     </div>

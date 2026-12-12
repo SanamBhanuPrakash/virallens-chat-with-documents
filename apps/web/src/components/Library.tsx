@@ -9,6 +9,7 @@ import { ACCEPT } from "@/lib/upload";
 import { PageThumb } from "./PageThumb";
 import { tabKeys } from "@/lib/tabKeys";
 import { EmptyLibraryArt } from "./art";
+import { ConversationRow } from "./ConversationRow";
 
 type Prog = { stage: "reading" | "ocr" | "indexing"; done: number; total: number } | undefined;
 export function progressOf(d: Doc): { text: string; frac: number } | null {
@@ -29,12 +30,17 @@ type Props = {
   docs: Doc[]; convs: Conv[]; activeConv: string | null; uploads: UpItem[]; selected: Set<string>; loading: boolean; loadFailed: boolean; onReload: () => void;
   collections: { id: string; name: string; documents: number }[]; collection: string | null; onCollection: (id: string | null) => void; onCreateCollection: (name: string) => void;
   onSelect: (id: string) => void; onOpenDoc: (d: Doc) => void; onFiles: (f: File[]) => void; onCancelUpload: (id: string) => void; onDismissUpload: (id: string) => void;
+  retrying: Set<string>; onRetryDoc: (d: Doc) => Promise<boolean>; onUploadAnyway: (id: string) => void; onRenameConv: (id: string, title: string) => Promise<void>; onExportConv: (id: string) => Promise<void>;
   onNewChat: () => void; onOpenConv: (id: string) => void; onDeleteConv: (id: string) => void; onSamples: () => void; onSearchHit: (h: SearchHit, query: string) => void; onOpenName: (documentId: string) => void;
 };
 export function Library(p: Props) {
   const [tab, setTab] = useState<"docs" | "chats">("docs"); const [drag, setDrag] = useState(false); const [q, setQ] = useState(""); const [adding, setAdding] = useState(false); const [cname, setCname] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const docs = p.docs.filter((d) => d.display_name.toLowerCase().includes(q.toLowerCase()) && (!p.collection || d.collection_id === p.collection));
+  const duplicates = p.uploads.filter((u) => u.phase === "duplicate").length;
+  useEffect(() => { if (duplicates) setTab("docs"); }, [duplicates]);   // the choice must be on screen
+  // the Retry button goes away once the document is queued: keep focus on its row instead of dropping it to the page
+  const retry = async (d: Doc) => { if (await p.onRetryDoc(d)) document.getElementById(`doc-${d.id}`)?.focus(); };
   return (
     <div className="h-full flex flex-col min-h-0 relative" onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDrag(false); }} onDrop={(e) => { e.preventDefault(); setDrag(false); p.onFiles([...e.dataTransfer.files]); }}>
       <LayoutGroup id="lib-tabs">
@@ -65,12 +71,19 @@ export function Library(p: Props) {
             ) : p.docs.length > 0 && <button className="text-xs text-ink-3 hover:text-ink underline" onClick={() => setAdding(true)}>New collection</button>}
           </div>
 
-          <div aria-live="polite" className="px-3 space-y-2">
+          <div aria-live="polite" className="px-3 space-y-2 max-h-[45%] overflow-y-auto shrink-0">
             <AnimatePresence initial={false}>{p.uploads.map((u) => (
               <motion.div key={u.id} layout initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, height: 0 }} className="rounded-xl border border-rule bg-paper p-2.5 text-sm">
                 <div className="flex justify-between gap-2"><span className="truncate font-medium">{u.name}</span>
                   {u.phase === "error" ? <button className="text-xs underline" onClick={() => p.onDismissUpload(u.id)}>Dismiss</button> : u.phase === "uploading" ? <button className="text-xs underline" onClick={() => p.onCancelUpload(u.id)}>Cancel</button> : null}</div>
-                <div className="text-xs text-ink-3 mt-0.5">{u.phase === "hashing" ? "Fingerprinting the file…" : u.phase === "uploading" ? `Sending straight to private storage · ${Math.round(u.progress * 100)}%` : u.phase === "verifying" ? "Verifying bytes and checksum…" : u.phase === "waiting" ? "Waiting for your choice…" : u.phase === "done" ? "Stored. Reading it now." : <span className="text-danger">{u.error}</span>}</div>
+                <div className="text-xs text-ink-3 mt-0.5">{u.phase === "hashing" ? "Fingerprinting the file…" : u.phase === "uploading" ? `Sending straight to private storage · ${Math.round(u.progress * 100)}%` : u.phase === "verifying" ? "Verifying bytes and checksum…" : u.phase === "waiting" ? "Waiting for your choice…" : u.phase === "done" ? "Stored. Reading it now." : u.phase === "duplicate" ? "" : <span className="text-danger">{u.error}</span>}</div>
+                {u.phase === "duplicate" && u.duplicate && <div>
+                  <p className="text-ink-2 [overflow-wrap:anywhere]"><strong className="text-ink">Already in your library.</strong> This exact file is saved{u.duplicate.name === u.name ? "" : <> as “{u.duplicate.name}”</>}, so nothing was uploaded.</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button className="btn btn-sm btn-primary" aria-label={`Open it: ${u.duplicate.name}`} onClick={() => { p.onDismissUpload(u.id); p.onOpenName(u.duplicate!.documentId); }}>Open it</button>
+                    <button className="btn btn-sm" aria-label={`Upload anyway: ${u.name}, as a separate document`} onClick={() => p.onUploadAnyway(u.id)}>Upload anyway</button>
+                    <button className="btn btn-sm btn-ghost" aria-label={`Dismiss the notice about ${u.name}`} onClick={() => p.onDismissUpload(u.id)}>Dismiss</button>
+                  </div></div>}
                 {(u.phase === "uploading" || u.phase === "verifying") && <div className="h-1 bg-rule rounded-full mt-2 overflow-hidden" role="progressbar" aria-valuenow={Math.round(u.progress * 100)} aria-valuemin={0} aria-valuemax={100} aria-label={`Uploading ${u.name}`}><div className="h-1 bg-verdigris rounded-full origin-left transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)]" style={{ transform: `scaleX(${u.progress})`, width: "100%" }} /></div>}
               </motion.div>))}</AnimatePresence>
           </div>
@@ -92,14 +105,15 @@ export function Library(p: Props) {
               <motion.li layout key={d.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -24 }} transition={{ type: "spring", stiffness: 380, damping: 34 }}
                 className="group flex items-start gap-2.5 rounded-xl px-2 py-2.5 hover:bg-paper transition-colors">
                 <input type="checkbox" className="mt-4 accent-[var(--c-green)] shrink-0" disabled={!ready} checked={p.selected.has(d.id)} onChange={() => p.onSelect(d.id)} aria-label={`Limit questions to ${d.display_name}`} />
-                <button className="flex-1 min-w-0 text-left flex gap-3" onClick={() => p.onOpenDoc(d)}>
+                <button id={`doc-${d.id}`} className="flex-1 min-w-0 text-left flex gap-3" onClick={() => p.onOpenDoc(d)}>
                   <PageThumb url={d.thumb_url} name={d.display_name} busy={s.busy} failed={d.status === "failed"} />
                   <span className="min-w-0 flex-1 pt-0.5">
                     <span className="block truncate font-semibold leading-tight">{d.display_name}{d.version_no > 1 && <span className="ml-1.5 text-xs font-medium text-ink-3">v{d.version_no}</span>}</span>
-                    <span className="flex items-center gap-1.5 text-xs text-ink-2 mt-1"><span className={`dot ${s.dot}`} /><span className="truncate">{s.text}</span></span>
+                    <span className="flex items-center gap-1.5 text-xs text-ink-2 mt-1"><span className={`dot ${s.dot}`} /><span className={d.status === "failed" ? "line-clamp-2" : "truncate"} title={s.text}>{s.text}</span></span>
                     {s.busy && <span className="block h-[3px] bg-rule rounded-full mt-1.5 overflow-hidden"><span className="block h-full bg-mark rounded-full origin-left transition-transform duration-700 ease-[cubic-bezier(0.32,0.72,0,1)]" style={{ transform: `scaleX(${s.frac})` }} /></span>}
                   </span>
                 </button>
+                {d.status === "failed" && <button className="btn btn-sm self-center shrink-0 aria-disabled:opacity-50" aria-disabled={p.retrying.has(d.id)} aria-label={`Retry reading ${d.display_name}`} onClick={() => retry(d)}>{p.retrying.has(d.id) ? "Retrying…" : "Retry"}</button>}
               </motion.li>); })}</AnimatePresence>
           </ul>
           {p.selected.size > 0 && <div className="rule-t px-3 py-2 text-xs text-ink-2">Questions will only use the {p.selected.size} selected document{p.selected.size > 1 ? "s" : ""}.</div>}
@@ -109,11 +123,7 @@ export function Library(p: Props) {
           <div className="p-3"><button className="btn w-full" onClick={p.onNewChat}>New conversation</button></div>
           <ul className="flex-1 scroll-y px-2 pb-2">
             {!p.convs.length && <li className="px-3 py-8 text-sm text-ink-2 text-center"><p className="hand text-2xl -rotate-2">nothing asked yet</p><p className="mt-1">Your questions and their verified answers are kept here.</p></li>}
-            {p.convs.map((c) => (
-              <li key={c.id} className={`flex items-center gap-1 rounded-xl px-2 ${p.activeConv === c.id ? "bg-verdigris-soft" : "hover:bg-paper"}`}>
-                <button className="flex-1 min-w-0 text-left py-2.5" onClick={() => p.onOpenConv(c.id)}><span className="block truncate text-sm font-semibold">{c.title}</span><span className="text-xs text-ink-3">{timeAgo(c.updated_at)}</span></button>
-                <button className="btn btn-ghost btn-sm" aria-label={`Delete conversation ${c.title}`} onClick={() => p.onDeleteConv(c.id)}>Delete</button>
-              </li>))}
+            {p.convs.map((c) => <ConversationRow key={c.id} c={c} active={p.activeConv === c.id} onOpen={() => p.onOpenConv(c.id)} onDelete={() => p.onDeleteConv(c.id)} onRename={(title) => p.onRenameConv(c.id, title)} onExport={() => p.onExportConv(c.id)} />)}
           </ul>
         </div>)}
 

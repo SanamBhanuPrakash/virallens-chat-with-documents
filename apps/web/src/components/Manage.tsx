@@ -13,7 +13,7 @@ const typeOf = (n: string) => TYPES[extOf(n)] ?? "Code";
 function Snippet({ text }: { text: string }) { return <>{text.split(/(⟦[^⟧]*⟧)/g).map((s, i) => (s.startsWith("⟦") ? <mark key={i} className="hl">{s.slice(1, -1)}</mark> : <span key={i}>{s}</span>))}</>; }
 
 /** Document manager: search by name or by contents, filter, sort, select any subset (or all), then delete, move or ask only those. */
-export function ManageDialog({ open, docs, collections, onClose, onChanged, onAskOnly, onOpenDoc, toast }: { open: boolean; docs: Doc[]; collections: Coll[]; onClose: () => void; onChanged: () => void; onAskOnly: (ids: string[]) => void; onOpenDoc: (d: Doc) => void; toast: (t: string, o?: { tone?: "ok" | "bad" | "info" }) => void }) {
+export function ManageDialog({ open, docs, collections, onClose, onChanged, onAskOnly, onOpenDoc, onRetry, retrying, toast }: { onRetry: (d: Doc) => Promise<boolean>; retrying: Set<string>; open: boolean; docs: Doc[]; collections: Coll[]; onClose: () => void; onChanged: () => void; onAskOnly: (ids: string[]) => void; onOpenDoc: (d: Doc) => void; toast: (t: string, o?: { tone?: "ok" | "bad" | "info" }) => void }) {
   const [q, setQ] = useState(""); const [type, setType] = useState("all"); const [status, setStatus] = useState("all"); const [sort, setSort] = useState<"new" | "name" | "size">("new");
   const [sel, setSel] = useState<Set<string>>(new Set()); const [hits, setHits] = useState<SearchResult | null>(null); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
   useEffect(() => { if (!open) { setQ(""); setSel(new Set()); setConfirm(false); setHits(null); } }, [open]);
@@ -66,10 +66,11 @@ export function ManageDialog({ open, docs, collections, onClose, onChanged, onAs
             <input type="checkbox" className="mt-4 accent-[var(--c-green)] w-4 h-4 shrink-0" checked={sel.has(d.id)} onChange={() => setSel((x) => { const n = new Set(x); n.has(d.id) ? n.delete(d.id) : n.add(d.id); return n; })} aria-label={`Select ${d.display_name}`} />
             <PageThumb url={d.thumb_url} name={d.display_name} busy={s.busy} failed={d.status === "failed"} />
             <div className="min-w-0 flex-1">
-              <button className="font-semibold text-left hover:underline truncate max-w-full block" onClick={() => { onOpenDoc(d); }}>{d.display_name}{d.version_no > 1 && <span className="ml-1.5 text-xs font-normal text-ink-3">v{d.version_no}</span>}</button>
+              <button id={`m-doc-${d.id}`} className="font-semibold text-left hover:underline truncate max-w-full block" onClick={() => { onOpenDoc(d); }}>{d.display_name}{d.version_no > 1 && <span className="ml-1.5 text-xs font-normal text-ink-3">v{d.version_no}</span>}</button>
               <p className="text-xs text-ink-2 flex flex-wrap items-center gap-x-2"><span className={`dot ${s.dot}`} /><span>{typeOf(d.display_name)}</span><span>{s.text}</span><span>{timeAgo(d.created_at)}</span>{d.size_bytes && d.status !== "ready" ? <span>{fmtBytes(Number(d.size_bytes))}</span> : null}</p>
               {h?.hits.slice(0, 2).map((x) => <p key={x.chunkId} className="mt-1 text-[13px] text-ink-2 leading-snug"><span className="text-xs text-ink-3">p.{x.page} </span><Snippet text={x.snippet} /></p>)}
             </div>
+            {d.status === "failed" && <button className="btn btn-sm self-center shrink-0 aria-disabled:opacity-50" aria-disabled={retrying.has(d.id)} aria-label={`Retry reading ${d.display_name}`} onClick={async () => { if (await onRetry(d)) document.getElementById(`m-doc-${d.id}`)?.focus(); }}>{retrying.has(d.id) ? "Retrying…" : "Retry"}</button>}
           </li>); })}
       </ul>
       <p className="mt-2 text-xs text-ink-3">Search finds words anywhere inside your documents, including typos and word forms. Nothing here leaves your account.</p>

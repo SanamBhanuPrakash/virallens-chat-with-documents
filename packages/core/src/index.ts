@@ -2,6 +2,7 @@ export * from "./config.js";
 export * from "./db/index.js";
 export * from "./auth.js";
 export * from "./documents.js";
+export * from "./conversations.js";
 export * from "./account.js";
 export * from "./ingest.js";
 export * from "./rag/chat.js";

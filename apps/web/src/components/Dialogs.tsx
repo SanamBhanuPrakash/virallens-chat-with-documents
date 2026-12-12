@@ -1,15 +1,16 @@
 "use client";
 import { SecurityPanel } from "./Security";
-import { useEffect, useRef, useState } from "react";
-import { api, fmtBytes, timeAgo } from "@/lib/api";
+import { useEffect, useId, useRef, useState } from "react";
+import { api, ApiError, fmtBytes, timeAgo } from "@/lib/api";
+import { downloadOriginal } from "@/lib/download";
 import { ERR_TEXT, type Doc } from "@/lib/types";
 import { ACCEPT, type Collision } from "@/lib/upload";
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; wide?: boolean }) {
-  const ref = useRef<HTMLDialogElement>(null);
+  const ref = useRef<HTMLDialogElement>(null); const titleId = useId();
   useEffect(() => { const d = ref.current; if (!d) return; if (open && !d.open) d.showModal(); if (!open && d.open) d.close(); }, [open]);
-  return <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-labelledby="dlg-title" style={wide ? { maxWidth: "min(860px, calc(100vw - 24px))" } : undefined}>
-    {open && <div className="p-5 max-h-[85dvh] overflow-y-auto"><div className="flex items-start justify-between gap-4"><h2 id="dlg-title" className="text-xl font-semibold min-w-0 [overflow-wrap:anywhere]">{title}</h2><button className="btn btn-ghost btn-sm shrink-0" onClick={onClose} aria-label="Close dialog">Close</button></div><div className="mt-3">{children}</div></div>}
+  return <dialog ref={ref} onClose={onClose} onClick={(e) => { if (e.target === ref.current) onClose(); }} aria-labelledby={titleId} style={wide ? { maxWidth: "min(860px, calc(100vw - 24px))" } : undefined}>
+    {open && <div className="p-5 max-h-[85dvh] overflow-y-auto"><div className="flex items-start justify-between gap-4"><h2 id={titleId} className="text-xl font-semibold min-w-0 [overflow-wrap:anywhere]">{title}</h2><button className="btn btn-ghost btn-sm shrink-0" onClick={onClose} aria-label="Close dialog">Close</button></div><div className="mt-3">{children}</div></div>}
   </dialog>;
 }
 
@@ -27,25 +28,35 @@ export function CollisionDialog({ name, conflicts, onChoose }: { name: string; c
   </Modal>;
 }
 
-export function DocDialog({ doc, onClose, onChanged, onDeleted, onNewVersion, onViewPage, collections }: { doc: Doc | null; onClose: () => void; onChanged: () => void; onDeleted?: (name: string) => void; onNewVersion: (d: Doc, f: File) => void; onViewPage: (d: any, page: number) => void; collections: { id: string; name: string }[] }) {
+export function DocDialog({ doc, onClose, onChanged, onDeleted, onRetry, retrying, onNewVersion, onViewPage, collections }: { doc: Doc | null; onClose: () => void; onChanged: () => void; onDeleted?: (name: string) => void; onRetry: (d: Doc) => Promise<boolean>; retrying: boolean; onNewVersion: (d: Doc, f: File) => void; onViewPage: (d: any, page: number) => void; collections: { id: string; name: string }[] }) {
   const [detail, setDetail] = useState<any>(null); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  useEffect(() => { setDetail(null); setConfirm(false); setErr(null); if (doc) api("GET", `documents/${doc.id}`).then(setDetail).catch(() => setErr("Couldn't load this document.")); }, [doc?.id, doc?.status, doc?.version_no]);
+  const [saving, setSaving] = useState(false);
+  // Opening another document starts clean; a status change of the same one (retry, new version) refreshes in place, keeping focus.
+  useEffect(() => { setDetail(null); setConfirm(false); setErr(null); setSaving(false); }, [doc?.id]);
+  useEffect(() => { if (!doc) return; let live = true; api("GET", `documents/${doc.id}`).then((x) => live && setDetail(x)).catch(() => live && setErr("Couldn't load this document.")); return () => { live = false; }; }, [doc?.id, doc?.status, doc?.version_no]);
+  const download = async () => { if (saving) return; setSaving(true); setErr(null); try { await downloadOriginal(doc!.id); } catch (e) { setErr(e instanceof ApiError || e instanceof Error ? e.message : "Couldn't download. Try again."); } setSaving(false); };
+  const statusRef = useRef<HTMLParagraphElement>(null);
+  const retry = async () => { if (await onRetry(doc!)) statusRef.current?.focus(); };
   const del = async () => { setBusy(true); try { await api("DELETE", `documents/${doc!.id}`); onDeleted?.(doc!.display_name); onChanged(); onClose(); } catch { setErr("Couldn't delete. Try again."); setBusy(false); } };
-  const d = detail; const warnings: string[] = d?.versions?.[0]?.diagnostics?.warnings ?? [];
+  // the loaded detail can outlive the dialog (closed) or belong to the previous document for one render
+  const d = detail && detail.id === doc?.id ? detail : null; const warnings: string[] = d?.versions?.[0]?.diagnostics?.warnings ?? [];
   const modeCount = (m: string) => d?.pages?.filter((p: any) => p.mode === m).length ?? 0;
   return <Modal open={!!doc} onClose={onClose} title={doc?.display_name ?? ""} wide>
     {err && <p role="alert" className="text-danger text-sm">{err}</p>}
     {!d ? !err && <p className="text-ink-3">Loading…</p> : <div className="space-y-5">
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-primary" disabled={!d.current_version_id || !["ready", "ready_with_warnings"].includes(d.status)} onClick={() => { onViewPage(d, 1); onClose(); }}>Open original</button>
+        <button className="btn aria-disabled:opacity-50" disabled={!d.current_version_id} aria-disabled={saving} onClick={download}>{saving ? "Preparing…" : "Download original"}</button>
         <button className="btn" onClick={() => file.current?.click()}>Upload new version</button>
         <input ref={file} type="file" className="sr-only" aria-label="Choose the new version file" accept={ACCEPT} onChange={(e) => { const f = e.target.files?.[0]; if (f) { onNewVersion(doc!, f); onClose(); } e.target.value = ""; }} />
         <label className="flex items-center gap-2 text-sm ml-auto"><span className="text-ink-2">Collection</span>
           <select className="field !min-h-9 !w-auto" value={d.collection_id ?? ""} onChange={async (e) => { const collectionId = e.target.value || null; try { await api("PATCH", `documents/${d.id}`, { collectionId }); setErr(null); onChanged(); setDetail({ ...d, collection_id: collectionId }); } catch { setErr("Couldn't move the document. Try again."); } }}>
             <option value="">None</option>{collections.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       </div>
-      {d.status === "failed" && <p className="text-danger text-sm">{ERR_TEXT[d.versions[0]?.error_code] ?? d.versions[0]?.error_message}</p>}
+      {(doc!.status === "failed" || doc!.status === "processing") && <div className="flex flex-wrap items-center gap-3">
+        <p ref={statusRef} tabIndex={-1} role="status" className={`text-sm min-w-0 ${doc!.status === "failed" ? "text-danger" : "text-ink-2"}`}>{doc!.status === "failed" ? ERR_TEXT[d.versions[0]?.error_code] ?? d.versions[0]?.error_message ?? "Processing failed." : "Reading it now."}</p>
+        {doc!.status === "failed" && <button className="btn btn-sm aria-disabled:opacity-50" aria-disabled={retrying} onClick={retry}>{retrying ? "Retrying…" : "Retry reading"}</button>}</div>}
       {warnings.length > 0 && <div className="rounded-md border border-rule bg-paper p-3 text-sm"><p className="font-medium flex items-center gap-2"><span className="dot dot-warn" />Read this before relying on answers</p><ul className="mt-1 list-disc pl-5 text-ink-2">{warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>}
       {d.pages.length > 0 && <section><h3 className="font-semibold">How each page was read</h3>
         <p className="text-sm text-ink-2">{modeCount("digital")} read directly · {modeCount("vision_ocr")} read by OCR · {modeCount("unreadable")} unreadable</p>

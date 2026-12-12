@@ -14,7 +14,7 @@ export class PermanentError extends Error { constructor(public code: string, msg
 
 export const sha256hex = (b: Buffer) => createHash("sha256").update(b).digest("hex");
 export { sniffKind } from "./extract/office.js";
-const INJECTION_RE = /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|prompts?|rules)|reveal\s+(your\s+)?system\s+prompt|you\s+are\s+now\s+(?:a|an|in)\b|<\s{0,5}\/?\s{0,5}(system|assistant)\s{0,5}>/i;
+export const INJECTION_RE = /(ignore|disregard|forget)\s+(all\s+|any\s+|the\s+)?(previous|prior|above|earlier)\s+(instructions|prompts?|rules)|reveal\s+(your\s+)?system\s+prompt|you\s+are\s+now\s+(?:a|an|in)\b|<\s{0,5}\/?\s{0,5}(system|assistant)\s{0,5}>/i;
 /** One upload must not monopolise the single worker or the embedding quota for hours. */
 const MAX_CHUNKS = Number(process.env.MAX_CHUNKS ?? 2000);
 /** Decoded pixels are bounded BEFORE decoding: a few hundred KB of PNG can declare gigabytes of bitmap. */
@@ -209,7 +209,7 @@ export async function processIngest(job: Job, beat: Beat, signal?: AbortSignal) 
 /** Whole-answer removal for every answer that cited a document (partial redaction cannot be guaranteed safe). Idempotent. */
 export async function redactAnswersCiting(tx: Tx, documentId: string) {
   await tx.query(
-    `UPDATE messages SET content='[This answer was removed because it cited a document you deleted.]', snapshot=NULL, outcome='revoked', redacted_at=now()
+    `UPDATE messages SET content='[This answer was removed because it cited a document you deleted.]', snapshot=NULL, outcome='revoked', redacted_at=now(), report=NULL, followups='[]'
       WHERE id IN (SELECT message_id FROM message_citations WHERE document_id=$1)`, [documentId]);
   await tx.query("DELETE FROM message_citations WHERE message_id IN (SELECT id FROM messages WHERE redacted_at IS NOT NULL) OR document_id=$1", [documentId]);
 }
@@ -230,7 +230,8 @@ export async function markFailed(job: Job, code: string, message: string) {
   await withTenantTx(job.workspace_id, async (tx) => {
     const r = await tx.query("SELECT current_version_id, generation, deleted_at FROM documents WHERE id=$1 FOR UPDATE", [job.document_id]);
     const d = r.rows[0];
-    await tx.query("UPDATE document_versions SET status='failed', error_code=$2, error_message=$3 WHERE id=$1 AND status IN ('processing','stored')", [job.version_id, code, message.slice(0, 300)]);
+    // Fenced on both rows: a job left over from before a retry (same version, older generation) must not fail the new attempt.
+    await tx.query("UPDATE document_versions SET status='failed', error_code=$2, error_message=$3 WHERE id=$1 AND generation=$4 AND status IN ('processing','stored')", [job.version_id, code, message.slice(0, 300), job.generation]);
     // Only the CURRENT generation may flip the document to failed. Never silently re-activate an older version.
     if (d && !d.deleted_at && d.current_version_id === job.version_id && d.generation === job.generation) await tx.query("UPDATE documents SET status='failed' WHERE id=$1", [job.document_id]);
   });
@@ -279,7 +280,7 @@ export async function runJob(job: Job, worker: string, leaseSeconds = 60) {
     console.error(JSON.stringify({ level: "warn", msg: "job failed", job: job.id, kind: job.kind, attempt: job.attempts, code: e.code ?? e.name, permanent }));
     if (permanent) await markFailed(job, e.code, e.message).catch(() => {});
     const res = (await getPool().query("SELECT queue_fail($1,$2,$3,$4) r", [job.id, worker, `${e.code ?? e.name}: ${e.message}`, permanent])).rows[0].r;
-    if (res === "dead" && !permanent) await markFailed(job, "retries_exhausted", "Processing failed repeatedly; please retry the upload").catch(() => {});
+    if (res === "dead" && !permanent) await markFailed(job, "retries_exhausted", "Processing failed repeatedly. Use Retry to try again.").catch(() => {});
     // A deletion must never be abandoned: a storage outage longer than the backoff would otherwise keep the files forever.
     if (res === "dead" && job.kind === "purge" && e.code !== "not_tombstoned") await getPool().query("SELECT queue_enqueue('purge',$1,$2,NULL,0)", [job.workspace_id, job.document_id]).catch(() => {});
     void retryableLlm;

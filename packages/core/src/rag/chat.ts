@@ -7,6 +7,8 @@ import { retrieve, type Scope, type Snapshot } from "./retrieve.js";
 import { analyzeAnswer, citedSentences, normalizeBrackets, pickLines } from "./verify.js";
 import { resolveCalcs } from "./calc.js";
 import { judgeAnswer } from "./judge.js";
+import { buildReport, safeFollowups } from "./report.js";
+import type { VerificationReport } from "@virallens/shared";
 import { AppError } from "../documents.js";
 
 export type Emit = (event: string, data: unknown) => void;
@@ -78,13 +80,17 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   const log = { conv: input.conversationId, mode: snap.mode, chunks: snap.eligibleChunks, evidence: snap.evidence.length, lexical: snap.lexicalHits, ident: snap.identHits, overview: snap.overview, fuzzy: snap.fuzzy, named: snap.nameMatched?.length ?? 0 };
   console.log(JSON.stringify({ level: "info", msg: "retrieval", ...log }));
 
-  const persist = async (outcome: string, text: string, citations: any[] = []) => withTenantTx(p.workspaceId, async (tx) => {
-    const m = await tx.query("INSERT INTO messages(workspace_id,conversation_id,role,content,outcome,snapshot) VALUES ($1,$2,'assistant',$3,$4,$5) RETURNING id", [p.workspaceId, input.conversationId, text, outcome, JSON.stringify(snap.evidence.map((e) => ({ eid: e.eid, chunk_id: e.chunkId, version_id: e.versionId })))]);
-    for (const ct of citations) await tx.query(
-      `INSERT INTO message_citations(workspace_id,message_id,eid,document_id,version_id,chunk_id,page_start,page_end,doc_name,version_no,excerpt,bbox) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
-      [p.workspaceId, m.rows[0].id, ct.eid, ct.documentId, ct.versionId, ct.chunkId, ct.pageStart, ct.pageEnd, ct.docName, ct.versionNo, ct.excerpt, ct.bbox ? JSON.stringify(ct.bbox) : null]);
+  // Answers that are withheld or abstain carry no citations, so their report may only say what happened, never what was drafted.
+  const persist = async (outcome: string, text: string, report: VerificationReport) => withTenantTx(p.workspaceId, async (tx) => {
+    const m = await tx.query("INSERT INTO messages(workspace_id,conversation_id,role,content,outcome,snapshot,report) VALUES ($1,$2,'assistant',$3,$4,$5,$6) RETURNING id", [p.workspaceId, input.conversationId, text, outcome, JSON.stringify(snap.evidence.map((e) => ({ eid: e.eid, chunk_id: e.chunkId, version_id: e.versionId }))), JSON.stringify(report)]);
     await tx.query("INSERT INTO usage_events(workspace_id,kind,units,meta) VALUES ($1,'chat',1,$2)", [p.workspaceId, JSON.stringify({ model: llmModel(), evidence: snap.evidence.length })]);
     return m.rows[0].id as string;
+  });
+  let calc: ReturnType<typeof resolveCalcs> = { raw: "", derived: [], calcs: [], rejected: 0, removed: [] };
+  let checkedByModel = false;
+  const reportFor = (keptText: string, removed: (string | { reason: string })[]) => buildReport({
+    documentsSearched: snap.versions.length, passagesConsidered: snap.evidence.length, checkedByModel, keptText,
+    removedReasons: removed.map((r) => (typeof r === "string" ? r : r.reason)), calcs: calc.calcs, derived: calc.derived,
   });
   const coverageNote = (snap.versions.some((v) => v.unreadablePages > 0)
     ? " Note: some pages in your documents could not be read, so this does not rule out that the answer appears there." : "")
@@ -92,8 +98,9 @@ export async function runChat(p: Principal, input: { conversationId: string; que
 
   if (!snap.evidence.length) {   // nothing retrievable at all; otherwise the model decides, and abstains when the evidence doesn't answer
     const text = (snap.versions.length ? "I couldn't find anything relevant to that in your documents." : "You don't have any ready documents in this scope yet.") + coverageNote;
-    const id = await persist("insufficient", text);
-    emit("abstained", { messageId: id, text, reason: snap.versions.length ? "no_relevant_evidence" : "no_documents" });
+    const report = reportFor("", []);
+    const id = await persist("insufficient", text, report);
+    emit("abstained", { messageId: id, text, reason: snap.versions.length ? "no_relevant_evidence" : "no_documents", report });
     return emit("done", {});
   }
   emit("status", { phase: "evaluating", evidence: snap.evidence.length, documents: new Set(snap.evidence.map((e) => e.documentId)).size });
@@ -118,7 +125,7 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     if (signal.aborted) return;
     emit("status", { phase: "verifying" });
     const sim = await semanticSupport(p.workspaceId, raw, snap).catch(() => undefined);
-    const calc = resolveCalcs(raw, evidenceView);
+    calc = resolveCalcs(raw, evidenceView);
     verdict = analyzeAnswer(calc.raw, evidenceView, sim, calc.derived, standalone);
     // a sentence removed for a calculation that could not be verified is as much a removal as any other: say so, never stay "supported"
     if (verdict.ok && calc.removed.length && verdict.outcome !== "insufficient") verdict = { ...verdict, outcome: verdict.outcome === "supported" ? "partial" : verdict.outcome, dropped: [...verdict.dropped, ...calc.removed.map((text) => ({ text, reason: "calculation_not_verified" }))] };
@@ -129,28 +136,36 @@ export async function runChat(p: Principal, input: { conversationId: string; que
   if (signal.aborted) return;
   if (!verdict.ok) {
     const text = "I couldn't produce an answer whose claims are all backed by your documents, so I'm withholding it." + coverageNote;
-    const id = await persist("revoked", text);
-    emit("revoked", { messageId: id, reason: verdict.reason, text });
+    const report = reportFor("", [verdict.reason]);
+    const id = await persist("revoked", text, report);
+    emit("revoked", { messageId: id, reason: verdict.reason, text, report });
     return emit("done", {});
   }
   if (verdict.outcome === "insufficient") {
     const text = verdict.text + coverageNote;
-    const id = await persist("insufficient", text);
-    emit("abstained", { messageId: id, text, reason: "insufficient_evidence" });
+    const report = reportFor("", verdict.dropped);
+    const id = await persist("insufficient", text, report);
+    emit("abstained", { messageId: id, text, reason: "insufficient_evidence", report });
     return emit("done", {});
   }
   // Second check: does each cited passage actually support its sentence, and does the answer address the question?
   let note = "";
+  let suggested: string[] = []; const judgedDocs = new Set<string>();
   if (c.ANSWER_JUDGE && c.LLM_PROVIDER !== "mock") {
     const lines = verdict.text.split("\n"), idx: number[] = [], items: { claim: string; evidence: string }[] = [];
     lines.forEach((l, i) => { const ids = [...l.matchAll(/\[(E\d+)\]/g)].map((m) => m[1]!); if (ids.length) { idx.push(i); items.push({ claim: l.replace(/\s*\[E\d+\]/g, ""), evidence: ids.map((id) => snap.evidence.find((e) => e.eid === id)?.content ?? "").join("\n") }); } });
-    const j = await judgeAnswer(standalone, items, signal);
+    for (const i of idx) for (const m of lines[i]!.matchAll(/\[(E\d+)\]/g)) { const e = snap.evidence.find((x) => x.eid === m[1]); if (e) judgedDocs.add(e.documentId); }
+    const used = new Set(items.flatMap((x) => x.evidence.split("\n")));
+    const more = snap.evidence.filter((e) => judgedDocs.has(e.documentId)).flatMap((e) => e.content.split("\n")).filter((l) => !used.has(l)).join("\n");
+    const j = await judgeAnswer(standalone, items, signal, more);
+    checkedByModel = j.checked; suggested = j.followups ?? [];
     const bad = new Set(idx.filter((_, k) => !j.supported[k]));
     console.log(JSON.stringify({ level: "info", msg: "judge", checked: j.checked, claims: items.length, unsupported: bad.size, answers: j.answers }));
     if (bad.size && bad.size === items.length) {
       const text = "I drafted an answer, but the sources it pointed to do not actually support it, so I'm withholding it." + coverageNote;
-      const id = await persist("revoked", text);
-      emit("revoked", { messageId: id, reason: "not_entailed", text });
+      const report = reportFor("", [...verdict.dropped, ...[...bad].map(() => "not_entailed")]);
+      const id = await persist("revoked", text, report);
+      emit("revoked", { messageId: id, reason: "not_entailed", text, report });
       return emit("done", {});
     }
     if (bad.size) {
@@ -173,6 +188,11 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     const bbox = e.kind === "text" && rects.length === lines.length && idx.length ? idx.map((i) => rects[i]) : e.bbox;
     return { ...e, bbox, highlight: idx.map((i) => lines[i]!) };
   });
+  const report = reportFor(verdict.text, verdict.dropped);
+  // Follow-ups were written from everything the judge read. If any of that came from a document this answer does not end up citing,
+  // deleting that document would not redact them, so none are offered.
+  const citedDocs = new Set(cited.map((e) => e.documentId));
+  const followups = [...judgedDocs].every((d) => citedDocs.has(d)) ? safeFollowups(suggested, standalone, snap.evidence.filter((e) => citedDocs.has(e.documentId)).map((e) => e.content), verdict.claims.map((k) => k.sentence)) : [];
   const result = await withTenantTx(p.workspaceId, async (tx) => {
     const docIds = [...new Set(cited.map((e) => e.documentId))].sort();
     const live = (await tx.query(
@@ -183,8 +203,8 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     const chunks = (await tx.query("SELECT id FROM document_chunks WHERE id = ANY($1::uuid[])", [cited.map((e) => e.chunkId)])).rows;
     if (chunks.length !== cited.length) return null;
     const text = verdict.text + (verdict.dropped.length ? `\n\n_${verdict.dropped.length} statement(s) were removed because they could not be verified against your documents._` : "") + note + coverageNote;
-    const m = await tx.query("INSERT INTO messages(workspace_id,conversation_id,role,content,outcome,snapshot) VALUES ($1,$2,'assistant',$3,$4,$5) RETURNING id",
-      [p.workspaceId, input.conversationId, text, verdict.outcome, JSON.stringify(snap.evidence.map((e) => ({ eid: e.eid, chunk_id: e.chunkId, version_id: e.versionId })))]);
+    const m = await tx.query("INSERT INTO messages(workspace_id,conversation_id,role,content,outcome,snapshot,report,followups) VALUES ($1,$2,'assistant',$3,$4,$5,$6,$7) RETURNING id",
+      [p.workspaceId, input.conversationId, text, verdict.outcome, JSON.stringify(snap.evidence.map((e) => ({ eid: e.eid, chunk_id: e.chunkId, version_id: e.versionId }))), JSON.stringify(report), JSON.stringify(followups)]);
     for (const e of cited) await tx.query(
       `INSERT INTO message_citations(workspace_id,message_id,eid,document_id,version_id,chunk_id,page_start,page_end,doc_name,version_no,excerpt,bbox,highlight) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
       [p.workspaceId, m.rows[0].id, e.eid, e.documentId, e.versionId, e.chunkId, e.pageStart, e.pageEnd, e.docName, e.versionNo, e.content.slice(0, 1500), e.bbox ? JSON.stringify(e.bbox) : null, e.highlight]);
@@ -192,12 +212,14 @@ export async function runChat(p: Principal, input: { conversationId: string; que
     return { id: m.rows[0].id as string, text };
   });
   if (!result) {
-    const id = await persist("revoked", "A source changed or was deleted while I was answering, so I withheld the answer. Please ask again.");
-    emit("revoked", { messageId: id, reason: "source_changed", text: "A source changed or was deleted while I was answering, so I withheld the answer. Please ask again." });
+    const text = "A source changed or was deleted while I was answering, so I withheld the answer. Please ask again.";
+    const withheld = reportFor("", [...verdict.dropped, "source_changed"]);
+    const id = await persist("revoked", text, withheld);
+    emit("revoked", { messageId: id, reason: "source_changed", text, report: withheld });
     return emit("done", {});
   }
   emit("citations_verified", {
-    messageId: result.id, outcome: verdict.outcome, text: result.text, droppedCount: verdict.dropped.length,
+    messageId: result.id, outcome: verdict.outcome, text: result.text, droppedCount: verdict.dropped.length, report, followups,
     citations: cited.map((e) => ({ eid: e.eid, documentId: e.documentId, versionId: e.versionId, docName: e.docName, versionNo: e.versionNo, pageStart: e.pageStart, pageEnd: e.pageEnd, section: e.section, kind: e.kind, excerpt: e.content.slice(0, 1500), bbox: e.bbox, highlight: e.highlight })),
   });
   emit("done", {});

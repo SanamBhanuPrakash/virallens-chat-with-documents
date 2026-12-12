@@ -86,7 +86,8 @@ export function Evidence({ f, onClose, onOpenDoc, onPick }: { f: Focus | null; o
     return () => { live = false; };
   }, [f?.documentId, f?.versionId]);
   useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (!f || (e.target as HTMLElement)?.closest("input,textarea,select,dialog")) return; if (e.key === "ArrowRight" || e.key === "]") setPage((p) => Math.min(count, p + 1)); if (e.key === "ArrowLeft" || e.key === "[") setPage((p) => Math.max(1, p - 1)); };
+    // defaultPrevented: the arrow already moved a tab, so it must not also turn the page
+    const h = (e: KeyboardEvent) => { if (e.defaultPrevented || !f || (e.target as HTMLElement)?.closest("input,textarea,select,dialog")) return; if (e.key === "ArrowRight" || e.key === "]") setPage((p) => Math.min(count, p + 1)); if (e.key === "ArrowLeft" || e.key === "[") setPage((p) => Math.max(1, p - 1)); };
     window.addEventListener("keydown", h); return () => window.removeEventListener("keydown", h);
   }, [f, count]);
   const reveal = (el: HTMLElement | null) => { const sc = scroller.current; if (!sc || !el) return; const hlEl = el.querySelector<HTMLElement>("div.absolute"); if (hlEl) sc.scrollTo({ top: Math.max(0, hlEl.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - 120), behavior: "smooth" }); };

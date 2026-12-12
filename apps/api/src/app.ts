@@ -3,7 +3,7 @@ import cors from "cors";
 import { timingSafeEqual, randomUUID } from "node:crypto";
 import { z, ZodError } from "zod";
 import * as core from "@virallens/core";
-import { SESSION_COOKIE, ChangePasswordBody, TotpCodeBody, TotpDisableBody, DeleteAccountBody, SignupBody, LoginBody, UploadIntentBody, CreateConversationBody, ChatBody, FeedbackBody, CollectionBody, PatchDocumentBody } from "@virallens/shared";
+import { SESSION_COOKIE, ChangePasswordBody, TotpCodeBody, TotpDisableBody, DeleteAccountBody, SignupBody, LoginBody, UploadIntentBody, CreateConversationBody, ChatBody, FeedbackBody, CollectionBody, PatchDocumentBody, RenameConversationBody } from "@virallens/shared";
 
 const { config, withTenantTx, AppError } = core;
 const c = config();
@@ -128,6 +128,7 @@ app.delete("/v1/auth/sessions/:id", auth, wrap(async (req, res) => { await core.
 app.get("/v1/documents", auth, wrap(async (req, res) => res.json({ documents: await core.listDocuments(P(req)) })));
 app.post("/v1/documents/upload-intent", auth, wrap(async (req, res) => res.json(await core.createUploadIntent(P(req), UploadIntentBody.parse(req.body)))));
 app.post("/v1/documents/:id/versions/:vid/finalize", auth, wrap(async (req, res) => res.json(await core.finalizeVersion(P(req), idParam(req.params.id), idParam(req.params.vid)))));
+app.post("/v1/documents/:id/retry", auth, wrap(async (req, res) => res.json(await core.retryDocument(P(req), idParam(req.params.id)))));
 app.get("/v1/documents/:id", auth, wrap(async (req, res) => res.json(await core.getDocument(P(req), idParam(req.params.id)))));
 app.get("/v1/documents/:id/source-url", auth, wrap(async (req, res) => res.json(await core.sourceUrl(P(req), idParam(req.params.id), req.query.versionId ? idParam(req.query.versionId) : undefined))));
 app.get("/v1/documents/:id/versions/:vid/pages/:n", auth, wrap(async (req, res) => {
@@ -178,14 +179,16 @@ app.get("/v1/conversations/:id", auth, wrap(async (req, res) => {
   res.json(await withTenantTx(P(req).workspaceId, async (tx) => {
     const conv = (await tx.query("SELECT id,title,scope FROM conversations WHERE id=$1", [id])).rows[0];
     if (!conv) throw new AppError(404, "not_found", "Conversation not found.");
-    const messages = (await tx.query("SELECT id,role,content,outcome,created_at, redacted_at IS NOT NULL AS redacted FROM messages WHERE conversation_id=$1 ORDER BY created_at, role DESC", [id])).rows;
+    const messages = (await tx.query("SELECT id,role,content,outcome,created_at, redacted_at IS NOT NULL AS redacted, report, followups FROM messages WHERE conversation_id=$1 ORDER BY created_at, role DESC", [id])).rows;
     const cites = (await tx.query(
       `SELECT mc.message_id, mc.eid, mc.document_id, mc.version_id, mc.doc_name, mc.version_no, mc.page_start, mc.page_end, mc.excerpt, mc.bbox, mc.highlight,
               (d.current_version_id = mc.version_id) AS is_current
          FROM message_citations mc JOIN documents d ON d.id=mc.document_id WHERE mc.message_id = ANY($1::uuid[])`, [messages.map((m) => m.id)])).rows;
-    return { conversation: conv, messages: messages.map((m) => ({ ...m, citations: cites.filter((x) => x.message_id === m.id) })) };
+    return { conversation: conv, messages: messages.map(({ report, followups, ...m }) => ({ ...m, ...(m.role === "assistant" ? { report, followups } : {}), citations: cites.filter((x) => x.message_id === m.id) })) };
   }));
 }));
+app.patch("/v1/conversations/:id", auth, wrap(async (req, res) => { const b = RenameConversationBody.parse(req.body); res.json(await core.renameConversation(P(req), idParam(req.params.id), b.title)); }));
+app.get("/v1/conversations/:id/export", auth, wrap(async (req, res) => res.json(await core.exportConversation(P(req), idParam(req.params.id)))));
 app.delete("/v1/conversations/:id", auth, wrap(async (req, res) => { await withTenantTx(P(req).workspaceId, (tx) => tx.query("DELETE FROM conversations WHERE id=$1", [idParam(req.params.id)])); res.json({ ok: true }); }));
 app.post("/v1/conversations/:id/ticket", auth, wrap(async (req, res) => {
   const id = idParam(req.params.id);

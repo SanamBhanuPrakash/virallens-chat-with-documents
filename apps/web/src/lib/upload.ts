@@ -6,7 +6,8 @@ export async function sha256Hex(file: File): Promise<string> {
 /** File types both pickers offer (the server is the authority: it sniffs the bytes). */
 export const ACCEPT = ".pdf,.docx,.pptx,.xlsx,.csv,.tsv,.txt,.md,.markdown,.html,.htm,.png,.jpg,.jpeg,.webp,.gif,.bmp,.json,.xml,.yaml,.yml,.py,.js,.ts,.tsx,.jsx,.java,.c,.cpp,.cs,.go,.rs,.rb,.php,.sql,.sh,.css,.log";
 export type Collision = { documentId: string; name: string; versionNo: number; generation: number; status: string };
-export type IntentResult = { conflict: Collision[]; name: string } | { documentId: string; versionId: string; versionNo: number; upload: { url: string; headers: Record<string, string> } };
+export type Duplicate = { documentId: string; name: string };
+export type IntentResult = { duplicate: Duplicate } | { conflict: Collision[]; name: string } | { documentId: string; versionId: string; versionNo: number; upload: { url: string; headers: Record<string, string> } };
 export const requestIntent = (file: File, sha256: string, extra: Record<string, unknown> = {}) =>
   api<IntentResult>("POST", "documents/upload-intent", { filename: file.name, size: file.size, sha256, mode: "auto", ...extra });
 /** Direct browser → object storage PUT with truthful byte progress. File bytes never touch Vercel. */

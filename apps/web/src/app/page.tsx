@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
 import { api, ApiError } from "@/lib/api";
@@ -7,6 +7,7 @@ import { useTheme } from "@/lib/theme";
 import { HeroSheet, Wordmark } from "@/components/art";
 import { PasswordField } from "@/components/PasswordField";
 import { tabKeys } from "@/lib/tabKeys";
+import { OfflineBanner, useOnline } from "@/components/Offline";
 
 const EASE = [0.32, 0.72, 0, 1] as const;
 const STEPS = [
@@ -34,6 +35,12 @@ export default function Home() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState("");
   const [err, setErr] = useState<string | null>(null); const [busy, setBusy] = useState(false);
   const [code, setCode] = useState(""); const [need2fa, setNeed2fa] = useState(false);
+  const online = useOnline(); const [ended, setEnded] = useState(false); const emailField = useRef<HTMLInputElement>(null);
+  // sent here because the session died: say so, on the Sign in tab, ready to type
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("session") !== "ended") return;
+    setEnded(true); setMode("login"); window.history.replaceState(null, "", "/"); setTimeout(() => emailField.current?.focus(), 0);
+  }, []);
   const switchMode = (m: "login" | "signup") => { setMode(m); setErr(null); setNeed2fa(false); setCode(""); };
   useEffect(() => { api("GET", "auth/me").then(() => router.replace("/app")).catch(() => {}); }, [router]);
   async function submit(e: React.FormEvent) {
@@ -45,10 +52,11 @@ export default function Home() {
   const line = (i: number) => ({ initial: { opacity: 0, y: 40, filter: "blur(8px)" }, animate: { opacity: 1, y: 0, filter: "blur(0px)" }, transition: reduce ? { duration: 0 } : { duration: 0.9, ease: EASE, delay: 0.1 + i * 0.12 } } as const);
   return (
     <div className="min-h-dvh relative overflow-x-clip">
+      <OfflineBanner online={online}>You’re offline. Signing in needs a connection.</OfflineBanner>
       <header className="relative z-10 mx-auto max-w-[1320px] px-5 sm:px-10 pt-5 flex items-center justify-between">
         <Wordmark live />
         <div className="flex items-center gap-1">
-          <button className="btn btn-ghost btn-sm" onClick={cycle} aria-label={`Theme: ${theme}. Switch theme`}>{theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto theme"}</button>
+          <button className="btn btn-ghost btn-sm" onClick={cycle} aria-label={`${theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto theme"}. Switch theme`}>{theme === "dark" ? "Lamplight" : theme === "light" ? "Daylight" : "Auto theme"}</button>
           <button className="btn btn-sm" onClick={() => { switchMode(mode === "login" ? "signup" : "login"); document.getElementById("auth")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}>{mode === "login" ? "Create account" : "Sign in"}</button>
         </div>
       </header>
@@ -66,13 +74,14 @@ export default function Home() {
             <motion.form id="auth" onSubmit={submit} className="mt-8 max-w-[440px]" aria-label={mode === "signup" ? "Create account" : "Sign in"} {...line(3)}>
               <div className="rounded-[22px] p-1.5 bg-ink/[0.045] ring-1 ring-ink/10">
                 <div className="rounded-[17px] bg-surface p-5 ring-1 ring-ink/5">
+                  {ended && <p id="session-ended" role="status" className="mb-4 flex items-start gap-2 rounded-xl border border-rule bg-paper px-3 py-2.5 text-sm font-medium"><span className="dot dot-warn mt-1.5" aria-hidden />Your session ended, please sign in again.</p>}
                   <div role="tablist" aria-label="Sign in or create an account" className="grid grid-cols-2 gap-1 rounded-full bg-sunk p-1">
                     {(["login", "signup"] as const).map((m) => <button key={m} type="button" role="tab" aria-selected={mode === m} tabIndex={mode === m ? 0 : -1} onClick={() => switchMode(m)} onKeyDown={tabKeys}
                       className={`rounded-full py-2 text-sm font-semibold transition-colors duration-300 ${mode === m ? "bg-ink text-paper shadow-sm" : "text-ink-2 hover:text-ink"}`}>{m === "login" ? "Sign in" : "Sign up"}</button>)}
                   </div>
                   <h2 className="mt-4 text-lg font-bold">{mode === "signup" ? "Create your private workspace" : "Welcome back"}</h2>
                   <div className="mt-3 grid gap-3">
-                    <label className="block"><span className="text-[13px] font-medium">Email</span><input className="field mt-1" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+                    <label className="block"><span className="text-[13px] font-medium">Email</span><input ref={emailField} aria-describedby={ended ? "session-ended" : undefined} className="field mt-1" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
                     <PasswordField value={password} onChange={setPassword} mode={mode} />
                   </div>
                   {mode === "login" && need2fa && <label className="block mt-3"><span className="text-[13px] font-medium">Authenticator code</span><input className="field mt-1 tabular-nums tracking-widest" inputMode="text" autoComplete="one-time-code" autoFocus required maxLength={12} placeholder="6 digits, or a recovery code" value={code} onChange={(e) => setCode(e.target.value)} /></label>}

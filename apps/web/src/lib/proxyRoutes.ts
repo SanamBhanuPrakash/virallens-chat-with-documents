@@ -4,8 +4,9 @@ const ROUTES: [RegExp, string[]][] = [
   [/^documents$/, ["GET"]], [/^documents\/bulk-(delete|collection)$/, ["POST"]],
   [/^account\/security$/, ["GET"]], [/^account\/(password|sessions\/revoke-others|2fa\/(begin|confirm|disable)|delete)$/, ["POST"]], [/^account\/(activity|export)$/, ["GET"]], [/^documents\/upload-intent$/, ["POST"]], [new RegExp(`^documents/${UUID}/versions/${UUID}/finalize$`), ["POST"]],
   [new RegExp(`^documents/${UUID}$`), ["GET", "PATCH", "DELETE"]], [new RegExp(`^documents/${UUID}/source-url$`), ["GET"]], [new RegExp(`^documents/${UUID}/versions/${UUID}/pages/\\d{1,5}$`), ["GET"]],
+  [new RegExp(`^documents/${UUID}/retry$`), ["POST"]], [new RegExp(`^conversations/${UUID}/export$`), ["GET"]],
   [/^search$/, ["GET"]], [/^collections$/, ["GET", "POST"]], [new RegExp(`^collections/${UUID}$`), ["DELETE"]],
-  [/^conversations$/, ["GET", "POST"]], [new RegExp(`^conversations/${UUID}$`), ["GET", "DELETE"]], [new RegExp(`^conversations/${UUID}/ticket$`), ["POST"]],
+  [/^conversations$/, ["GET", "POST"]], [new RegExp(`^conversations/${UUID}$`), ["GET", "PATCH", "DELETE"]], [new RegExp(`^conversations/${UUID}/ticket$`), ["POST"]],
   [new RegExp(`^messages/${UUID}/feedback$`), ["POST"]], [/^usage$/, ["GET"]],
 ];
 

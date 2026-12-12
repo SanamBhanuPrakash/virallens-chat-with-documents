@@ -1,7 +1,7 @@
 import { randomBytes, createHash } from "node:crypto";
 import { encryptionEnabled, newDek, wrapDek, unwrapDek, sealObject, openObject, readMaybeSealed } from "./crypto.js";
 import { config } from "./config.js";
-import { getPool, withTenantTx } from "./db/index.js";
+import { getPool, withTenantTx, type Tx } from "./db/index.js";
 import { rateHit, type Principal } from "./auth.js";
 import * as store from "./storage.js";
 import { sha256hex, sniffKind, redactAnswersCiting } from "./ingest.js";
@@ -31,6 +31,14 @@ export async function createUploadIntent(p: Principal, input: IntentInput) {
   const key = nameKey(filename);
   const res = await withTenantTx(p.workspaceId, async (tx) => {
     await tx.query("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", [`${p.workspaceId}:${key}`]);
+    // The exact same bytes are already a current document: say so instead of storing and indexing them twice. Only 'auto' asks this;
+    // 'new' and 'replace' are explicit choices.
+    if (input.mode === "auto") {
+      const same = (await tx.query(
+        `SELECT d.id, d.display_name FROM documents d JOIN document_versions v ON v.id=d.current_version_id
+          WHERE d.deleted_at IS NULL AND v.sha256=$1 ORDER BY d.created_at LIMIT 1`, [input.sha256])).rows[0];
+      if (same) return { duplicate: { documentId: same.id as string, name: same.display_name as string } };
+    }
     // An upload that was started and abandoned (or refused) stops counting once its window closes: the user cannot see or delete it.
     const lim = await tx.query("SELECT (SELECT count(*) FROM documents d WHERE deleted_at IS NULL AND (current_version_id IS NOT NULL OR EXISTS (SELECT 1 FROM document_versions v WHERE v.document_id=d.id AND v.status='uploading' AND v.intent_expires_at > now()))) docs, (SELECT coalesce(sum(size_bytes),0) FROM document_versions WHERE status IN ('stored','processing','ready','ready_with_warnings','superseded')) bytes");
     const ws = (await getPool().query("SELECT max_docs, max_storage_bytes FROM workspaces WHERE id=$1", [p.workspaceId])).rows[0];
@@ -63,6 +71,7 @@ export async function createUploadIntent(p: Principal, input: IntentInput) {
       [versionId, p.workspaceId, docId, versionNo, staging, filename, mimeForKind(kindFromExt(ext), ext), input.size, input.sha256, String(ttl), input.mode !== "auto"]);
     return { docId, versionId, versionNo, staging, ttl, mime: mimeForKind(kindFromExt(ext), ext) };
   });
+  if ("duplicate" in res) return { duplicate: res.duplicate };
   if ("conflict" in res) return { conflict: res.conflict, name: filename };
   const signed = await store.presignPut(res.staging, input.size, res.mime, input.sha256, res.ttl);
   return { documentId: res.docId, versionId: res.versionId, versionNo: res.versionNo, upload: { method: "PUT" as const, url: signed.url, headers: signed.headers, expiresInSeconds: res.ttl } };
@@ -137,6 +146,32 @@ async function rejectVersion(p: Principal, v: any, code: string, msg: string) {
     if (d && !d.current_version_id) await tx.query("DELETE FROM documents WHERE id=$1", [v.document_id]); // shell never had content
   });
   store.purgeKey(v.staging_key).catch(() => {});
+}
+
+const RETRIES_PER_MINUTE = 5;
+/** Re-run processing for a current version that failed. The bytes are already frozen server-side, so nothing is uploaded again.
+ *  The generation is bumped, so anything still running from the failed attempt is stale and cannot publish or fail the new one. */
+export async function retryDocument(p: Principal, documentId: string): Promise<{ status: "queued" }> {
+  if ((await rateHit(`retry:${p.userId}`, 60)) > RETRIES_PER_MINUTE) throw new AppError(429, "rate_limited", "Too many retries. Wait a minute and try again.");
+  const failedDocument = async (tx: Tx) => {
+    // Two statements on purpose: after waiting for the row lock the second one reads what a concurrent retry committed.
+    const d = (await tx.query("SELECT generation, current_version_id FROM documents WHERE id=$1 AND deleted_at IS NULL FOR UPDATE", [documentId])).rows[0];
+    if (!d) throw new AppError(404, "not_found", "Document not found.");
+    const v = (await tx.query("SELECT status, object_key FROM document_versions WHERE id=$1 FOR UPDATE", [d.current_version_id])).rows[0];
+    if (v?.status !== "failed" || !v.object_key) throw new AppError(409, "not_failed", "Only a document whose processing failed can be retried.");
+    return { versionId: d.current_version_id as string, generation: Number(d.generation) };
+  };
+  await withTenantTx(p.workspaceId, failedDocument);   // refuse before charging the daily allowance
+  // Reprocessing spends the same parsing, OCR and embedding budget as a new upload, so it counts as one.
+  if ((await rateHit(`upload:${p.userId}`, 86400)) > config().DAILY_UPLOAD_LIMIT) throw new AppError(429, "daily_upload_limit", "Daily upload limit reached.");
+  return withTenantTx(p.workspaceId, async (tx) => {
+    const { versionId, generation } = await failedDocument(tx);
+    const next = generation + 1;
+    await tx.query("UPDATE document_versions SET status='stored', generation=$2, error_code=NULL, error_message=NULL, diagnostics = diagnostics - 'progress' WHERE id=$1", [versionId, next]);
+    await tx.query("UPDATE documents SET generation=$2, status='processing' WHERE id=$1", [documentId, next]);
+    await tx.query("SELECT queue_enqueue('ingest',$1,$2,$3,$4)", [p.workspaceId, documentId, versionId, next]);
+    return { status: "queued" as const };
+  });
 }
 
 export async function listDocuments(p: Principal) {
