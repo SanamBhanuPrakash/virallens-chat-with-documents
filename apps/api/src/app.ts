@@ -3,7 +3,7 @@ import cors from "cors";
 import { timingSafeEqual, randomUUID } from "node:crypto";
 import { z, ZodError } from "zod";
 import * as core from "@virallens/core";
-import { SESSION_COOKIE, ChangePasswordBody, TotpCodeBody, TotpDisableBody, DeleteAccountBody, SignupBody, LoginBody, UploadIntentBody, CreateConversationBody, ChatBody, FeedbackBody, CollectionBody, PatchDocumentBody, RenameConversationBody, SummaryBody } from "@virallens/shared";
+import { SESSION_COOKIE, ChangePasswordBody, TotpCodeBody, TotpDisableBody, DeleteAccountBody, SignupBody, LoginBody, ForgotPasswordBody, ResetPasswordBody, UploadIntentBody, CreateConversationBody, ChatBody, FeedbackBody, CollectionBody, PatchDocumentBody, RenameConversationBody, SummaryBody } from "@virallens/shared";
 
 const { config, withTenantTx, AppError } = core;
 const c = config();
@@ -23,7 +23,8 @@ app.get("/healthz", (_q, r) => void r.json({ ok: true }));
 app.get("/readyz", wrap(async (_q, r) => {
   const rows = await core.getPool().query("SELECT version FROM schema_migrations ORDER BY version DESC LIMIT 1");
   const caps = await core.dbCaps();
-  r.json({ ok: true, schema: rows.rows[0]?.version, pgvector: caps.pgvector, queue: (await core.getPool().query("SELECT * FROM queue_depth()")).rows });
+  const schema = rows.rows[0]?.version?.match(/^\d+/)?.[0] ?? rows.rows[0]?.version;
+  r.json({ ok: true, schema, pgvector: caps.pgvector, queue: (await core.getPool().query("SELECT * FROM queue_depth()")).rows });
 }));
 
 // ───────── Direct SSE (browser → Render). Authenticated ONLY by a one-time ticket in the Authorization header. ─────────
@@ -133,6 +134,22 @@ app.post("/v1/auth/login", wrap(async (req, res) => {
   if ("second" in r) { if (r.second === "needs_2fa") return void res.status(401).json({ error: { code: "needs_2fa", message: "Enter the 6-digit code from your authenticator app." } }); throw new AppError(401, "bad_2fa", "That code is not right or was already used."); }
   res.setHeader("Set-Cookie", COOKIE(r.token, 14 * 86400));
   res.json({ user: { email: r.principal.email } });
+}));
+app.post("/v1/auth/password/forgot", wrap(async (req, res) => {
+  const body = ForgotPasswordBody.parse(req.body);
+  const [emailHits, ipHits] = await Promise.all([
+    core.rateHit(`pwforgot:email:${body.email}`, 3600),
+    core.rateHit(`pwforgot:ip:${getIp(req)}`, 3600),
+  ]);
+  if (emailHits > 3 || ipHits > 10) throw new AppError(429, "rate_limited", "Too many reset requests. Try again later.");
+  const deliver = await core.preparePasswordReset(body.email);
+  res.json({ ok: true, message: "If an account exists, we've sent a link." });
+  if (deliver) void deliver().catch((e) => console.error(JSON.stringify({ level: "error", rid: req.rid, msg: "password reset email failed", code: String((e as any)?.code ?? (e as any)?.name ?? "error").slice(0, 64) })));
+}));
+app.post("/v1/auth/password/reset", wrap(async (req, res) => {
+  const body = ResetPasswordBody.parse(req.body);
+  if ((await core.rateHit(`pwreset:ip:${getIp(req)}`, 900)) > 10) throw new AppError(429, "rate_limited", "Too many attempts. Try again later.");
+  res.json(await core.resetPassword(body.token, body.password));
 }));
 app.post("/v1/auth/logout", auth, wrap(async (req, res) => { await core.revokeSession(P(req).sessionId, P(req).userId); res.setHeader("Set-Cookie", COOKIE("", 0)); res.json({ ok: true }); }));
 // Account security: 2FA, password, sessions, activity, export, erasure

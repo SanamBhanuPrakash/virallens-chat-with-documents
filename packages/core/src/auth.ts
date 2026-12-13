@@ -122,6 +122,7 @@ export async function redeemTicket(token: string, origin: string, conversationId
 export async function purgeExpiredTickets() {
   await getPool().query("DELETE FROM stream_tickets WHERE expires_at < now() - interval '1 hour'");
   await getPool().query("DELETE FROM file_tickets WHERE expires_at < now() - interval '1 hour'");
+  await getPool().query("DELETE FROM password_resets WHERE expires_at < now() - interval '1 day' OR used_at < now() - interval '1 day'");
 }
 
 // ───────── Rate limiting (atomic, shared across instances) ─────────

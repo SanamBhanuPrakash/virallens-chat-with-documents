@@ -1,6 +1,8 @@
 import { thumbCache } from "./thumbs.js";
 import { getPool, withTenantTx, withControlTx } from "./db/index.js";
-import { hashPassword, verifyPassword, rateHit, type Principal } from "./auth.js";
+import { hashPassword, verifyPassword, rateHit, sha256, type Principal } from "./auth.js";
+import { config } from "./config.js";
+import { emailEnabled, sendMail } from "./email.js";
 import { AppError } from "./documents.js";
 import { encryptionEnabled, openSecret, sealSecret, verifyTotp, otpauthUrl, b32encode, newRecoveryCodes, hashRecovery } from "./crypto.js";
 import { randomBytes } from "node:crypto";
@@ -22,10 +24,66 @@ export async function changePassword(p: Principal, current: string, next: string
   const hash = await hashPassword(next);
   await withControlTx(async (tx) => {
     await tx.query("UPDATE users SET password_hash=$2, password_changed_at=now() WHERE id=$1", [p.userId, hash]);
+    await tx.query("UPDATE password_resets SET used_at=now() WHERE user_id=$1 AND used_at IS NULL", [p.userId]);
     await tx.query("UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND id<>$2 AND revoked_at IS NULL", [p.userId, p.sessionId]);   // every other device is signed out
   });
   await recordActivity(p.workspaceId, "auth.password_changed");
   return { ok: true };
+}
+
+const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+// ───────── Password reset (forgot password) ─────────
+/** Creates a single-use 30-minute reset token if the account exists and returns a delivery callback so HTTP handlers can send after responding. */
+export async function preparePasswordReset(rawEmail: string): Promise<(() => Promise<void>) | null> {
+  if (!emailEnabled()) throw new AppError(501, "not_configured", "Password reset by email is not available on this server.");
+  const e = rawEmail.trim().toLowerCase();
+  const token = randomBytes(32).toString("base64url");
+  const hash = sha256(token);
+  const exists = await withControlTx(async (tx) => {
+    const u = (await tx.query("SELECT id FROM users WHERE email=$1 FOR UPDATE", [e])).rows[0];
+    if (!u) return false;
+    await tx.query("UPDATE password_resets SET used_at=now() WHERE user_id=$1 AND used_at IS NULL", [u.id]);
+    await tx.query("INSERT INTO password_resets(user_id, token_hash, expires_at) VALUES ($1,$2, now() + interval '30 minutes')", [u.id, hash]);
+    return true;
+  });
+  if (!exists) return null;
+  const base = config().WEB_ORIGIN.replace(/\/$/, "");
+  const link = `${base}/reset#token=${token}`;
+  const safeLink = escapeHtml(link);
+  return () => sendMail({
+    to: e,
+    subject: "Reset your ViralLens password",
+    text: `You asked to reset your ViralLens password.\n\nOpen this link to choose a new password (valid for 30 minutes, single use):\n${link}\n\nIf you did not request this, you can safely ignore this email.`,
+    html: `<p>You asked to reset your ViralLens password.</p><p><a href="${safeLink}">Reset your password</a></p><p>This link works once and expires in 30 minutes. If you didn't request this, you can safely ignore this email.</p>`,
+  });
+}
+
+export async function requestPasswordReset(rawEmail: string): Promise<void> {
+  const deliver = await preparePasswordReset(rawEmail);
+  if (deliver) await deliver();
+}
+
+/** Atomically consumes a reset token, updates the password, revokes ALL sessions (keeping 2FA on), and voids any remaining reset tokens. */
+export async function resetPassword(token: string, newPassword: string) {
+  const trimmed = token.trim();
+  if (!trimmed || trimmed.length > 256) throw new AppError(400, "invalid_token", "This reset link is invalid or has expired.");
+  if (newPassword.length < 10 || newPassword.length > 200) throw new AppError(400, "invalid_request", "Use at least 10 characters");
+  const workspaceId = await withControlTx(async (tx) => {
+    const r = await tx.query(
+      "UPDATE password_resets SET used_at=now() WHERE token_hash=$1 AND used_at IS NULL AND expires_at>now() RETURNING user_id",
+      [sha256(trimmed)]
+    );
+    const userId = r.rows[0]?.user_id as string | undefined;
+    if (!userId) throw new AppError(400, "invalid_token", "This reset link is invalid or has expired.");
+    const hash = await hashPassword(newPassword);
+    const u = await tx.query("UPDATE users SET password_hash=$2, password_changed_at=now() WHERE id=$1 RETURNING workspace_id", [userId, hash]);
+    await tx.query("UPDATE password_resets SET used_at=now() WHERE user_id=$1 AND used_at IS NULL", [userId]);
+    await tx.query("UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND revoked_at IS NULL", [userId]);
+    return u.rows[0]?.workspace_id as string | undefined;
+  });
+  if (workspaceId) await recordActivity(workspaceId, "auth.password_reset");
+  return { ok: true as const };
 }
 export async function revokeOtherSessions(p: Principal) {
   const r = await getPool().query("UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND id<>$2 AND revoked_at IS NULL", [p.userId, p.sessionId]);

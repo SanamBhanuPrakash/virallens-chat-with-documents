@@ -69,7 +69,7 @@ Design rationale and the motion system: [docs/DESIGN.md](docs/DESIGN.md).
 - **Fallback over failure.** If Groq fails before producing text, Gemini answers.
 
 ## Not built, and why
-Sharing and SSO, reranking, email verification and password reset (needs an email provider), version diff, malware scanning (not claimed), key rotation re-wrap job (rotation works for reads; old files keep the old wrapped key until re-uploaded), observability dashboards and backups/DR runbook.
+Sharing and SSO, reranking, email verification (password reset by email is built via Brevo's HTTP API; set `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM` on the API server), version diff, malware scanning (not claimed), key rotation re-wrap job (rotation works for reads; old files keep the old wrapped key until re-uploaded), observability dashboards and backups/DR runbook.
 
 ## Biggest risks
 1. **Semantic support is unproven**: a subtly wrong paraphrase with a correct citation can pass.

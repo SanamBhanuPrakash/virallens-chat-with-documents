@@ -1,6 +1,16 @@
 import { z } from "zod";
 
 const bool = z.string().optional().transform((v) => v === "true");
+const optStr = z.string().optional().transform((v) => (v?.trim() ? v.trim() : undefined));
+
+export function parseEmailFrom(raw: string): { name: string; email: string } {
+  const m = /^\s*(?:"([^"]+)"|([^<>]+?))\s*<\s*([^<>\s@]+@[^<>\s@]+\.[^<>\s@]+)\s*>\s*$/.exec(raw);
+  if (m) return { name: (m[1] ?? m[2] ?? "ViralLens").trim() || "ViralLens", email: m[3]!.trim() };
+  const email = raw.trim();
+  if (/^[^<>\s@]+@[^<>\s@]+\.[^<>\s@]+$/.test(email)) return { name: "ViralLens", email };
+  throw new Error("invalid EMAIL_FROM");
+}
+
 const schema = z.object({
   NODE_ENV: z.string().default("development"),
   DATABASE_APP_URL: z.string().min(1),
@@ -43,10 +53,18 @@ const schema = z.object({
   SIGNUP_PER_HOUR_PER_IP: z.coerce.number().default(30),
   CHAT_PER_MINUTE: z.coerce.number().default(12),
   HNSW_EF_SEARCH: z.coerce.number().default(200),
+  EMAIL_PROVIDER: z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? undefined : v), z.enum(["none", "brevo"]).default("none")),
+  BREVO_API_KEY: optStr,
+  EMAIL_FROM: optStr,
 }).superRefine((c, ctx) => {
   if (c.STORAGE_DRIVER === "s3") for (const k of ["S3_INTERNAL_ENDPOINT", "S3_PUBLIC_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) if (!c[k]) ctx.addIssue({ code: "custom", path: [k], message: "required" });
   // files in the database must be sealed: the key is not optional there
   if (c.STORAGE_DRIVER === "database" && !process.env.APP_MASTER_KEY) ctx.addIssue({ code: "custom", path: ["APP_MASTER_KEY"], message: "required" });
+  if (c.EMAIL_PROVIDER === "brevo") {
+    if (!c.BREVO_API_KEY) ctx.addIssue({ code: "custom", path: ["BREVO_API_KEY"], message: "required" });
+    if (!c.EMAIL_FROM) ctx.addIssue({ code: "custom", path: ["EMAIL_FROM"], message: "required" });
+    else { try { parseEmailFrom(c.EMAIL_FROM); } catch { ctx.addIssue({ code: "custom", path: ["EMAIL_FROM"], message: "must be an email address" }); } }
+  }
 });
 export type Config = z.infer<typeof schema>;
 let cached: Config | undefined;

@@ -5,6 +5,7 @@ export * from "./documents.js";
 export { thumbCache } from "./thumbs.js";
 export * from "./conversations.js";
 export * from "./account.js";
+export * from "./email.js";
 export * from "./ingest.js";
 export * from "./rag/chat.js";
 export * from "./rag/retrieve.js";

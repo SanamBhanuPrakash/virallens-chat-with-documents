@@ -18,6 +18,18 @@ describe("route allowlist", () => {
     expect(matchRoute("account/security", "GET")).toBe(true); expect(matchRoute("account/2fa/confirm", "POST")).toBe(true); expect(matchRoute("account/2fa/confirm", "GET")).toBe(false); expect(matchRoute("account/delete", "POST")).toBe(true);
     expect(matchRoute("files/abc", "GET")).toBe(false);   // file downloads go browser → API directly, never through the proxy
     expect(matchRoute("documents/abc", "GET")).toBe(false); expect(matchRoute("../admin", "GET")).toBe(false); expect(matchRoute("healthz", "GET")).toBe(false);
+    expect(matchRoute("auth/password/forgot", "POST")).toBe(true); expect(matchRoute("auth/password/forgot", "GET")).toBe(false);
+    expect(matchRoute("auth/password/reset", "POST")).toBe(true); expect(matchRoute("auth/password/reset", "GET")).toBe(false);
+  });
+});
+describe("password reset proxy routes", () => {
+  it("forwards forgot and reset requests only from our own origin", async () => {
+    expect((await call("POST", "auth/password/forgot", { headers: { origin: "https://evil.example", "content-type": "application/json" }, body: '{"email":"a@b.com"}' })).status).toBe(403);
+    expect((await call("POST", "auth/password/reset", { headers: { origin: "https://evil.example", "content-type": "application/json" }, body: '{"token":"x","password":"long-password-1"}' })).status).toBe(403);
+    const f = await call("POST", "auth/password/forgot", { headers: { origin: "https://app.example", "content-type": "application/json" }, body: '{"email":"a@b.com"}' });
+    const r = await call("POST", "auth/password/reset", { headers: { origin: "https://app.example", "content-type": "application/json" }, body: '{"token":"x","password":"long-password-1"}' });
+    expect([f.status, r.status]).toEqual([200, 200]);
+    expect(upstream.map((u) => u.url)).toEqual(["https://api.example/v1/auth/password/forgot", "https://api.example/v1/auth/password/reset"]);
   });
 });
 describe("retry, rename and export routes", () => {

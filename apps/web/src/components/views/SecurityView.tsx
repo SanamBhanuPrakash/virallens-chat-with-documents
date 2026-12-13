@@ -17,7 +17,7 @@ type Event = { id: number; kind: string; meta: { count?: number } | null; create
 const msg = (e: unknown) => (e instanceof ApiError ? e.message : "Something went wrong. Try again.");
 
 const ACTIVITY: Record<string, [string, IconName]> = {
-  "auth.password_changed": ["Password changed", "key"], "auth.2fa_enabled": ["Two-factor sign-in turned on", "shield"], "auth.2fa_disabled": ["Two-factor sign-in turned off", "shield"],
+  "auth.password_changed": ["Password changed", "key"], "auth.password_reset": ["Password reset", "key"], "auth.2fa_enabled": ["Two-factor sign-in turned on", "shield"], "auth.2fa_disabled": ["Two-factor sign-in turned off", "shield"],
   "auth.sessions_revoked": ["Signed out other devices", "laptop"], "document.deleted": ["A document was deleted", "trash"], "document.purged": ["A deleted document's files were erased", "trash"], "account.exported": ["Data exported", "download"],
 };
 /** Only what the browser said about itself. No location: the server does not record one. */
