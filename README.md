@@ -16,6 +16,8 @@ Ask questions of your own documents and **check every answer against the origina
 
 An **independent holdout** on two documents I had never used (BERT paper, NIST Cybersecurity Framework) scored **12/15 answers, 4/4 refusals, 2/2 table numbers** on its first, handicapped run, and exposed three real defects that are now fixed but **not yet re-measured end to end** (the Gemini free daily embedding quota ran out). Read [docs/RAG_EVALUATION.md](docs/RAG_EVALUATION.md) before trusting any of these: the corpus is small, the author wrote the questions, and the first run scored 17/21; its failures were two real bugs (fixed and logged), after which it reached 21/21.
 
+**Live:** https://virallens-lilac.vercel.app (web on Vercel; API and worker on Render's free plan, database and files on Neon, both in Singapore). Sign up with any email. A free server sleeps when idle, so the first request can take up to a minute.
+
 ## Run it
 
 Requirements: Node 22+ and Docker running. One command starts everything:
