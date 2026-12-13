@@ -3,12 +3,9 @@ import { NextRequest, NextResponse } from "next/server";
 // Same-origin JSON control-plane proxy to the Express API. Never carries file bytes or the SSE stream.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;   // writing a summary reads the document with several model calls
+export const maxDuration = 60;   // longer than the upstream timeout: summaries take several model calls, and a sleeping host takes up to a minute to wake
 
 import { matchRoute, UUID as U } from "@/lib/proxyRoutes";
-/** Longer than the upstream timeout below, so the proxy answers rather than the platform cutting it off. */
-export const maxDuration = 60;
-
 const UPSTREAM = () => new URL(process.env.API_ORIGIN ?? "http://localhost:4000");
 const APP_ORIGIN = () => process.env.APP_ORIGIN ?? "http://localhost:3000";
 
