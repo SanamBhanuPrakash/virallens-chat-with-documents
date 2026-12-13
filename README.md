@@ -4,7 +4,7 @@ Ask questions of your own documents and **check every answer against the origina
 
 ![ViralLens landing page](docs/screenshots/landing.png)
 
-> **Status.** Built and verified locally against real providers (Groq for answers, Gemini for embeddings and scanned-page OCR). **Not yet deployed** (needs hosting accounts and your go-ahead); deployment steps are in [docs/DEPLOY_NOW.md](docs/DEPLOY_NOW.md) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Exactly what was and wasn't verified: [docs/VERIFICATION_STATUS.md](docs/VERIFICATION_STATUS.md).
+> **Status.** Live on Vercel + Render + Neon with real providers (Groq for answers, Gemini for embeddings and scanned-page OCR, Brevo for password reset). Deployment guides: [docs/DEPLOY_NOW.md](docs/DEPLOY_NOW.md) · [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Exactly what was and wasn't verified: [docs/VERIFICATION_STATUS.md](docs/VERIFICATION_STATUS.md).
 
 | Measured on a real model (26 questions, 8 documents) | |
 |---|---|
@@ -35,7 +35,7 @@ Without keys the app runs a clearly labelled development mode (an extractive tes
 
 Providers (`.env`): `LLM_PROVIDER=groq|gemini|anthropic|openai`, `LLM_FALLBACK` (answers if the primary fails before producing text), `EMBEDDING_PROVIDER=gemini|openai`, `OCR_PROVIDER=gemini|anthropic|openai`. Model ids were checked against each provider's live `/models` endpoint; `gemini-3.8-flash` exists but measured 74 s to first token, so the defaults are Groq `openai/gpt-oss-120b` (0.8 s) and Gemini `gemini-3.5-flash-lite` (1.2 s). Changing the embedding model never mixes vector spaces: retrieval only compares vectors from the current model, and `pnpm reindex` migrates the rest.
 
-Tests: `pnpm test` (263: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, stream cancellation, scrypt + semaphore, provider fallback and quota, R2 origin, extraction fixtures, chunking, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
+Tests: `pnpm test` (275: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, password reset & rate limits, API boundary, stream cancellation, scrypt + semaphore, provider fallback and quota, R2 origin, extraction fixtures, chunking, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
 
 ## How it works
 
