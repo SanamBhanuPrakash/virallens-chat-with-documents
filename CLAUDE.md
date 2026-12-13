@@ -3,7 +3,7 @@
 Product: private "chat with your documents". A wrong answer is worse than no answer; every answer must be traceable to a page.
 
 ## Architecture (do not casually change)
-- `apps/web` Next.js (Vercel). **Never queries Postgres.** Same-origin JSON proxy at `/api/v1/*` (allowlist in `src/lib/proxyRoutes.ts`). File bytes and the SSE stream never pass through it.
+- `apps/web` Next.js (Vercel). **Never queries Postgres.** Same-origin JSON proxy at `/api/v1/*` (allowlist in `src/lib/proxyRoutes.ts`). File bytes and the SSE stream never pass through it. File storage is S3 by default; `STORAGE_DRIVER=database` keeps sealed objects in Postgres, and the browser then PUTs to the API with a signed one-key token.
 - `apps/api` Express (Render). Owns authz, upload signing/finalize, retrieval, chat, deletion. JSON routes require `X-Proxy-Secret`; the SSE route `/v1/chat/stream` is authenticated only by a single-use 30 s ticket in the `Authorization` header.
 - `apps/worker` independent TS process: ingestion + purge via a Postgres queue (`FOR UPDATE SKIP LOCKED`, leases, backoff). `ENABLE_EMBEDDED_WORKER=true` runs the same loop inside the API for single-service deploys.
 - `packages/core` all server logic. `packages/shared` Zod contracts (the web transpiles it: `transpilePackages: ["@virallens/shared"]`).

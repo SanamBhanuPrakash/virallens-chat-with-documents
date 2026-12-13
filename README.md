@@ -35,7 +35,7 @@ Without keys the app runs a clearly labelled development mode (an extractive tes
 
 Providers (`.env`): `LLM_PROVIDER=groq|gemini|anthropic|openai`, `LLM_FALLBACK` (answers if the primary fails before producing text), `EMBEDDING_PROVIDER=gemini|openai`, `OCR_PROVIDER=gemini|anthropic|openai`. Model ids were checked against each provider's live `/models` endpoint; `gemini-3.8-flash` exists but measured 74 s to first token, so the defaults are Groq `openai/gpt-oss-120b` (0.8 s) and Gemini `gemini-3.5-flash-lite` (1.2 s). Changing the embedding model never mixes vector spaces: retrieval only compares vectors from the current model, and `pnpm reindex` migrates the rest.
 
-Tests: `pnpm test` (257: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, stream cancellation, scrypt + semaphore, provider fallback and quota, R2 origin, extraction fixtures, chunking, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
+Tests: `pnpm test` (263: real-Postgres RLS, queue, stale-worker fencing, concurrent finalize, API boundary, stream cancellation, scrypt + semaphore, provider fallback and quota, R2 origin, extraction fixtures, chunking, verification, proxy, SSE). Live checks: `node scripts/smoke.mjs`, `node scripts/eval.mjs`, `pnpm --filter @virallens/core bench`.
 
 ## How it works
 
@@ -57,6 +57,8 @@ Design rationale and the motion system: [docs/DESIGN.md](docs/DESIGN.md).
 **Two checks after drafting.** (1) Deterministic: every sentence cites a real passage and its numbers occur there. (2) A second model pass asks whether that passage actually supports the sentence and whether the answer addresses the question; unsupported sentences are removed and near-misses are labelled. **Table arithmetic is done by code:** the model names the values ({{sum: a | b}}), the server verifies each one is in the cited passage, computes, and prints the working.
 
 **Files and folders.** PDF, Word, PowerPoint, Excel (including legacy .doc/.xls/.ppt), OpenDocument, RTF, EPUB, email, notebooks, images (OCR) and any text file, including code and config. Group documents into folders and ask a whole folder or chosen files. *Summarise* gives the main points of a document, each tied to a page and checked like an answer. If the embedding quota runs out, uploads still succeed and are searched by words until `pnpm reindex`.
+
+**Where files live.** S3-compatible storage by default. `STORAGE_DRIVER=database` keeps them encrypted inside Postgres, so the whole app can be hosted without an object-storage account or a payment card: see [docs/DEPLOY_NOW.md](docs/DEPLOY_NOW.md). Trade-off: simpler hosting, but the database holds the bytes (fine for a demo, not for large volume).
 
 **Using it.** Every answer has a *Why this answer* panel (what was searched, kept and removed, and any calculation) and may suggest follow-ups. Failed files can be retried, originals downloaded, conversations renamed and exported as Markdown; drafts survive a reload, you can paste to upload, and `?` lists the shortcuts. If something will not start, run `pnpm run doctor` (not `pnpm doctor`, a pnpm built-in): it checks Node, Docker, ports, `.env`, migrations and storage and prints the fix.
 
