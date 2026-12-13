@@ -71,10 +71,13 @@ if (c.STORAGE_DRIVER === "database") {
   const upCors = cors({ origin: (o, cb) => cb(null, o === c.WEB_ORIGIN), methods: ["PUT", "OPTIONS"], allowedHeaders: ["Content-Type", "x-amz-checksum-sha256"], maxAge: 600 });
   app.options("/v1/uploads/:token", upCors);
   app.put("/v1/uploads/:token", upCors,
-    wrap(async (req) => {   // refuse before reading any body
-      if (req.headers.origin !== c.WEB_ORIGIN) throw new AppError(403, "forbidden", "Upload not allowed.");
-      if ((await core.rateHit(`blob:ip:${getIp(req)}`, 3600)) > 300) throw new AppError(429, "rate_limited", "Too many uploads. Try again later.");
-    }) as unknown as express.RequestHandler,
+    // refuse before reading any body, then hand over to the body parser
+    (req: Request, _res: Response, next: NextFunction) => {
+      (async () => {
+        if (req.headers.origin !== c.WEB_ORIGIN) throw new AppError(403, "forbidden", "Upload not allowed.");
+        if ((await core.rateHit(`blob:ip:${getIp(req)}`, 3600)) > 300) throw new AppError(429, "rate_limited", "Too many uploads. Try again later.");
+      })().then(() => next(), next);
+    },
     express.raw({ type: () => true, limit: c.MAX_UPLOAD_BYTES }),
     wrap(async (req, res) => {
       const r = await core.store.acceptUpload(String(req.params.token), Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
