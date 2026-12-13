@@ -1,5 +1,5 @@
 "use client";
-// Uploads: what is in flight, what needs a decision, what finished (#upload in design-lab/v5/focus-soft.html).
+// Uploads: what is in flight, what needs a decision, what finished.
 // Every step shown comes from the browser's own upload phases or from what the worker reports; nothing is simulated.
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, fmtBytes } from "@/lib/api";

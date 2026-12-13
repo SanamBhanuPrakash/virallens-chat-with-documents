@@ -1,6 +1,6 @@
 # Current design: Focus Soft
 
-Chosen by the owner from seven prototypes (`design-lab/v5/focus-soft.html`). The app's styles are that prototype's own CSS (`apps/web/src/app/focus.css`), so class names are the contract between screens. Plum accent on blush and lilac greys, floating layers, large radii and controls, Plus Jakarta Sans with Atkinson Hyperlegible Next for reading, light and dark. One screen holds navigation, the conversation, and one right-hand panel (source page, why this answer, or a document inspector). Motion is transform and opacity only and respects reduced motion.
+Chosen by the owner from several prototypes. The app's styles are that prototype's own CSS (`apps/web/src/app/focus.css`), so class names are the contract between screens. Plum accent on blush and lilac greys, floating layers, large radii and controls, Plus Jakarta Sans with Atkinson Hyperlegible Next for reading, light and dark. One screen holds navigation, the conversation, and one right-hand panel (source page, why this answer, or a document inspector). Motion is transform and opacity only and respects reduced motion.
 
 The notes below describe the earlier "reading room" design and are kept as history.
 

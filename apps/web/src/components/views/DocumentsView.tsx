@@ -1,5 +1,5 @@
 "use client";
-// Documents: dense table with search (names and contents), filters, bulk actions and an inspector (#documents in design-lab/v5/focus-soft.html).
+// Documents: dense table with search (names and contents), filters, bulk actions and an inspector.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, ApiError, fmtBytes } from "@/lib/api";
 import { useToast } from "@/lib/toast";

@@ -29,8 +29,6 @@ Then open http://localhost:3000. It creates `.env` with fresh local secrets on f
 By hand: `cp .env.example .env` · `docker compose up -d` · `pnpm install` · `pnpm run setup` (note `run`: `pnpm setup` is a pnpm built-in) · `pnpm dev`.
 Encryption at rest and 2FA need a master key: `node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` into `APP_MASTER_KEY` (see `.env.example`). Without it files are stored unencrypted and 2FA is off; the UI says so.
 
-Design explorations: `open-design-lab.bat` serves ten complete alternative art directions of the workspace at http://localhost:5177 (or open `design-lab/index.html` directly).
-
 For an instant local account with the sample documents already loaded: `pnpm seed:demo` (login `demo@example.com` / `Demo-Local-2026!`, a throwaway local-only credential).
 
 Without keys the app runs a clearly labelled development mode (an extractive test model and keyword-hash embeddings; the UI says so). In the app, **“Load sample documents”** gives you a contract, a report and a policy to try immediately, plus a revised contract (same name → the version prompt) and a hidden-text test document from the command palette (`Ctrl/⌘ K`).

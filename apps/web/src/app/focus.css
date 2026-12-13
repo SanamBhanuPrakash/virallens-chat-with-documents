@@ -1,4 +1,4 @@
-/* Focus Soft design system, taken from the approved prototype design-lab/v5/focus-soft.html. Class names here are the contract for the app's screens. */
+/* Focus Soft design system, taken from the approved prototype. Class names here are the contract for the app's screens. */
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.55; -webkit-font-smoothing: antialiased; overflow-wrap: break-word; }

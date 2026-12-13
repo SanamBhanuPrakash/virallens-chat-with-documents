@@ -7,7 +7,7 @@ const atkinson = Atkinson_Hyperlegible_Next({ subsets: ["latin"], variable: "--f
 export const metadata: Metadata = { title: "ViralLens: ask your documents, check the page", description: "Ask questions of your own documents. Every answer links to the exact line on the original page, or tells you it can't find one." };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 // Resolves the saved choice (auto, light or dark) to light or dark before first paint, so there is no flash.
-const themeScript = `(function(){var t;try{t=localStorage.getItem('vl-theme')}catch(e){}if(t!=='light'&&t!=='dark')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t})()`;
+const themeScript = `(function(){var t;try{t=localStorage.getItem('vl-theme')}catch(e){}if(t==='auto')t=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';else if(t!=='dark')t='light';document.documentElement.dataset.theme=t})()`;
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${jakarta.variable} ${atkinson.variable}`} suppressHydrationWarning>

@@ -115,7 +115,7 @@ const idParam = (v: unknown) => uuid.parse(v);
 
 app.post("/v1/auth/signup", wrap(async (req, res) => {
   const body = SignupBody.parse(req.body);
-  if ((await core.rateHit(`auth:ip:${getIp(req)}`, 900)) > 30 || (await core.rateHit(`signup:ip:${getIp(req)}`, 3600)) > c.SIGNUP_PER_HOUR_PER_IP) throw new AppError(429, "rate_limited", "Too many attempts. Try again later.");
+  if ((await core.rateHit(`auth:ip:${getIp(req)}`, 900)) > 30 || (await core.rateHit(`signup:ip:${getIp(req)}`, 3600)) > c.SIGNUP_PER_HOUR_PER_IP) throw new AppError(429, "rate_limited", "Too many sign-ups from your network. Try again within an hour.");
   const r = await core.signup(body.email, body.password, String(req.headers["user-agent"] ?? ""));
   if (r === "exists") throw new AppError(409, "email_in_use", "An account with this email already exists.");
   res.setHeader("Set-Cookie", COOKIE(r.token, 14 * 86400));

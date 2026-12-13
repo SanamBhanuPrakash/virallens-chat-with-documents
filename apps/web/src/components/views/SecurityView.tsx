@@ -1,5 +1,5 @@
 "use client";
-// Security: protection, devices, data, preferences and the Activity column (#settings in design-lab/v5/focus-soft.html).
+// Security: protection, devices, data, preferences and the Activity column.
 // The request logic is that of the earlier components/Security.tsx, laid out for this screen.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { api, ApiError, fmtBytes, timeAgo } from "@/lib/api";
