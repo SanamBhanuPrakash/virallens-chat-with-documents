@@ -55,7 +55,7 @@ export async function preparePasswordReset(rawEmail: string): Promise<(() => Pro
     to: e,
     subject: "Reset your ViralLens password",
     text: `You asked to reset your ViralLens password.\n\nOpen this link to choose a new password (valid for 30 minutes, single use):\n${link}\n\nIf you did not request this, you can safely ignore this email.`,
-    html: `<p>You asked to reset your ViralLens password.</p><p><a href="${safeLink}">Reset your password</a></p><p>This link works once and expires in 30 minutes. If you didn't request this, you can safely ignore this email.</p>`,
+    html: `<p>You asked to reset your ViralLens password.</p><p>Open this link to choose a new password (valid for 30 minutes, single use):</p><p>${safeLink}</p><p>If you didn't request this, you can safely ignore this email.</p>`,
   });
 }
 

@@ -23,6 +23,7 @@ function extractToken(msg: MailMessage): string {
   expect(m).toBeTruthy();
   expect(msg.text).not.toContain("?token=");
   expect(msg.html).toContain(`/reset#token=${m![1]}`);
+  expect(msg.html).not.toMatch(/href=/i);   // avoids provider click-tracking wrappers leaking reset tokens
   return m![1]!;
 }
 
