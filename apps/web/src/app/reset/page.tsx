@@ -62,7 +62,7 @@ export default function ResetPasswordPage() {
 
   return (
     <AuthShell homeLink shakeKey={shakeKey} offlineText="You’re offline. Resetting your password needs a connection.">
-      <LoginBear state={bearState} message={token === "" ? "This reset link is missing." : undefined} />
+      <LoginBear state={bearState} />
       {token === null ? (
         <>
           <h1 className="auth-title">Choose a new password</h1>

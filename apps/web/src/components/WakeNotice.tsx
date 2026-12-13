@@ -1,9 +1,9 @@
-/** Calm notice explaining Render free-tier cold starts whenever auth takes longer than ~3 seconds. */
+/** Calm status notice shown when free-tier API hosting takes >2.8s to wake up. */
 export function WakeNotice() {
   return (
     <div className="notice wake-note" role="status" aria-live="polite">
-      <strong>Waking up the server…</strong>
-      <span>This demo runs on free hosting that sleeps when idle, so the first request can take 30–50 seconds. No need to refresh.</span>
+      <strong>Waking API server</strong>
+      <span>Free-tier hosting sleeps after inactivity, so the first request takes 30–50 s. Keep this tab open and it will continue automatically.</span>
     </div>
   );
 }
