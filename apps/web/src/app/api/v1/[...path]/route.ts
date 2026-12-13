@@ -6,6 +6,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;   // writing a summary reads the document with several model calls
 
 import { matchRoute, UUID as U } from "@/lib/proxyRoutes";
+/** Longer than the upstream timeout below, so the proxy answers rather than the platform cutting it off. */
+export const maxDuration = 60;
+
 const UPSTREAM = () => new URL(process.env.API_ORIGIN ?? "http://localhost:4000");
 const APP_ORIGIN = () => process.env.APP_ORIGIN ?? "http://localhost:3000";
 
@@ -38,7 +41,8 @@ async function handle(req: NextRequest, ctx: { params: Promise<{ path: string[] 
   const sq = req.nextUrl.searchParams.get("q");
   const qs = vq && new RegExp(`^${U}$`).test(vq) ? `?versionId=${vq}` : path === "search" && sq !== null ? `?q=${encodeURIComponent(sq.slice(0, 120))}` : "";
   let up: Response;
-  const timeout = req.method === "POST" && path.endsWith("/summary") ? 58_000 : 25_000;
+  // A free API host sleeps when idle and takes up to a minute to wake: giving up after a few seconds would fail a visitor's first action.
+  const timeout = 57_000;
   try { up = await fetch(new URL(`/v1/${path}${qs}`, UPSTREAM()), { method: req.method, headers: h, body, redirect: "manual", signal: AbortSignal.timeout(timeout) }); }
   catch { return err(502, "upstream_unreachable"); }
   const out = new NextResponse(up.status === 304 ? null : await up.text(), { status: up.status });
