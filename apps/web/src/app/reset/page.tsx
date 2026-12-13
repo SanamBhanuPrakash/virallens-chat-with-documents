@@ -3,8 +3,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
+import { resolveBearState, useSlowWake, useWrongPulse } from "@/lib/authMotion";
 import { AuthShell } from "@/components/AuthShell";
+import { LoginBear } from "@/components/LoginBear";
 import { PasswordField } from "@/components/PasswordField";
+import { WakeNotice } from "@/components/WakeNotice";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
@@ -14,6 +17,10 @@ export default function ResetPasswordPage() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
+  const [pwFocused, setPwFocused] = useState(false);
+  const [pwVisible, setPwVisible] = useState(false);
+  const slow = useSlowWake(busy);
+  const { wrong, shakeKey, triggerWrong, clearWrong } = useWrongPulse();
 
   useEffect(() => {
     const readHash = () => {
@@ -29,13 +36,17 @@ export default function ResetPasswordPage() {
     return () => window.removeEventListener("hashchange", readHash);
   }, []);
 
+  const bearState = resolveBearState({ waking: slow, wrong: wrong || token === "", pwFocused: Boolean(token) && !done && pwFocused, pwVisible });
+  const busyText = slow ? "Starting server…" : "One moment…";
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setErr(null);
-    if (!password) { setFieldErr("Enter a new password."); return; }
-    if (password.length < 10) { setFieldErr("Use at least 10 characters."); return; }
-    if (password.length > 200) { setFieldErr("Use at most 200 characters."); return; }
-    if (!token) { setErr("This reset link is invalid or has expired."); return; }
+    clearWrong();
+    if (!password) { setFieldErr("Enter a new password."); triggerWrong(); return; }
+    if (password.length < 10) { setFieldErr("Use at least 10 characters."); triggerWrong(); return; }
+    if (password.length > 200) { setFieldErr("Use at most 200 characters."); triggerWrong(); return; }
+    if (!token) { setErr("This reset link is invalid or has expired."); triggerWrong(); return; }
     setFieldErr(undefined);
     setBusy(true);
     try {
@@ -44,12 +55,14 @@ export default function ResetPasswordPage() {
       router.replace("/?reset=ok");
     } catch (x) {
       setBusy(false);
+      triggerWrong();
       setErr(x instanceof ApiError ? x.message : "Couldn't reach the server. If it was idle it may be waking up; try again in a few seconds.");
     }
   }
 
   return (
-    <AuthShell homeLink offlineText="You’re offline. Resetting your password needs a connection.">
+    <AuthShell homeLink shakeKey={shakeKey} offlineText="You’re offline. Resetting your password needs a connection.">
+      <LoginBear state={bearState} message={token === "" ? "This reset link is missing." : undefined} />
       {token === null ? (
         <>
           <h1 className="auth-title">Choose a new password</h1>
@@ -76,13 +89,22 @@ export default function ResetPasswordPage() {
           <h1 className="auth-title">Choose a new password</h1>
           <p className="auth-sub">Set a new password for your account. Any signed-in devices will be signed out.</p>
           <form onSubmit={submit} noValidate aria-label="Choose a new password">
-            <PasswordField value={password} onChange={setPassword} mode="signup" label="New password" error={fieldErr} />
+            <PasswordField
+              value={password}
+              onChange={(v) => { setPassword(v); clearWrong(); }}
+              mode="signup"
+              label="New password"
+              error={fieldErr}
+              onFocusChange={setPwFocused}
+              onShowChange={setPwVisible}
+            />
             <div role="alert" aria-live="polite" className="fmsg is-error">{err}</div>
-            <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "One moment…" : "Save new password"}</button>
+            <button className="btn btn-primary btn-block" disabled={busy}>{busy ? busyText : "Save new password"}</button>
             <p className="auth-alt"><Link href="/" className="link">Back to sign in</Link></p>
           </form>
         </>
       )}
+      {slow && <WakeNotice />}
     </AuthShell>
   );
 }

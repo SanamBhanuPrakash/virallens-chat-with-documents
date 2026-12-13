@@ -1,5 +1,5 @@
 "use client";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Icon } from "./icons";
 
 const COMMON = new Set("password password1 passw0rd 123456 1234567890 qwertyuiop qwerty123 letmein welcome1 iloveyou admin123 abc123456 11111111 changeme".split(" "));
@@ -15,17 +15,64 @@ export function strength(pw: string): { score: 0 | 1 | 2 | 3 | 4; label: string;
   return { score: s, label: ["Too short", "Weak", "Fair", "Good", "Strong"][s]!, hint: pw.length < 10 ? "Use at least 10 characters." : s < 3 ? "A longer passphrase is stronger than symbols." : "" };
 }
 
-export function PasswordField({ value, onChange, mode, label = "Password", error }: { value: string; onChange: (v: string) => void; mode: "login" | "signup"; label?: string; error?: string }) {
-  const id = useId(); const [show, setShow] = useState(false); const [caps, setCaps] = useState(false); const st = strength(value);
+export function PasswordField({
+  value,
+  onChange,
+  mode,
+  label = "Password",
+  error,
+  onFocusChange,
+  onShowChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  mode: "login" | "signup";
+  label?: string;
+  error?: string;
+  onFocusChange?: (focused: boolean) => void;
+  onShowChange?: (showing: boolean) => void;
+}) {
+  const id = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const [show, setShow] = useState(false);
+  const [caps, setCaps] = useState(false);
+  const st = strength(value);
   const capsKey = (e: React.KeyboardEvent) => setCaps(e.getModifierState?.("CapsLock") ?? false);
+
+  const toggleShow = () => {
+    const next = !show;
+    setShow(next);
+    onShowChange?.(next);
+  };
+
   return (
     <div className="fgroup">
       <label htmlFor={id}>{label}</label>
-      <div className="pw">
+      <div
+        ref={wrapRef}
+        className="pw"
+        onFocus={() => onFocusChange?.(true)}
+        onBlur={(e) => {
+          if (wrapRef.current?.contains(e.relatedTarget as Node)) return;
+          setCaps(false);
+          onFocusChange?.(false);
+        }}
+      >
         <input id={id} className="field" type={show ? "text" : "password"} autoComplete={mode === "signup" ? "new-password" : "current-password"} required minLength={mode === "signup" ? 10 : 1} maxLength={200}
-          value={value} onChange={(e) => onChange(e.target.value)} onKeyUp={capsKey} onKeyDown={capsKey} onBlur={() => setCaps(false)} aria-invalid={error ? true : undefined}
+          value={value} onChange={(e) => onChange(e.target.value)} onKeyUp={capsKey} onKeyDown={capsKey} aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-hint`} spellCheck={false} autoCapitalize="none" autoCorrect="off" />
-        <button type="button" className="eye" onClick={() => setShow((v) => !v)} aria-pressed={show} aria-controls={id} aria-label={show ? "Hide password" : "Show password"} title={show ? "Hide password" : "Show password"}><Icon name={show ? "eyeoff" : "eye"} /></button>
+        <button
+          type="button"
+          className="eye"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={toggleShow}
+          aria-pressed={show}
+          aria-controls={id}
+          aria-label={show ? "Hide password" : "Show password"}
+          title={show ? "Hide password" : "Show password"}
+        >
+          <Icon name={show ? "eyeoff" : "eye"} />
+        </button>
       </div>
       <div id={`${id}-hint`} aria-live="polite">
         {error && <p className="fmsg is-error">{error}</p>}
